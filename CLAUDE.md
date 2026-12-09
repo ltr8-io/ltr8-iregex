@@ -18,7 +18,7 @@ The manager does not edit the website: what the website should say is written he
 
 ## The ports
 
-Each is its own repository, a sibling directory of this one, with its own `CLAUDE.md`, build,
+The hub is `ltr8-io/ltr8-iregex`. Each port is its own repository, a sibling directory of this one, with its own `CLAUDE.md`, build,
 history and release steps. Its issues are here.
 
 | Port | Directory | Repository | Package |
@@ -75,7 +75,7 @@ them.
 - **A release waits for the owner's word**: its tag, and its publishing, which is the owner's own
   act (a Central deployment published, an npm stage approved, a PyPI deployment approved). No
   agent publishes. So does a change of a repository's settings, and a new repository. Nothing
-  else waits.
+  else waits, and the word for one of these is not the word for the next.
 - **A worker does not inherit a port's context from here.** A session in this directory loads this
   file, not the port's. A worker given a port's work is told, first, to read that port's
   `CLAUDE.md` in full, and is held to it. The `/port-work` skill is the brief.
@@ -220,7 +220,8 @@ JDKs on the development machine are SDKMAN's, one directory a version under
 - **A comment says why, never what.** Prose says what is so now: present tense, no dates, no "used
   to", no "no longer". An edit deletes what it makes untrue.
 - Plain voice: short declarative sentences, no marketing, no emoji. Prose wraps at 100 columns;
-  tables, URLs and the suite's lines of cases may run longer.
+  tables, URLs, the suite's lines of cases and a message quoted whole in a code block may run
+  longer.
 - No literal control character in any file, nor a BOM, NEL, LS or PS: an escape where one must be
   shown.
 - A case is never changed to fit a port, and the hand-made families are written by
@@ -233,8 +234,11 @@ JDKs on the development machine are SDKMAN's, one directory a version under
 - Every repository carries the project's copyright line, `Copyright (c) 2026, Litterat Pty Ltd.`,
   in its `NOTICE` and in its README's Licence section, where the company's name links to
   https://litterat.io. Every README says the documentation is published at https://ltr8.io.
-- Every repository has an `.editorconfig` stating its files' line length and indent, and every
-  workflow of every repository runs on `ubuntu-26.04`, so that the image under a build moves only
-  by a change. The wiki and Projects are off in every repository.
+- Every repository has an `.editorconfig`: UTF-8, line feeds (but the Java's `gradlew.bat`, which
+  Gradle writes), a final newline, trailing whitespace trimmed but in Markdown, and an indent of
+  spaces, its size by the kind of file. The Java's also states its line length, 125; the others'
+  line length is their formatter's (`.prettierrc`, `pyproject.toml`) or, here, this file's.
+- Every workflow of every repository runs on `ubuntu-26.04`, so that the image under a build moves
+  only by a change. The wiki and Projects are off in every repository.
 - What is true is verified by running it before it is written down: a version from the registry
   or the build file, a link by following it, a figure from a run.

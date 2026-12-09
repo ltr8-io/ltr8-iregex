@@ -66,8 +66,8 @@ with:
 - **a `CONTRIBUTING.md`** that points here, and a package whose issues URL is this repository's
   issues.
 - **the project's `LICENSE` and a `NOTICE`**, each as the hub's `CLAUDE.md`, Conventions, says.
-- **an `.editorconfig`** stating what its `CLAUDE.md` states of its files: the line length, the
-  indent, the line ending, a final newline.
+- **an `.editorconfig`** as the hub's `CLAUDE.md`, Conventions, says, with the line length where no
+  formatter's configuration states it.
 - **CI** (`.github/workflows/ci.yml`) on `ubuntu-26.04`, on the oldest runtime the package admits
   and on the newest released line, each with its own Unicode data. It runs the port's whole build,
   fetching the suite and running its reader. Each job is named by its matrix, `Python 3.11`,
