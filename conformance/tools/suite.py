@@ -17,10 +17,11 @@ CASES = CONFORMANCE / "cases"
 DIFFERENTIAL = CONFORMANCE / "differential"
 STABLE = HERE / "stable-categories.json"
 
-CASE_KEYS = {"id", "pattern", "categories", "refused", "accepted"}
-FILE_KEYS = {"family", "about", "cases"}
-REFUSED_KEYS = {"description", "position", "message"}
-ACCEPTED_KEYS = {"matches", "rejects"}
+# Each in the order the README lists the keys, which is the order a file writes them in.
+CASE_KEYS = ("id", "pattern", "categories", "refused", "accepted")
+FILE_KEYS = ("family", "about", "cases")
+REFUSED_KEYS = ("description", "position", "message")
+ACCEPTED_KEYS = ("matches", "rejects")
 
 
 def is_surrogate(c: int) -> bool:
@@ -53,8 +54,19 @@ def dump_family(family: str, about: str, cases: list[dict]) -> str:
 
 
 def family_files(cases_dir: Path = CASES) -> list[Path]:
-    """Every file of the suite: each ``*.json`` in the directory, in the order of their names."""
-    return sorted(p for p in cases_dir.glob("*.json") if p.is_file())
+    """Every file of the suite, in the order of their names: each regular file of the directory
+    whose name ends in ``.json``, matched case-sensitively whatever the file system's rule."""
+    return sorted(p for p in cases_dir.iterdir() if p.name.endswith(".json") and is_regular(p))
+
+
+def irregular_entries(cases_dir: Path = CASES) -> list[Path]:
+    """The entries named as a file of the suite would be that are no regular file: each a fault."""
+    return sorted(p for p in cases_dir.iterdir() if p.name.endswith(".json") and not is_regular(p))
+
+
+def is_regular(path: Path) -> bool:
+    # A symbolic link is refused even to a regular file: readers differ on following one.
+    return path.is_file() and not path.is_symlink()
 
 
 def load_suite(cases_dir: Path = CASES) -> list[tuple[Path, dict]]:

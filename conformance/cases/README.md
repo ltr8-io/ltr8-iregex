@@ -11,44 +11,75 @@ the later ones describe the families, the tools that keep the suite and how stro
 
 ## Discovery
 
-The suite is every file in this directory whose name ends in `.json`, and nothing in its
-subdirectories. There is no manifest and no order: a reader lists the directory, reads each such
-file, and runs every case in it. A file of another name, this README among them, is no part of the
-suite. A directory holding no `.json` file is a fault.
+The suite is every regular file in this directory whose name ends in `.json`, the name matched
+case-sensitively, and nothing in its subdirectories. There is no manifest and no order: a reader
+lists the directory, reads each such file, and runs every case in it. A file of another name, this
+README among them, is no part of the suite. The suite holds no symbolic link. Each of these is a
+fault: an entry whose name ends in `.json` that is not a regular file, such as a directory; a suite
+of no file; a suite whose files hold no case.
 
-Each port reads the suite from the hub commit its file `SUITE_PIN` names (the hub's `CLAUDE.md`).
+A port reads the suite at the hub commit its file `SUITE_PIN` names. The port's
+`scripts/fetch-suite.sh` copies this directory at that commit into the port's `.suite/cases/` and
+writes the commit to `.suite/PIN`. Its reader reads that copy, and fails when `.suite/` is absent
+or `.suite/PIN` names another commit. The hub's `CLAUDE.md` (Versions) gives the whole rule.
 
 ## A file
 
-A file is UTF-8 holding ASCII alone: every byte is a printable ASCII character (0x20 to 0x7E) or a
-line feed. Every character outside printable ASCII is written as a JSON `\uXXXX` escape, and a
-supplementary character as the escapes of its UTF-16 surrogate pair. A file has no byte order mark.
+A file is ASCII alone: every byte is a printable ASCII character (0x20 to 0x7E) or a line feed
+(0x0A), and there is no byte order mark. A reader reports any other byte as a fault.
+
+A file is strict JSON (RFC 8259): no object holds a key twice, no number is `NaN` or `Infinity`,
+and nothing follows the object but its final line feed. The checker holds the suite to this. A
+reader whose JSON parser can tell reports a breach as a fault; a reader need not write a parser to
+find a repeated key.
 
 A file is one JSON object with exactly these keys:
 
-- `family`: a string, the file's name without `.json`.
+- `family`: a string equal to the file's name without `.json`. Otherwise a fault.
 - `about`: a string, one sentence saying what the family aims at.
 - `cases`: an array of cases, possibly empty.
 
-The tools lay a file out with the object's first line holding `family`, `about` and the opening of
-`cases`, one case to each line after it, and the closing `]}` on a line of its own, so that a diff
-shows a case. A reader parses the file as JSON and needs nothing of this layout.
+The layout of a file is fixed, and the checker holds every file to it: a port's test may read a
+file, write it back as text of its own, and compare the two. A file is these lines, each ended by
+a line feed:
+
+- `{"family": F, "about": A, "cases": [`, where `F` and `A` are the two strings;
+- each case, one a line, each line but the last ended by `,` before its line feed;
+- `]}`.
+
+Within a line, `, ` separates the members of an object or an array, `: ` follows a key, and there
+is no other space outside a string. The keys of an object are in the order this README lists them:
+`family`, `about`, `cases`; `id`, `pattern`, `categories`, then `refused` or `accepted`;
+`description`, `position`, `message`; `matches`, `rejects`. A number is an integer of zero or more,
+written in decimal digits with no sign, no leading zero, no fraction and no exponent. In a string,
+`"` and `\` are written `\"` and `\\`; backspace, form feed, line feed, carriage return and tab
+are written `\b`, `\f`, `\n`, `\r` and `\t`; every other character below U+0020 or above U+007E
+is written `\uXXXX`, in four lower-case hexadecimal digits, a supplementary character as the two
+escapes of its UTF-16 surrogate pair, high then low; every other character, `/` among them, is
+written as itself. This is what Python's `json.dumps` writes with `ensure_ascii=True` and its
+default separators, and what `suite.dump_family` in `../tools/` writes. A reader's JSON parser
+decodes every escape alike, and judging a case needs none of this layout.
 
 ## A case
 
 A case is a JSON object with these keys:
 
-- `id`: a string, unique in the whole suite, of the form `FAMILY.NAME`, where `NAME` is one or more
-  parts of lower-case ASCII letters, digits and `-`, separated by `.`. A reader reports a failure by
-  it. An id is never reused for another case.
+- `id`: a string of the form `FAMILY.NAME`, where `FAMILY` is the family of its file and `NAME`
+  matches `[a-z0-9-]+(\.[a-z0-9-]+)*`. Otherwise a fault. An id is unique in the whole suite, and
+  never reused for another case. A reader reports a failure by it.
 - `pattern`: the pattern, a text value (below).
-- `categories`: absent, or the string `"shared"`. Absent, the pattern is parsed with the port's
-  default category source: the call a caller makes passing none. `"shared"`, it is parsed with the
-  suite's shared source ("The shared source", below).
+- `categories`: absent, or the string `"shared"`; `null` and every other value are a fault. Absent,
+  the pattern is parsed with the port's default category source: the call a caller makes passing
+  none. `"shared"`, it is parsed with the suite's shared source ("The shared source", below). On a
+  refused case, `"shared"` means the shared source is passed to the parse, which refuses the
+  pattern without asking it.
 - Exactly one of `refused` and `accepted`:
-  - `refused`: an object with exactly the keys `description`, a string, `position`, an integer, and
-    `message`, a string. Parsing the pattern must refuse it with the port's syntax error, whose
-    description, position and message are these.
+  - `refused`: an object with exactly the keys `description`, a string, `position`, an integer of
+    zero or more written as a JSON integer, with no fraction and no exponent, and `message`, a
+    string. Parsing the pattern must refuse it with the port's syntax error, whose description,
+    position and message are these. The checker holds every position so. A reader treats a number
+    that is no integer as a value of the wrong kind; it need not tell a negative position from a
+    failing case.
   - `accepted`: an object with exactly the keys `matches` and `rejects`, each an array of text
     values, either possibly empty. Parsing the pattern must succeed; each text of `matches` must
     match the pattern and each text of `rejects` must not.
@@ -65,9 +96,13 @@ A text value is a sequence of Unicode code points, written in one of two ways:
   (U+D800 to U+DBFF) directly followed by a low one (U+DC00 to U+DFFF), so a UTF-16 string built
   from it, one code point at a time, holds the same code points.
 
+"Exactly when" holds both ways. An array that holds no lone surrogate, the empty array among them,
+is a fault, and so is a string that holds a lone surrogate.
+
 A port whose string type, or whose JSON parser, cannot hold a lone surrogate skips each case whose
 pattern or any of whose inputs is an array, and reports how many cases it skipped. Every other case
-it runs. No other case may be skipped.
+it runs. No other case may be skipped. A port whose strings hold a lone surrogate skips nothing,
+and reports 0 skipped.
 
 ## The shared source
 
@@ -83,8 +118,12 @@ where `CATS29` is, from index 0: `Lu Ll Lt Lm Lo Mn Mc Me Nd Nl No Pc Pd Ps Pe P
 Sc Sk So Cc Cf Cn Co`. `cp * 7919` reaches 2^31 from U+4234E and 2^32 from U+8469B, so it is
 computed exactly in integer arithmetic of more than 32 bits: 64-bit integers, or a double, which
 holds every integer below 2^53 exactly. U+10FFFF gives `(8822645009 + 85700) % 29`, which is 12, so
-the shared source gives it `Pd`. The source is asked only while matching, and never about a
-surrogate.
+the shared source gives it `Pd`.
+
+Every port asks its source only while matching, and never about a surrogate, and the differential
+harness compares that; the suite does not require a reader to enforce it. A reader may make its
+shared source refuse a question asked outside a match, about a surrogate, or about anything that
+is no single code point. Such a refusal fails the case.
 
 A port whose source answers in another vocabulary gives the same category in its own terms. The
 Java port's source answers a `Character.getType` constant:
@@ -126,17 +165,22 @@ Java port's source answers a `Character.getType` constant:
 To judge a case, a reader makes the pattern and each input from its text value, parses the pattern
 with the source the case names, and holds the outcome to the case:
 
-- **Refused.** Parsing raises the port's syntax error, and no other exception. Its description, its
-  position and its message are each equal to the case's, compared exactly as strings and as an
-  integer. The description is the error's description alone. The position is a code-point index
-  into the pattern, a lone surrogate counting as one code point and a supplementary character as
-  one. The message is the whole text the error's message accessor gives (`str(error)` in Python,
-  `error.message` in TypeScript, `getMessage()` in Java), with no exception type before it.
+- **Refused.** Parsing raises the port's syntax error, or a subclass of it, and nothing else. Its
+  description, its position and its message are each equal to the case's, compared exactly as
+  strings and as an integer. The description is the error's description alone. The position is a
+  code-point index into the pattern, a lone surrogate counting as one code point and a
+  supplementary character as one. The message is the whole text the error's message accessor gives
+  (`str(error)` in Python, `error.message` in TypeScript, `getMessage()` in Java), with no
+  exception type before it.
 - **Accepted.** Parsing returns without raising. Each text of `matches` matches the pattern, and
   each text of `rejects` does not, where a text matches when the whole text is in the pattern's
-  language: the port's match of a whole string (`matches` in every port so far) returns true. A
-  match is never a search within the text, and raising, from the library or the source, fails the
-  case.
+  language: the port's match of a whole string (`matches` in every port so far) returns the
+  language's boolean true, not a value that merely tests true. A match is never a search within the
+  text.
+
+Raising is any abnormal end: an exception of any kind, a stack overflow among them, from the
+library or the source, in a parse that should succeed or in a match. It fails the case. On a
+refused case, only the port's syntax error, or a subclass of it, is right.
 
 A case passes when all of this holds, and fails otherwise. A case of the shared source is judged
 with a source that answers exactly as above.
@@ -144,18 +188,30 @@ with a source that answers exactly as above.
 ## When the suite and a reader disagree
 
 A reader fails, as a fault of the suite and not as a case, on anything this README does not
-describe: a key it does not name, in a file, a case, `refused` or `accepted`; a case holding both or
-neither of `refused` and `accepted`; a value of the wrong kind; a `categories` other than
-`"shared"`; an id that appears twice. Such a fault means the suite and the reader have diverged, and
-a reader that ignored it could pass a suite it does not understand. The suite's checker
+describe. The faults are:
+
+- in the directory: an entry whose name ends in `.json` that is not a regular file; no file; no
+  case in any file;
+- in a file: a byte that is neither printable ASCII nor a line feed, or a byte order mark; a breach
+  of strict JSON, where the reader's parser can tell; a `family` that is not the file's name;
+- a key this README does not name, in a file, a case, `refused` or `accepted`; a key it names that
+  is missing; a case holding both or neither of `refused` and `accepted`;
+- a value of the wrong kind, a number that is no integer among them; a `categories` other than
+  `"shared"`, `null` included; a string holding a lone surrogate, or an array holding none;
+- an id not of the form `FAMILY.NAME` of its file's family; an id that appears twice.
+
+Such a fault means the suite and the reader have diverged, and a reader that ignored it could pass
+a suite it does not understand. A fault in a file fails the reader. Whether it goes on to judge
+that file's well-formed cases is its own choice; it judges every other file. The suite's checker
 (`../tools/check.py`) keeps the suite free of each of these.
 
 ## What a reader reports
 
 A reader reports how many files it read, how many cases it ran, how many passed, how many it
-skipped by the rule for arrays, and, for each case that failed, its id and what differed: the
-expected and the actual description, position or message, or the input whose verdict was wrong. It
-passes only when no case failed and the suite held no fault.
+skipped by the rule for arrays (0 for a port whose strings hold a lone surrogate), each fault with
+its file, and, for each case that failed, its id and what differed: the expected and the actual
+description, position or message, or the input whose verdict was wrong. It passes only when no
+case failed and the suite held no fault.
 
 ## A conformance claim
 
@@ -322,8 +378,10 @@ python3 conformance/tools/stable.py --check --python python3 --jdk "$JAVA_HOME" 
 python3 conformance/tools/mutants.py       # the suite against the harness's mutants
 ```
 
-- `check.py` needs no port. It checks every file and case against this README: the bytes, the
-  layout, every key and value, unique ids, the rule for text values, each message against the rule
+- `check.py` needs no port. It checks the directory, every file and every case against this
+  README: regular files and at least one case, the bytes, strict JSON, the layout with its key
+  order and escapes, every key and value, each family against its file's name, each id's form,
+  unique ids, the rule for text values, each message against the rule
   below, the stable set for every case without `categories`, that the hand-made files are as
   `write_cases.py` writes them, and that the table above gives each file's count and the total. With
   `--python`, `--jdk` or `--node` it also checks the stable set on those hosts. It exits 1 on any
@@ -379,7 +437,7 @@ category names of 16 code points (`category-name-cut`) and U+2069 in a message (
 
 A case is never changed to fit a port; a port that fails a case has a defect, or the case has, and
 either is a hub issue. A new case goes at the end of its group in `write_cases.py`, so that no id
-moves. A new family is a new file here, laid out as above, with its row in the table; a reader
-needs no change to read it. `suite.dump_family` in `../tools/` writes a file in that layout, which
-the checker holds every file to. Regenerating `corpus.json` after a change to the generator gives
-other cases under the same ids, and is a change of the suite like any other.
+moves. A new family is a new file here, laid out as above and written by `suite.dump_family`, with
+its row in the table; a reader needs no change to read it. Regenerating `corpus.json` after a
+change to the generator gives other cases under the same ids, and is a change of the suite like any
+other.

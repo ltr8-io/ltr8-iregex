@@ -102,9 +102,10 @@ A change to the hub's own documents commits to the hub's `main` on the owner's w
   and, where the harness has a runner for the port, a differential run with no disagreement.
 - The conformance suite at project version `X.Y.Z` is the hub at the tag `vX.Y.Z`.
 - Each port holds a file `SUITE_PIN` naming the hub commit whose `conformance/cases/` it passes.
-  The port's `scripts/fetch-suite.sh` copies `conformance/cases/` at that commit into the port's
-  `.suite/`, which git ignores: from the sibling `../ltr8-iregex` when it holds the commit, else
-  from GitHub. The port's reader reads that copy, and fails when it is absent or of another commit.
+  The port's `scripts/fetch-suite.sh`, the same script in every port, copies `conformance/cases/`
+  at that commit into the port's `.suite/cases/` and writes the commit to `.suite/PIN`: from the
+  sibling `../ltr8-iregex` when it holds the commit, else from GitHub. Git ignores `.suite/`. The
+  port's reader reads that copy, and fails when it is absent or `.suite/PIN` names another commit.
   At a release every port pins the same hub commit, and the hub's tag `vX.Y.Z` holds the same
   `conformance/cases/` tree as that commit.
 - Each port's reader of the suite and its `SUITE_PIN` are the remaining work of hub issue #1. Until

@@ -3,9 +3,12 @@ gives it, and that the README's counts are the files'.
 
 usage: check.py [--cases DIR] [--python PY]... [--jdk HOME]... [--node NODE]
 
-It checks that each file is ASCII alone, printable but for its line feeds, and laid out as the
-README lays a file out, one case a line; that every key is known and every value of its kind; that
-ids are unique across the suite; that a text value is an array exactly when it holds a lone
+It checks that every entry named ``*.json`` is a regular file and that the suite holds a case; that
+each file is ASCII alone, printable but for its line feeds, strict JSON, and laid out as the README
+lays a file out, one case a line, its keys in the README's order and its escapes as the README
+writes them; that every key is known and every value of its kind; that each file's family is its
+name and each id is of the form ``FAMILY.NAME`` of that family; that ids are unique across the
+suite; that a text value is an array exactly when it holds a lone
 surrogate, and never a high surrogate directly before a low one; that each message is what the
 README's rule makes of its description, pattern and position; that a case judged by a port's
 default source depends on no code point outside the stable set (``stable-categories.json``); that
@@ -38,12 +41,13 @@ from suite import (
     dump_family,
     family_files,
     has_category_escape,
+    irregular_entries,
     is_surrogate,
     load_stable,
     stable_lookup,
 )
 
-ID = re.compile(r"[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+")
+NAME = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)*")
 ROW = re.compile(r"^\| \[`([^`]+)`\]\(([^)]+)\) \| ([0-9,]+) \|")
 TOTAL = re.compile(r"^\| Total \| ([0-9,]+) \|")
 
@@ -82,11 +86,14 @@ def check_case(case, family: str, stable_category, faults: list[str]) -> None:
     if not isinstance(case, dict):
         faults.append(f"{where}: not an object")
         return
-    unknown = set(case) - CASE_KEYS
+    unknown = set(case) - set(CASE_KEYS)
     if unknown:
         faults.append(f"{where}: unknown keys {sorted(unknown)}")
+    elif list(case) != [k for k in CASE_KEYS if k in case]:
+        faults.append(f"{where}: the keys {list(case)} are not in the README's order")
     cid = case.get("id")
-    if not isinstance(cid, str) or not ID.fullmatch(cid) or not cid.startswith(family + "."):
+    prefix = family + "."
+    if not (isinstance(cid, str) and cid.startswith(prefix) and NAME.fullmatch(cid[len(prefix) :])):
         faults.append(f"{where}: the id is no string of the form {family}.NAME")
     if "pattern" not in case:
         faults.append(f"{where}: no pattern")
@@ -103,8 +110,8 @@ def check_case(case, family: str, stable_category, faults: list[str]) -> None:
     pattern = code_points(case["pattern"])
     if "refused" in case:
         refused = case["refused"]
-        if not isinstance(refused, dict) or set(refused) != REFUSED_KEYS:
-            faults.append(f"{where}: refused does not hold exactly {sorted(REFUSED_KEYS)}")
+        if not isinstance(refused, dict) or tuple(refused) != REFUSED_KEYS:
+            faults.append(f"{where}: refused does not hold exactly {list(REFUSED_KEYS)}, in order")
             return
         d, pos, msg = refused["description"], refused["position"], refused["message"]
         if not isinstance(d, str) or not isinstance(msg, str):
@@ -120,8 +127,8 @@ def check_case(case, family: str, stable_category, faults: list[str]) -> None:
             faults.append(f"{where}: the message is not the rule's: {expected!r}")
         return
     accepted = case["accepted"]
-    if not isinstance(accepted, dict) or set(accepted) != ACCEPTED_KEYS:
-        faults.append(f"{where}: accepted does not hold exactly {sorted(ACCEPTED_KEYS)}")
+    if not isinstance(accepted, dict) or tuple(accepted) != ACCEPTED_KEYS:
+        faults.append(f"{where}: accepted does not hold exactly {list(ACCEPTED_KEYS)}, in order")
         return
     texts = []
     for key in ("matches", "rejects"):
@@ -145,6 +152,9 @@ def check_case(case, family: str, stable_category, faults: list[str]) -> None:
 
 def check_file(path: Path, stable_category, ids: dict, faults: list[str]) -> tuple[str, int]:
     raw = path.read_bytes()
+    if raw.startswith(b"\xef\xbb\xbf"):
+        faults.append(f"{path.name}: a byte order mark")
+        return path.stem, 0
     bad = [i for i, b in enumerate(raw) if not (0x20 <= b <= 0x7E or b == 0x0A)]
     if bad:
         faults.append(f"{path.name}: a byte that is not printable ASCII or a line feed at {bad[0]}")
@@ -154,8 +164,8 @@ def check_file(path: Path, stable_category, ids: dict, faults: list[str]) -> tup
     except ValueError as e:
         faults.append(f"{path.name}: not JSON the suite admits: {e}")
         return path.stem, 0
-    if not isinstance(data, dict) or set(data) != FILE_KEYS:
-        faults.append(f"{path.name}: not an object of exactly {sorted(FILE_KEYS)}")
+    if not isinstance(data, dict) or set(data) != set(FILE_KEYS):
+        faults.append(f"{path.name}: not an object of exactly {list(FILE_KEYS)}")
         return path.stem, 0
     family, about, cases = data["family"], data["about"], data["cases"]
     if family != path.stem:
@@ -210,7 +220,7 @@ def check_written(cases_dir: Path, faults: list[str]) -> None:
         family = make()
         path = cases_dir / f"{family.name}.json"
         content = dump_family(family.name, family.about, family.cases)
-        if not path.exists() or path.read_text(encoding="ascii") != content:
+        if not path.exists() or path.read_bytes() != content.encode("ascii"):
             faults.append(f"{path.name}: not as write_cases.py writes it")
 
 
@@ -225,9 +235,13 @@ def main() -> None:
     _, runs = load_stable()
     stable_category = stable_lookup(runs)
     ids: dict[str, str] = {}
+    for entry in irregular_entries(args.cases):
+        faults.append(f"{entry.name}: named as a file of the suite, and no regular file")
     counts = dict(check_file(p, stable_category, ids, faults) for p in family_files(args.cases))
     if not counts:
         faults.append(f"no *.json in {args.cases}")
+    elif not sum(counts.values()):
+        faults.append(f"no case in any file of {args.cases}")
     check_readme(args.cases, counts, faults)
     check_written(args.cases, faults)
     if args.python or args.jdk or args.node:
