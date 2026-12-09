@@ -9,8 +9,9 @@ comparer prints in each report, so that a run expects that difference, between t
 names, and nothing else. An entry and its allowance are added, changed or removed in one change.
 
 Every port refuses the same patterns at the same position, with the same description and message,
-and matches the same strings. Nothing below changes a refusal or a match of a pattern judged by a
-source that answers well.
+and matches the same strings. Nothing below changes a refusal, nor a match judged by a source the
+caller passes that answers well; where the caller passes none, a category is the host's, and its
+Unicode data is the one difference that changes a match (The host's Unicode data, below).
 
 ## Ones that change an answer
 
@@ -73,11 +74,17 @@ Python 3.11 14.0, and a newer runtime a newer version.
 
 This changes answers: a code point a newer version assigns, or moves to another category, is
 judged otherwise by a host of an older one, between two ports or between two hosts of one port. No
-allowance admits it. The suite's cases without `categories`, and the harness's host family, use
-only code points whose category every supported host agrees on, the stable set
-(`conformance/cases/README.md`, Categories without a source); every other case uses a source that
-answers by arithmetic, the same everywhere. A caller who needs two hosts to agree passes both the
-same source.
+allowance admits it; the suite and the harness keep it out, each its own way:
+
+- The suite's cases without `categories` hold only code points of its stable set,
+  `conformance/tools/stable-categories.json`: those on which every host the ports support gives
+  one category (`conformance/cases/README.md`, Categories without a source).
+- The harness's host family is drawn from the code points on which every host in the run agrees:
+  `run.py` asks each of them through `stable_categories.py`, writes them to `out/stable.json`, and
+  passes that to `generate.py --stable` (`conformance/differential/README.md`, The corpus).
+
+Every other case of either uses a source that answers by arithmetic, the same everywhere. A caller
+who needs two hosts to agree passes both the same source.
 
 ## Ones that change no answer
 
