@@ -4,10 +4,12 @@ grouped by kind, with the first few cases of each kind shown whole.
 usage: compare.py CORPUS.jsonl A.jsonl B.jsonl (--ports A,B | --same) [--diff OUT.json]
 
 ``--ports`` names the two ports, of ``python``, ``typescript`` and ``java``, and the comparer allows
-the deliberate differences between those two and no others: ``ALLOWANCES``, each named by the entry
-of the hub's ``docs/differences.md`` that states it. The report names each allowance and counts the
-answers judged under it. With ``--same``, the two files come from one port (on two interpreters,
-say) and must agree exactly. Exits 1 if any disagreement is found. The cases of each kind are
+the deliberate differences between those two and no others. ``match_key`` and ``check_error`` judge
+them, and ``ALLOWANCES`` names each by the entry of the hub's ``docs/differences.md`` that states
+it. The report names the allowances for its pair, and counts the answers judged under each that
+compares only the code point a message names; the exception's type is left out of every comparison
+between two ports, and is not counted. With ``--same``, the two files come from one port (on two
+interpreters, say) and must agree exactly. Exits 1 if any disagreement is found. The cases of each kind are
 written to ``--diff`` (default ``B.jsonl.diff.json``).
 """
 
@@ -58,9 +60,10 @@ ALLOWANCES = {
         " compared, and the Java's is checked whole against its runner's answer",
     ),
 }
-"""The differences the comparer allows, by name, and for each the pairs of ports it holds between.
-A name is the heading of its entry in the hub's docs/differences.md, and an allowance is added,
-changed or removed only with its entry."""
+"""What the report prints of each difference the comparer allows: its name, the heading of its
+entry in the hub's docs/differences.md, and, for each pair of ports it holds between, what is
+allowed. It describes; ``match_key`` and ``check_error`` judge. An allowance is added, changed or
+removed only with its entry."""
 
 
 def load(path: str) -> dict[int, dict]:

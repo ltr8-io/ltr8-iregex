@@ -40,7 +40,8 @@ to the ports from here, through the harness's runners.
 
 Exit `0` from each is agreement; `1` is a failing case or a disagreement, named in the output. A
 run that did not finish is never reported as agreement. Report the runtimes, the counts each
-printed, the count under each allowance, and every failing case or disagreement.
+printed, the counts the reports give under the allowances, and every failing case or
+disagreement.
 
 ## 2. A disagreement, or a failing case
 
@@ -75,11 +76,13 @@ Where the difference is a language's idiom, and changing it would make a port an
 language, it is deliberate only once written down, in one change:
 
 - an entry of `docs/differences.md`: what differs, why, and whether it changes an answer;
-- where it changes an answer the harness compares, an allowance in `compare.ALLOWANCES`
-  (`conformance/differential/compare.py`) under the entry's heading as its name, for the pairs of
-  ports it holds between, allowing that difference and nothing wider. Show that it is no wider: a
-  disagreement planted beside it in a result file is still reported, and the count the report
-  gives under it is the count of the answers it is meant to cover.
+- where it changes an answer the harness compares, an allowance in the comparer
+  (`conformance/differential/compare.py`), for the pairs of ports it holds between, allowing that
+  difference and nothing wider: its judging in `match_key` or `check_error`, and its name, the
+  entry's heading, with those pairs in `compare.ALLOWANCES`, which the report prints. Show that it
+  is no wider: a disagreement planted beside it in a result file is still reported, and where the
+  report counts the answers judged under it, the count is that of the answers it is meant to
+  cover.
 
 An allowance is never added to make a run pass, and no difference in a refusal's position,
 description or message, or in a match, of a source that answers well is deliberate: those the

@@ -30,9 +30,11 @@ is an error from a source that answers well.
 
 The differences between ports that are deliberate are listed in
 [`docs/differences.md`](../../docs/differences.md). Those that change an answer the harness compares
-are allowed by the comparer, each under the name of its entry in `compare.ALLOWANCES`, for the pairs
-of ports the entry names and no others. Each comparison's report names the allowances it made and
-counts the answers it judged under them. The one difference of hosts, the Unicode data each port's
+are allowed by the comparer, for the pairs of ports the entry names and no others: `match_key` and
+`check_error` in `compare.py` judge them, and `compare.ALLOWANCES` names each by its entry. Each
+comparison's report names the allowances for its pair, and counts the answers it judged under the
+two that compare only the code point a message names; the exception's type is left out of every
+comparison between two ports, and is not counted. The one difference of hosts, the Unicode data each port's
 default source answers from, is kept out rather than allowed: the corpus uses an explicit, shared
 source almost everywhere, and the host family uses the default sources only at code points whose
 category every host in the run agrees on.
@@ -270,10 +272,11 @@ writes `JSON.stringify`'s form.
 
 A new port's runner goes beside the others, and `run.py` learns it in four places: its location in
 `common.py`, a function returning its command in `harness.py`, its name in `PORTS` in `run.py` and
-`compare.py` with its pairs in each allowance of `compare.ALLOWANCES` that holds for it, each an
-entry of `docs/differences.md`, and its host's Unicode data in `stable_categories.py`, either every
-code point's category from its default source, as the Python and the Java give it, or a
-confirmation of the candidates, as Node gives it.
+`compare.py`, and its host's Unicode data in `stable_categories.py`, either every code point's
+category from its default source, as the Python and the Java give it, or a confirmation of the
+candidates, as Node gives it. Where it differs from another port in an answer the harness compares,
+each difference, an entry of `docs/differences.md`, is judged in `match_key` or `check_error`, and
+the pair is added to its allowance in `compare.ALLOWANCES`, which only names it in the report.
 
 ## The mutation check
 
