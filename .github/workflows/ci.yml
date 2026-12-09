@@ -82,11 +82,15 @@ jobs:
         working-directory: ltr8-iregex
         run: python conformance/tools/run_ports.py
 
+      # quamina.json is converted from Quamina's files, which CI does not fetch: its check here holds
+      # the family's verdicts on the empty string, and its corrections, to Python's re. Comparing it
+      # with a fresh conversion takes `quamina.py --check --fetch`, run by hand.
       - name: Check that the families are as their scripts write them
         working-directory: ltr8-iregex
         run: |
           python conformance/tools/write_cases.py --check
           python conformance/tools/freeze.py --check
+          python conformance/tools/quamina.py --check
 
       - name: Run the differential harness on its small corpus
         working-directory: ltr8-iregex

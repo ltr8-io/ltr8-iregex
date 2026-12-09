@@ -154,7 +154,7 @@ A change to the hub's own documents commits to the hub's `main` on the owner's w
 - `conformance/cases/` holds the suite's cases: JSON files of patterns, inputs and verdicts, one a
   family, which every port must answer as stated. Its `README.md` is the contract a port's reader
   is written to: how to find, read and judge each case, what a reader reports and what a port
-  claims. It holds 14,919 cases in nine families; the 13,524 of `corpus.json` are drawn from the
+  claims. It holds 15,916 cases in ten families; the 13,524 of `corpus.json` are drawn from the
   differential generator with the answers every port gives.
 - `conformance/tools/` keeps the suite. `check.py` validates it without any port; `run_ports.py`
   runs every case against the three ports through the harness's runners; `write_cases.py` and

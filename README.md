@@ -43,8 +43,10 @@ The conformance suite is kept here, under [`conformance/`](conformance/). Its ca
 every port must answer as stated: whether each pattern is refused, at which position and with which
 description and message, and which inputs it matches. They define conformance: a port at project
 version `X.Y.Z` passes every case as this repository holds them at the tag `vX.Y.Z`. Their
-[README](conformance/cases/README.md) says how a port reads and judges them. There are 14,919 cases,
-written from the ports' tests and RFC 9485 and drawn from the differential generator.
+[README](conformance/cases/README.md) says how a port reads and judges them. There are 15,916 cases:
+written from the ports' tests and RFC 9485, drawn from the differential generator, and converted
+from the samples of [Quamina](https://github.com/timbray/quamina), another implementation of
+I-Regexp.
 [`conformance/tools/run_ports.py`](conformance/tools/run_ports.py) runs every case against the three
 ports from here, and every port passes every case: the Java port at commit `d261f98`, the
 TypeScript port at commit `fedbc93` and the Python port at commit `361c8e5`. Each port's own test

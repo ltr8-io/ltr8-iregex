@@ -1,2 +1,20 @@
 ltr8-iregex
 Copyright (c) 2026, Litterat Pty Ltd.
+
+This product includes the sample patterns of Quamina (https://github.com/timbray/quamina), which
+is licensed under the Apache License, Version 2.0. They are taken from its files
+regexp_samples_test.go and regexp_validity_test.go at commit
+e824611948818a85e78a9098bacef2b21198dd43, and are held, converted, in
+conformance/cases/quamina.json. Quamina holds no NOTICE file, and its files at that commit state no
+copyright notice.
+
+The conversion is this project's, by conformance/tools/quamina.py: it rewrites Quamina's escape
+character, "~", as "\", gives each pattern Quamina marks invalid the description, position and
+message of this project's ports, and corrects the 61 empty strings that
+conformance/tools/quamina-corrections.json lists.
+
+Quamina's regexp_samples_test.go states that it was produced from a set of XSD regular expression
+syntax samples by Michael Kay in the XSLT 4.0 test suite (https://github.com/qt4cg/xslt40-test).
+Those tests, tests/misc/regex-syntax in that suite, state that they were submitted by Michael Kay of
+Saxonica, and that their data was generated from the tests Microsoft submitted to the W3C XML
+Schema Test Suite.

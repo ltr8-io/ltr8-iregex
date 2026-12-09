@@ -207,8 +207,9 @@ runs.
 | [`grammar`](grammar.json) | 154 | Each production of RFC 9485 section 3, accepted, with inputs |
 | [`limits`](limits.json) | 94 | 200,000 instructions and groups nested 1,000 deep, at each and one past |
 | [`quantifiers`](quantifiers.json) | 92 | Every quantifier form, leading zeros, the ceiling 2,147,483,647, runs |
+| [`quamina`](quamina.json) | 997 | Quamina's sample patterns, from Michael Kay's XSLT regex-syntax tests, at a pinned commit |
 | [`refusals`](refusals.json) | 376 | Every description, in each place, with its position and exact message |
-| Total | 14,919 | |
+| Total | 15,916 | |
 
 The hand-made families are written by `../tools/write_cases.py` from tables in it: the ports'
 tests, carried pattern by pattern and verdict by verdict, and cases written from RFC 9485 and from
@@ -265,6 +266,47 @@ written for the suite.
 The corpus is kept under 5 MB. The generator gives each pattern many inputs, about 400 bytes of
 text a pattern, so the strides above keep 11,426 patterns.
 
+The `quamina` family is the sample patterns of [Quamina](https://github.com/timbray/quamina), a Go
+implementation of I-Regexp by one of RFC 9485's authors, converted once by `../tools/quamina.py`
+from Quamina's commit `e824611948818a85e78a9098bacef2b21198dd43`, its files held to their SHA-256.
+They are the 993 samples of its `regexp_samples_test.go`, which says it was produced from Michael
+Kay's regex-syntax tests of the XSLT 4.0 test suite (https://github.com/qt4cg/xslt40-test), and the
+four patterns its `regexp_validity_test.go` asserts of in tests of their own. The hub's `NOTICE`
+attributes them. Each sample is one case, made as follows.
+
+- **What is Quamina's.** Which patterns are refused, and which strings each accepted pattern
+  matches and does not. Quamina writes the escape as `~` and takes a bare `\` for the character;
+  the tool rewrites each `~` escape as a `\` escape, `~~` as the bare `~` an I-Regexp writes, and
+  each bare `\` as `\\`. The patterns are as Quamina reads them, which at 17 samples is not as the
+  XSLT test reads its own: at 16 Quamina's file writes XSD's escaped backslash as `~~`, its own
+  escaped tilde, and at one, which Quamina marks invalid, it reads XSD's two tildes as one.
+- **What is the project's.** The description, position and message of each of the 762 refusals:
+  Quamina says only that a pattern is invalid, so these are the answer on which all three ports
+  agree. The tool writes nothing if they do not agree, if a port accepts a pattern Quamina marks
+  invalid or refuses one it marks valid, or if a port answers any string otherwise than the case
+  states.
+- **The corrections.** The 235 accepted cases hold 679 strings, and 61 of them are corrected.
+  Where the XSLT test a sample is drawn from gives an empty list of strings, Quamina's file gives a
+  list of the empty string, on the side the empty list was; of those 127, 61 are wrong. 41 say the
+  empty string matches a pattern that needs a character, such as `[^-z]+`, and 20 that it does not
+  match a pattern that needs none, such as `[0-9]*`. Each is carried on the side Python's `re` puts
+  it, an answer independent of the ports, and listed in
+  [`../tools/quamina-corrections.json`](../tools/quamina-corrections.json), which the tool reads
+  and holds to that answer on every run. Corrections are kept in that file rather than here so that
+  the tool can check each one; this paragraph gives their count and their cause.
+- **What is dropped.** The tool drops a string of a sample whose pattern holds a category escape
+  when the string holds a code point outside the stable set, the sample too when none of its
+  strings is left, and a string that is no UTF-8, naming each. At this commit it drops nothing:
+  the 81 accepted samples with a category escape hold 173 strings, all in the stable set.
+- **Ids.** A case's id is `quamina.` and the name in the comment Quamina's file puts before the
+  sample, such as `quamina.regex-syntax-0002`. That comment names the XSLT test that follows the
+  sample's own in the XSLT suite's file, commented-out tests included, which is why the file calls
+  its numbers off by one: `regex-syntax-0002` is the sample of XSLT's `regex-syntax-0001`, and
+  `regex-syntax-0057` that of `regex-syntax-0056a`. The one sample with no such comment is
+  `quamina.issue-558`, after the Quamina issue its comment cites, and the four patterns of
+  `regexp_validity_test.go` are `quamina.validity.` and the name of the Go test that states each.
+  A string a sample lists twice is listed twice.
+
 ## The tools
 
 They are in [`../tools/`](../tools/), need Python 3.11 or later, and find the ports as the
@@ -275,6 +317,7 @@ python3 conformance/tools/check.py         # the suite's shape, ids, text values
 python3 conformance/tools/run_ports.py     # the whole suite against the three ports
 python3 conformance/tools/write_cases.py   # writes the hand-made families; --check compares
 python3 conformance/tools/freeze.py        # writes corpus.json; --check compares
+python3 conformance/tools/quamina.py --fetch  # writes quamina.json; --check compares
 python3 conformance/tools/stable.py --check --python python3 --jdk "$JAVA_HOME" --node node
 python3 conformance/tools/mutants.py       # the suite against the harness's mutants
 ```
@@ -294,6 +337,12 @@ python3 conformance/tools/mutants.py       # the suite against the harness's mut
 - `write_cases.py` and `freeze.py` write the families; each, given `--check`, writes nothing and
   exits 1 if a file differs from what it would write. `freeze.py` refuses to write a case on which
   the ports disagree.
+- `quamina.py` writes `quamina.json` from Quamina's two files at the pinned commit, read from a
+  checkout (`--source DIR`) or from GitHub (`--fetch`), each held to its SHA-256; it runs the three
+  ports for the refusals' wording and refuses to write a case any port answers otherwise. Given
+  `--check` and a source, it writes nothing and exits 1 if the file differs from what it would
+  write. Given `--check` alone, it needs neither Quamina nor a port: it holds every verdict on the
+  empty string in `quamina.json`, and every correction, to Python's `re`.
 - `stable.py --write` derives the stable set from the hosts named; `--check` holds hosts to it.
 - `mutants.py` runs the suite on each mutant of the Python port that
   `../differential/mutation_check.py` makes.
@@ -314,8 +363,8 @@ holds every case's message to it.
 TypeScript port at commit `fedbc93`, built from `src/`, and the Java port at commit `d261f98`,
 compiled from `src/main/java` for Java 21. The Python port passed it alike on Python 3.11.18,
 3.13.15, 3.14.10 and 3.15.2, and the Java port on Java 21.0.12, 25.0.2 and 26. One process a port
-on this hub's development machine, the whole suite took the Python port on Python 3.13 7.3 seconds,
-the TypeScript port on Node 24.3.0 0.9 seconds and the Java port on Java 25.0.2 0.6 seconds.
+on this hub's development machine, the whole suite took the Python port on Python 3.13 7.1 seconds,
+the TypeScript port on Node 24.3.0 0.9 seconds and the Java port on Java 25.0.2 0.7 seconds.
 
 The differential harness's mutation check plants 24 defects in copies of the Python port. The suite
 alone catches 20 of them, and so does each half of it alone, the hand-made families and the corpus.
