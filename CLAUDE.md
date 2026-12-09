@@ -18,8 +18,8 @@ The manager does not edit the website: what the website should say is written he
 
 ## The ports
 
-The hub is `ltr8-io/ltr8-iregex`. Each port is its own repository, a sibling directory of this one, with its own `CLAUDE.md`, build,
-history and release steps. Its issues are here.
+The hub is `ltr8-io/ltr8-iregex`. Each port is its own repository, a sibling directory of this
+one, with its own `CLAUDE.md`, build, history and release steps. Its issues are here.
 
 | Port | Directory | Repository | Package |
 |---|---|---|---|

@@ -34,10 +34,10 @@ are allowed by the comparer, for the pairs of ports the entry names and no other
 `check_error` in `compare.py` judge them, and `compare.ALLOWANCES` names each by its entry. Each
 comparison's report names the allowances for its pair, and counts the answers it judged under the
 two that compare only the code point a message names; the exception's type is left out of every
-comparison between two ports, and is not counted. The one difference of hosts, the Unicode data each port's
-default source answers from, is kept out rather than allowed: the corpus uses an explicit, shared
-source almost everywhere, and the host family uses the default sources only at code points whose
-category every host in the run agrees on.
+comparison between two ports, and is not counted. The one difference of hosts, the Unicode data
+each port's default source answers from, is kept out rather than allowed: the corpus uses an
+explicit, shared source almost everywhere, and the host family uses the default sources only at
+code points whose category every host in the run agrees on.
 
 The ports do not differ in positions or patterns. Each counts a position in code points, a lone
 surrogate as one, and gives back the pattern refused exactly as passed.
