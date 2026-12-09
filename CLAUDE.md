@@ -108,9 +108,9 @@ A change to the hub's own documents commits to the hub's `main` on the owner's w
   port's reader reads that copy, and fails when it is absent or `.suite/PIN` names another commit.
   At a release every port pins the same hub commit, and the hub's tag `vX.Y.Z` holds the same
   `conformance/cases/` tree as that commit.
-- Each port's reader of the suite and its `SUITE_PIN` are the remaining work of hub issue #1. Until
-  a port has them, `conformance/tools/run_ports.py` is what shows from the hub that it passes the
-  suite.
+- Every port in the README's table has its reader and its `SUITE_PIN`, and its CI fetches the suite
+  and runs the reader. `conformance/tools/run_ports.py` shows the same from the hub, for every port
+  at its `main`.
 - A release is cut across all ports together. A port with nothing to change still releases that
   number.
 - A fix that touches only one port, its packaging or its speed, still moves the project's version,
@@ -163,12 +163,14 @@ A change to the hub's own documents commits to the hub's `main` on the owner's w
   agrees on; `mutants.py` runs it on the harness's mutants of the Python port. The hub's CI
   (`.github/workflows/ci.yml`) runs the checker, the suite against each port's `main` and the
   harness's small run, on the oldest runtimes the ports admit and on the newest released lines.
-- `run_ports.py` passed every case on the Java port at commit `d261f98`, the TypeScript port at
-  commit `fedbc93` and the Python port at commit `361c8e5`, the Python on Python 3.11, 3.13, 3.14
-  and 3.15 and the Java on Java 21, 25 and 26. The suite alone catches 20 of the harness's 24
-  mutants; the four it misses are outside it, as its README says.
-- No port reads the suite in its own tests yet: each port's reader and its `SUITE_PIN` are the
-  remaining work of hub issue #1.
+- Each port's own reader passes every case, skipping none, at the hub commit `935ae26`, which
+  every port's `SUITE_PIN` names: the Java port at commit `1151e54` (`ConformanceSuiteTest`), the
+  TypeScript port at commit `7ea0a44` (`test/conformance.test.ts`) and the Python port at commit
+  `14f8bce` (`tests/test_conformance_suite.py`). `run_ports.py` passes every case on the same
+  commits from the hub. The suite alone catches 20 of the harness's 24 mutants; the four it misses
+  are outside it, as its README says.
+- Moving a port's pin is a change like any other: a hub issue, and a pull request in the port.
+  Every port moves to the same commit.
 - `conformance/differential/` holds a differential harness. It generates a corpus of patterns and
   inputs, runs every port on it, and compares each pair's answers. It has a runner for each port
   in the README's table. Its `README.md` says how to run it, what it compares, what it does not

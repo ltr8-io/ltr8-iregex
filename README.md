@@ -47,11 +47,11 @@ version `X.Y.Z` passes every case as this repository holds them at the tag `vX.Y
 written from the ports' tests and RFC 9485, drawn from the differential generator, and converted
 from the samples of [Quamina](https://github.com/timbray/quamina), another implementation of
 I-Regexp.
-[`conformance/tools/run_ports.py`](conformance/tools/run_ports.py) runs every case against the three
-ports from here, and every port passes every case: the Java port at commit `d261f98`, the
-TypeScript port at commit `fedbc93` and the Python port at commit `361c8e5`. Each port's own test
-that reads the cases, and the commit of this repository it pins, are the remaining work of
-[#1](https://github.com/ltr8-io/ltr8-iregex/issues/1).
+Each port's tests read the cases at the commit of this repository its file `SUITE_PIN` names, and
+every port passes every case at commit `935ae26`: the Java port at commit `1151e54`, the TypeScript
+port at commit `7ea0a44` and the Python port at commit `14f8bce`.
+[`conformance/tools/run_ports.py`](conformance/tools/run_ports.py) runs every case against the
+three ports from here.
 
 The suite also holds a differential harness,
 [`conformance/differential/`](conformance/differential/), which generates a corpus of patterns and
