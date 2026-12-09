@@ -1,0 +1,18 @@
+# The Python port's settings (ltr8-iregex-python/pyproject.toml), for the harness's scripts.
+line-length = 100
+target-version = "py311"
+
+[lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF", "PL", "PT", "PIE", "RET", "TID"]
+ignore = [
+  "PLR0911",
+  "PLR0912",
+  "PLR0915",
+  "PLR2004", # code points and limits are written as the RFC writes them
+  "PLR1730",
+]
+
+[lint.per-file-ignores]
+# The generator's patterns are templates holding braces, which %-formatting leaves alone; its
+# tables are dense on purpose; and its emit counters are module state for one run.
+"generate.py" = ["UP031", "RUF005", "E501", "PLW0603"]

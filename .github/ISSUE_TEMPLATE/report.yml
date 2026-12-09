@@ -1,0 +1,70 @@
+name: A wrong answer or a disagreement
+description: A pattern and an input on which a port is wrong, or on which two ports disagree.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A report of a pattern and an input on which a port answers wrongly, or on which two ports
+        answer differently. A report of wrong documentation, or a proposal, is a blank issue.
+
+        Write a character that is hard to see, or that a web page would alter, as its code point:
+        U+00A0, U+202E.
+  - type: dropdown
+    id: ports
+    attributes:
+      label: Ports
+      description: Each port you tried.
+      multiple: true
+      options:
+        - Java (io.ltr8:ltr8-iregex)
+        - TypeScript (@ltr8/iregex)
+        - Python (ltr8-iregex)
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: >-
+        The version of each port you tried, and of the runtime it ran on. Where the pattern holds
+        `\p{..}` or `\P{..}`, the runtime matters most: each port answers a category from its
+        runtime's own Unicode data.
+      placeholder: |
+        Java: io.ltr8:ltr8-iregex 1.0.0 on Java 21
+        TypeScript: @ltr8/iregex 1.0.0 on Node 24
+    validations:
+      required: true
+  - type: textarea
+    id: pattern
+    attributes:
+      label: The pattern
+      description: Exactly as passed to the port, without the quoting of any language.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: The input
+      description: >-
+        Exactly as passed to the port, without the quoting of any language. Leave it empty where the
+        report is of a pattern refused or admitted.
+      render: text
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen, and why
+      description: >-
+        Refused or admitted, matched or not, and what in RFC 9485 says so, where you can point to
+        it. Where two ports disagree and you cannot tell which is right, say so.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: >-
+        For each port you tried: whether it refused the pattern, and the position, description and
+        message if it did; whether it matched the input.
+    validations:
+      required: true
