@@ -101,12 +101,16 @@ them.
 - `all ports` stands in place of the per-port labels. It means every port in the README's table
   when the fix is released, a port added meanwhile included.
 - There is a milestone for each project version, `X.Y.Z`.
-- An issue that names ports is closed when its fix is released in every port it names, not when a
-  pull request merges. Commits and pull requests name the issue as `Refs ltr8-io/ltr8-iregex#N`
-  (here, `Refs #N`), never with a closing keyword (`Closes`, `Fixes`), which would close it at the
-  merge.
-- An issue that names no port (`hub`, `conformance`) is closed when the change that settles it is
-  on `main` here. A `new port` issue is closed when the port has released the project version.
+- The manager closes an issue, never a merge: commits and pull requests name the issue as
+  `Refs ltr8-io/ltr8-iregex#N` (here, `Refs #N`), never with a closing keyword (`Closes`,
+  `Fixes`), which would close it at the merge.
+- An issue whose change is documentation or configuration is closed as soon as the change is on
+  `main` in every repository it names, whatever its labels: a README or another document, a
+  comment, a licence, a workflow, a build's metadata, a setting. It does not wait for a release.
+- An issue whose change is code is closed when its fix is released in every port it names: what
+  a port's library answers, or its tests, which a consumer has only once it is published. An issue
+  that holds both closes as code does.
+- A `new port` issue is closed when the port has released the project version.
 - The outstanding work is the open issues and nothing else: no repository keeps a backlog file.
 
 ## A change, from issue to release
