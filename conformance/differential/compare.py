@@ -9,8 +9,8 @@ them, and ``ALLOWANCES`` names each by the entry of the hub's ``docs/differences
 it. The report names the allowances for its pair, and counts the answers judged under each that
 compares only the code point a message names; the exception's type is left out of every comparison
 between two ports, and is not counted. With ``--same``, the two files come from one port (on two
-interpreters, say) and must agree exactly. Exits 1 if any disagreement is found. The cases of each kind are
-written to ``--diff`` (default ``B.jsonl.diff.json``).
+interpreters, say) and must agree exactly. Exits 1 if any disagreement is found. The cases of each
+kind are written to ``--diff`` (default ``B.jsonl.diff.json``).
 """
 
 from __future__ import annotations
