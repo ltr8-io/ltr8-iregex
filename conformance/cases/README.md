@@ -1,0 +1,336 @@
+# The conformance suite
+
+This directory is the conformance suite of ltr8-iregex: cases of patterns, inputs and verdicts, in
+JSON, that every port must answer as stated. The suite is the definition of conformance. A port at
+project version `X.Y.Z` conforms when it passes every case of this directory as the hub holds it at
+the tag `vX.Y.Z`.
+
+Each port has one test, its reader, that reads every file here and checks every case against the
+library. This README is everything a reader's author needs. Its first sections are the contract;
+the later ones describe the families, the tools that keep the suite and how strong it is.
+
+## Discovery
+
+The suite is every file in this directory whose name ends in `.json`, and nothing in its
+subdirectories. There is no manifest and no order: a reader lists the directory, reads each such
+file, and runs every case in it. A file of another name, this README among them, is no part of the
+suite. A directory holding no `.json` file is a fault.
+
+Each port reads the suite from the hub commit its file `SUITE_PIN` names (the hub's `CLAUDE.md`).
+
+## A file
+
+A file is UTF-8 holding ASCII alone: every byte is a printable ASCII character (0x20 to 0x7E) or a
+line feed. Every character outside printable ASCII is written as a JSON `\uXXXX` escape, and a
+supplementary character as the escapes of its UTF-16 surrogate pair. A file has no byte order mark.
+
+A file is one JSON object with exactly these keys:
+
+- `family`: a string, the file's name without `.json`.
+- `about`: a string, one sentence saying what the family aims at.
+- `cases`: an array of cases, possibly empty.
+
+The tools lay a file out with the object's first line holding `family`, `about` and the opening of
+`cases`, one case to each line after it, and the closing `]}` on a line of its own, so that a diff
+shows a case. A reader parses the file as JSON and needs nothing of this layout.
+
+## A case
+
+A case is a JSON object with these keys:
+
+- `id`: a string, unique in the whole suite, of the form `FAMILY.NAME`, where `NAME` is one or more
+  parts of lower-case ASCII letters, digits and `-`, separated by `.`. A reader reports a failure by
+  it. An id is never reused for another case.
+- `pattern`: the pattern, a text value (below).
+- `categories`: absent, or the string `"shared"`. Absent, the pattern is parsed with the port's
+  default category source: the call a caller makes passing none. `"shared"`, it is parsed with the
+  suite's shared source ("The shared source", below).
+- Exactly one of `refused` and `accepted`:
+  - `refused`: an object with exactly the keys `description`, a string, `position`, an integer, and
+    `message`, a string. Parsing the pattern must refuse it with the port's syntax error, whose
+    description, position and message are these.
+  - `accepted`: an object with exactly the keys `matches` and `rejects`, each an array of text
+    values, either possibly empty. Parsing the pattern must succeed; each text of `matches` must
+    match the pattern and each text of `rejects` must not.
+
+## Text values
+
+A text value is a sequence of Unicode code points, written in one of two ways:
+
+- a JSON string, whose escapes the reader's JSON parser decodes. A string never holds a lone
+  surrogate, escaped or not; a surrogate pair's escapes denote the one supplementary code point
+  they encode.
+- exactly when the text holds a lone surrogate (a code point from U+D800 to U+DFFF), a JSON array
+  of its code points, each an integer from 0 to 0x10FFFF. An array never holds a high surrogate
+  (U+D800 to U+DBFF) directly followed by a low one (U+DC00 to U+DFFF), so a UTF-16 string built
+  from it, one code point at a time, holds the same code points.
+
+A port whose string type, or whose JSON parser, cannot hold a lone surrogate skips each case whose
+pattern or any of whose inputs is an array, and reports how many cases it skipped. Every other case
+it runs. No other case may be skipped.
+
+## The shared source
+
+The shared source answers a code point's General_Category by arithmetic, the same on every host and
+in every Unicode version, so that the cases that use it judge category escapes alike everywhere.
+For a code point `cp`, it answers
+
+```
+CATS29[(cp * 7919 + floor(cp / 13)) % 29]
+```
+
+where `CATS29` is, from index 0: `Lu Ll Lt Lm Lo Mn Mc Me Nd Nl No Pc Pd Ps Pe Pi Pf Po Zs Zl Zp Sm
+Sc Sk So Cc Cf Cn Co`. `cp * 7919` reaches 2^31 from U+4234E and 2^32 from U+8469B, so it is
+computed exactly in integer arithmetic of more than 32 bits: 64-bit integers, or a double, which
+holds every integer below 2^53 exactly. U+10FFFF gives `(8822645009 + 85700) % 29`, which is 12, so
+the shared source gives it `Pd`. The source is asked only while matching, and never about a
+surrogate.
+
+A port whose source answers in another vocabulary gives the same category in its own terms. The
+Java port's source answers a `Character.getType` constant:
+
+| Alias | Unicode name | `Character` constant |
+|---|---|---|
+| `Lu` | Uppercase_Letter | `UPPERCASE_LETTER` (1) |
+| `Ll` | Lowercase_Letter | `LOWERCASE_LETTER` (2) |
+| `Lt` | Titlecase_Letter | `TITLECASE_LETTER` (3) |
+| `Lm` | Modifier_Letter | `MODIFIER_LETTER` (4) |
+| `Lo` | Other_Letter | `OTHER_LETTER` (5) |
+| `Mn` | Nonspacing_Mark | `NON_SPACING_MARK` (6) |
+| `Mc` | Spacing_Mark | `COMBINING_SPACING_MARK` (8) |
+| `Me` | Enclosing_Mark | `ENCLOSING_MARK` (7) |
+| `Nd` | Decimal_Number | `DECIMAL_DIGIT_NUMBER` (9) |
+| `Nl` | Letter_Number | `LETTER_NUMBER` (10) |
+| `No` | Other_Number | `OTHER_NUMBER` (11) |
+| `Pc` | Connector_Punctuation | `CONNECTOR_PUNCTUATION` (23) |
+| `Pd` | Dash_Punctuation | `DASH_PUNCTUATION` (20) |
+| `Ps` | Open_Punctuation | `START_PUNCTUATION` (21) |
+| `Pe` | Close_Punctuation | `END_PUNCTUATION` (22) |
+| `Pi` | Initial_Punctuation | `INITIAL_QUOTE_PUNCTUATION` (29) |
+| `Pf` | Final_Punctuation | `FINAL_QUOTE_PUNCTUATION` (30) |
+| `Po` | Other_Punctuation | `OTHER_PUNCTUATION` (24) |
+| `Zs` | Space_Separator | `SPACE_SEPARATOR` (12) |
+| `Zl` | Line_Separator | `LINE_SEPARATOR` (13) |
+| `Zp` | Paragraph_Separator | `PARAGRAPH_SEPARATOR` (14) |
+| `Sm` | Math_Symbol | `MATH_SYMBOL` (25) |
+| `Sc` | Currency_Symbol | `CURRENCY_SYMBOL` (26) |
+| `Sk` | Modifier_Symbol | `MODIFIER_SYMBOL` (27) |
+| `So` | Other_Symbol | `OTHER_SYMBOL` (28) |
+| `Cc` | Control | `CONTROL` (15) |
+| `Cf` | Format | `FORMAT` (16) |
+| `Cn` | Unassigned | `UNASSIGNED` (0) |
+| `Co` | Private_Use | `PRIVATE_USE` (18) |
+
+## Judging a case
+
+To judge a case, a reader makes the pattern and each input from its text value, parses the pattern
+with the source the case names, and holds the outcome to the case:
+
+- **Refused.** Parsing raises the port's syntax error, and no other exception. Its description, its
+  position and its message are each equal to the case's, compared exactly as strings and as an
+  integer. The description is the error's description alone. The position is a code-point index
+  into the pattern, a lone surrogate counting as one code point and a supplementary character as
+  one. The message is the whole text the error's message accessor gives (`str(error)` in Python,
+  `error.message` in TypeScript, `getMessage()` in Java), with no exception type before it.
+- **Accepted.** Parsing returns without raising. Each text of `matches` matches the pattern, and
+  each text of `rejects` does not, where a text matches when the whole text is in the pattern's
+  language: the port's match of a whole string (`matches` in every port so far) returns true. A
+  match is never a search within the text, and raising, from the library or the source, fails the
+  case.
+
+A case passes when all of this holds, and fails otherwise. A case of the shared source is judged
+with a source that answers exactly as above.
+
+## When the suite and a reader disagree
+
+A reader fails, as a fault of the suite and not as a case, on anything this README does not
+describe: a key it does not name, in a file, a case, `refused` or `accepted`; a case holding both or
+neither of `refused` and `accepted`; a value of the wrong kind; a `categories` other than
+`"shared"`; an id that appears twice. Such a fault means the suite and the reader have diverged, and
+a reader that ignored it could pass a suite it does not understand. The suite's checker
+(`../tools/check.py`) keeps the suite free of each of these.
+
+## What a reader reports
+
+A reader reports how many files it read, how many cases it ran, how many passed, how many it
+skipped by the rule for arrays, and, for each case that failed, its id and what differed: the
+expected and the actual description, position or message, or the input whose verdict was wrong. It
+passes only when no case failed and the suite held no fault.
+
+## A conformance claim
+
+A port conforms to the suite at a hub commit when its reader, run on this directory at that commit,
+reports no failure and no fault, and skips nothing but the cases holding an array, and those only
+because its string type cannot hold a lone surrogate. A port at project version `X.Y.Z` claims
+conformance at the commit the hub's tag `vX.Y.Z` names. The claim says what the port's reader
+skipped.
+
+## What the suite does not cover
+
+- A category source that answers badly or throws. What a port raises then differs by language by
+  design (its type and its message), so no case uses such a source. The differential harness
+  compares those errors between ports (`../differential/README.md`).
+- How often and in what order a source is asked: the suite's sources are pure, and see neither.
+- Each port's internals: the shape of its syntax tree, which way it matches a program, the stack it
+  takes, what it allocates, how long it takes. A case may sit on either side of a boundary a port
+  draws, and states only the verdict.
+- Each language's own surface: equality and hashing of a parsed pattern, its text, pickling, thread
+  safety, the error for an argument of the wrong type or a null, and the pattern an error carries.
+- The categories a default source gives outside the stable set ("Categories without a source").
+
+## Categories without a source
+
+A case without `categories` whose answer depends on a code point's General_Category depends only on
+code points whose category is the same on every host the ports support: the Java from 21, Node from
+24 and Python from 3.11, through the newest released. The checker takes a case without
+`categories` to depend on categories when it is accepted and its pattern holds `\p` or `\P`, and
+holds every code point of every input of such a case, but a surrogate, to the stable set.
+
+The stable set is [`../tools/stable-categories.json`](../tools/stable-categories.json): the runs of
+code points on which every host named in it gives one category, with that category. It was derived
+by `../tools/stable.py` from Python 3.11.18, 3.13.15, 3.14.10 and 3.15.2 (Unicode 14.0, 15.1, 16.0
+and 17.0), Java 21.0.12, 23.0.2, 24, 25.0.2 and 26, the early-access Java 28-ea+27, and Node
+24.3.0 (Unicode 16.0), and holds 1,083,951 code points in 4,005 runs. The checker holds every case
+to it with no host installed. `check.py` or `stable.py --check`, given hosts, asks each of them and
+fails if any gives a code point of the set another category; the hub's CI does so on the hosts it
+runs.
+
+## The families
+
+| Family | Cases | What it aims at |
+|---|---:|---|
+| [`categories-default`](categories-default.json) | 176 | Category escapes by each port's default source, at stable code points |
+| [`categories-shared`](categories-shared.json) | 363 | All 36 category names and their complements, alone and in classes, by the shared source |
+| [`classes`](classes.json) | 92 | Ranges, negation, `-` and `^` at each place, escapes, many members |
+| [`code-points`](code-points.json) | 48 | Supplementary characters, `.` and line terminators, lone surrogates |
+| [`corpus`](corpus.json) | 13,524 | The differential generator's families, frozen with the answers every port gives |
+| [`grammar`](grammar.json) | 154 | Each production of RFC 9485 section 3, accepted, with inputs |
+| [`limits`](limits.json) | 94 | 200,000 instructions and groups nested 1,000 deep, at each and one past |
+| [`quantifiers`](quantifiers.json) | 92 | Every quantifier form, leading zeros, the ceiling 2,147,483,647, runs |
+| [`refusals`](refusals.json) | 376 | Every description, in each place, with its position and exact message |
+| Total | 14,919 | |
+
+The hand-made families are written by `../tools/write_cases.py` from tables in it: the ports'
+tests, carried pattern by pattern and verdict by verdict, and cases written from RFC 9485 and from
+what the ports document. Every expectation there is stated by hand or computed from a rule this
+README states (the shared source, a category's members, a refusal's message), never taken from a
+port. Of their 1,395 cases, 473 carry the tables of the ports' tests and READMEs; the other 922 are
+written for the suite.
+
+- **grammar.** The ports' list of patterns in the interoperable subset, each given inputs; the
+  ports' match tests, row by row; empty branches and groups; the edges of RFC 9485's character
+  ranges, alone and in a class; characters that are ordinary outside a class, controls and
+  separators among them; each `SingleCharEsc`, alone and in a class.
+- **refusals.** The ports' table of refusals and their list of constructs outside the subset, each
+  with its description, position and message; category names of every length about the 16 code
+  points a description quotes; the ports' table of messages; each code point a message shows as
+  `\uXXXX` (controls, U+2028, U+2029, the bidirectional controls, lone surrogates) and those beside
+  them, shown as they are; patterns about 64 code points long refused at each place, the excerpt's
+  centre and ends; every description in more than one place; which refusal comes first where a
+  pattern holds two, the expansion limit being judged once the whole pattern has parsed.
+- **classes.** The ports' class tests; `-` first, last, both and escaped, and refused after a
+  category escape; `^` first and elsewhere; ranges at their ends, adjacent, overlapping and astral;
+  negation at U+0000 and U+10FFFF; metacharacters that are plain inside a class; a class of 1,000
+  members repeated 99,999 times, and one of 10,000 members (the ports' test holds a million).
+- **quantifiers.** The ports' quantifier tests; every form with and without leading zeros; the
+  ceiling, at it and past it, with 5,000 leading zeros; the expansion of an optional copy of an
+  atom that compiles to nothing; the ports' runs of one character and optional tails about 32, 64,
+  128 and 256; closures as deep as the program.
+- **limits.** The ports' expansion-limit tests: patterns at the limit, one past it, and crossing it
+  at each kind of construct; optional atoms and alternations crossing at each instruction; the
+  ports' nesting tests, nested to the limit with a quantifier, a branch or a sequence on every
+  level, and one past it; runs of 10,000 of one construct (the ports' tests hold 100,000, for the
+  stack they take, which is outside the suite).
+- **categories-shared.** Each of the 36 names, as `\p` and `\P`, alone, in a class, negated in a
+  class and beside a literal, against two code points of each two-letter category, one of them above
+  U+4234D; two escapes in one class, negated or not; a category beside an astral range.
+- **categories-default.** The ports' samples, one code point of each two-letter category against
+  each name; U+0000, U+10FFFF and code points beyond the first plane; what a pattern is judged by
+  when its caller passes no source; five code points of each category drawn from the stable set.
+- **code-points.** Supplementary characters as one code point; `.` against every line terminator;
+  the ports' lone surrogates in an input, against permissive patterns by both sources; lone
+  surrogates in a pattern, refused wherever they stand.
+- **corpus.** `../tools/freeze.py` runs the differential harness's generator (`generate.py`, seed
+  9485) for its full corpus, its host family drawn from the stable set, and keeps every K-th case of
+  each family that uses the shared or the default source: grammar (every 150th), mutated (60th),
+  truncated (93rd), random (30th), prefix (6th), excerpt (12th), shortcut-parse (4th), category
+  (4th), limits and limits-optional (10th), nesting (10th), bitset (64th), shortcut-copy and host
+  (2nd), shortcut-negclass and shortcut-accept (all). Those 11,426 patterns are answered by the
+  three ports, and are written only if all three agree on every one. An accepted pattern's inputs
+  holding a lone surrogate are a case of their own, its id ending `.s`. The id
+  `corpus.FAMILY.N` names the family and the case's index in the generator's corpus. The families of
+  bad and throwing sources are left out, and the logging and counting sources are the harness's
+  alone.
+
+The corpus is kept under 5 MB. The generator gives each pattern many inputs, about 400 bytes of
+text a pattern, so the strides above keep 11,426 patterns.
+
+## The tools
+
+They are in [`../tools/`](../tools/), need Python 3.11 or later, and find the ports as the
+differential harness does (`../differential/README.md`, "Running it").
+
+```bash
+python3 conformance/tools/check.py         # the suite's shape, ids, text values, stable set, counts
+python3 conformance/tools/run_ports.py     # the whole suite against the three ports
+python3 conformance/tools/write_cases.py   # writes the hand-made families; --check compares
+python3 conformance/tools/freeze.py        # writes corpus.json; --check compares
+python3 conformance/tools/stable.py --check --python python3 --jdk "$JAVA_HOME" --node node
+python3 conformance/tools/mutants.py       # the suite against the harness's mutants
+```
+
+- `check.py` needs no port. It checks every file and case against this README: the bytes, the
+  layout, every key and value, unique ids, the rule for text values, each message against the rule
+  below, the stable set for every case without `categories`, that the hand-made files are as
+  `write_cases.py` writes them, and that the table above gives each file's count and the total. With
+  `--python`, `--jdk` or `--node` it also checks the stable set on those hosts. It exits 1 on any
+  fault.
+- `run_ports.py` turns each case into a line of the harness's corpus, its pattern, its matches then
+  its rejects, and the shared source or the port's default, runs the harness's runner for each
+  port on all of them, and holds every answer to its case. `--ports` chooses the ports,
+  `--also-python` and `--also-jdk` add interpreters and JDKs, and `--jobs 1` runs one process a
+  port. It exits 1 if any port fails any case, naming each. It proves the suite true of every port
+  from outside, before and beside each port's own reader.
+- `write_cases.py` and `freeze.py` write the families; each, given `--check`, writes nothing and
+  exits 1 if a file differs from what it would write. `freeze.py` refuses to write a case on which
+  the ports disagree.
+- `stable.py --write` derives the stable set from the hosts named; `--check` holds hosts to it.
+- `mutants.py` runs the suite on each mutant of the Python port that
+  `../differential/mutation_check.py` makes.
+
+A refusal's message is the description, then ` (at position `, the position in decimal, ` in "`, the
+pattern as shown, and `")`. The pattern is shown whole when it is at most 64 code points long, and
+otherwise as the 64 code points from `max(0, min(position - 32, length - 64))`, with `...` before
+them when they do not begin the pattern and `...` after them when they do not end it. Each shown
+code point that is a control character (U+0000 to U+001F, U+007F to U+009F), U+2028, U+2029, a
+bidirectional control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) or a lone
+surrogate is written `\uXXXX`, in four upper-case hexadecimal digits; the same holds of a pattern's
+characters a description quotes. A reader compares messages and needs none of this; the checker
+holds every case's message to it.
+
+## The result
+
+`run_ports.py` passed every case of the suite on the Python port at commit `361c8e5`, the
+TypeScript port at commit `fedbc93`, built from `src/`, and the Java port at commit `d261f98`,
+compiled from `src/main/java` for Java 21. The Python port passed it alike on Python 3.11.18,
+3.13.15, 3.14.10 and 3.15.2, and the Java port on Java 21.0.12, 25.0.2 and 26. One process a port
+on this hub's development machine, the whole suite took the Python port on Python 3.13 7.3 seconds,
+the TypeScript port on Node 24.3.0 0.9 seconds and the Java port on Java 25.0.2 0.6 seconds.
+
+The differential harness's mutation check plants 24 defects in copies of the Python port. The suite
+alone catches 20 of them, and so does each half of it alone, the hand-made families and the corpus.
+The four it does not catch are outside it: `negclass-flip` is equivalent (the harness says why);
+`closure-order` changes only the order of a source's questions within a step; `category-message`
+and `category-cs` change what a bad source's answer raises. Where a defect was caught by only a
+case or two, cases were added for it: crossings at each instruction of an alternation
+(`crossing-bar`), guarded copies of atoms that compile to nothing (`copy-skip-empty-guarded`),
+category names of 16 code points (`category-name-cut`) and U+2069 in a message (`show-bidi`).
+
+## Changing the suite
+
+A case is never changed to fit a port; a port that fails a case has a defect, or the case has, and
+either is a hub issue. A new case goes at the end of its group in `write_cases.py`, so that no id
+moves. A new family is a new file here, laid out as above, with its row in the table; a reader
+needs no change to read it. `suite.dump_family` in `../tools/` writes a file in that layout, which
+the checker holds every file to. Regenerating `corpus.json` after a change to the generator gives
+other cases under the same ids, and is a change of the suite like any other.

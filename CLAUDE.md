@@ -78,9 +78,10 @@ The manager is a Claude session opened in this directory.
 
 1. The hub issue: the defect or the goal, with its reproduction, labelled with the ports it
    affects, in the milestone of the project version that will ship it.
-2. Where the defect is one of behaviour, the conformance case that shows it. Until the suite of
-   cases exists (hub issue #1), the case is added to the differential harness's generator where it
-   can be, and to each port's own tests.
+2. Where the defect is one of behaviour, the conformance case that shows it, added to
+   `conformance/cases/` as its README says, and `conformance/tools/run_ports.py` failing it on each
+   port that has the defect. Where the differential harness's generator can make such cases, it
+   gains them too.
 3. A pull request in each port affected, each made by that port's own `CLAUDE.md` and build. Each
    names the hub issue, and the hub issue links each.
 4. All ports green. Each pull request merges on the owner's word for that pull request.
@@ -97,10 +98,18 @@ A change to the hub's own documents commits to the hub's `main` on the owner's w
 ## Versions
 
 - There is one project version, `X.Y.Z`. The same `X.Y.Z` means the same behaviour in every
-  language, and passing the conformance suite at that version. Until the suite of cases exists
-  (hub issue #1), what a port passes is its own tests and, where the harness has a runner for it,
-  a differential run with no disagreement.
+  language, and passing the conformance suite at that version: every case of `conformance/cases/`,
+  and, where the harness has a runner for the port, a differential run with no disagreement.
 - The conformance suite at project version `X.Y.Z` is the hub at the tag `vX.Y.Z`.
+- Each port holds a file `SUITE_PIN` naming the hub commit whose `conformance/cases/` it passes.
+  The port's `scripts/fetch-suite.sh` copies `conformance/cases/` at that commit into the port's
+  `.suite/`, which git ignores: from the sibling `../ltr8-iregex` when it holds the commit, else
+  from GitHub. The port's reader reads that copy, and fails when it is absent or of another commit.
+  At a release every port pins the same hub commit, and the hub's tag `vX.Y.Z` holds the same
+  `conformance/cases/` tree as that commit.
+- Each port's reader of the suite and its `SUITE_PIN` are the remaining work of hub issue #1. Until
+  a port has them, `conformance/tools/run_ports.py` is what shows from the hub that it passes the
+  suite.
 - A release is cut across all ports together. A port with nothing to change still releases that
   number.
 - A fix that touches only one port, its packaging or its speed, still moves the project's version,
@@ -119,9 +128,12 @@ A change to the hub's own documents commits to the hub's `main` on the owner's w
    Python was written against both, and its `CLAUDE.md` names the commit of each (`git describe`).
 3. Settle the design and write the brief: the public surface in the language's idiom, what differs
    from the references and why, the minimum runtime, the build.
-4. The library and its tests by separate agents, working from that brief.
+4. The library and its tests by separate agents, working from that brief. The tests include the
+   port's reader of the conformance suite, written to `conformance/cases/README.md`, and the port
+   holds a `SUITE_PIN`.
 5. An independent differential run against an existing port (`conformance/differential/`),
-   through a runner written to the harness's runner contract.
+   through a runner written to the harness's runner contract. With that runner,
+   `conformance/tools/run_ports.py` runs the suite against the port from the hub.
 6. `README.md` and `CLAUDE.md` modelled on the siblings': the same sections, and in `CLAUDE.md` the
    commit of each reference and a section saying where the port differs from them.
 7. The repository `ltr8-io/ltr8-iregex-<language>`, created with the siblings' settings: public,
@@ -133,11 +145,29 @@ A change to the hub's own documents commits to the hub's `main` on the owner's w
    owner.
 10. The port added to the README's table, to the table of ports above, and as a label
     `port: <language>`.
-11. Then the release that aligns it: the current project version.
+11. Then the release that aligns it: the current project version, once it passes the suite at the
+    hub commit the other ports pin.
 
 ## Conformance
 
 - Conformance is defined by a suite kept in the hub, under `conformance/`.
+- `conformance/cases/` holds the suite's cases: JSON files of patterns, inputs and verdicts, one a
+  family, which every port must answer as stated. Its `README.md` is the contract a port's reader
+  is written to: how to find, read and judge each case, what a reader reports and what a port
+  claims. It holds 14,919 cases in nine families; the 13,524 of `corpus.json` are drawn from the
+  differential generator with the answers every port gives.
+- `conformance/tools/` keeps the suite. `check.py` validates it without any port; `run_ports.py`
+  runs every case against the three ports through the harness's runners; `write_cases.py` and
+  `freeze.py` write its families; `stable.py` derives the code points whose category every host
+  agrees on; `mutants.py` runs it on the harness's mutants of the Python port. The hub's CI
+  (`.github/workflows/ci.yml`) runs the checker, the suite against each port's `main` and the
+  harness's small run, on the oldest runtimes the ports admit and on the newest released lines.
+- `run_ports.py` passed every case on the Java port at commit `d261f98`, the TypeScript port at
+  commit `fedbc93` and the Python port at commit `361c8e5`, the Python on Python 3.11, 3.13, 3.14
+  and 3.15 and the Java on Java 21, 25 and 26. The suite alone catches 20 of the harness's 24
+  mutants; the four it misses are outside it, as its README says.
+- No port reads the suite in its own tests yet: each port's reader and its `SUITE_PIN` are the
+  remaining work of hub issue #1.
 - `conformance/differential/` holds a differential harness. It generates a corpus of patterns and
   inputs, runs every port on it, and compares each pair's answers. It has a runner for each port
   in the README's table. Its `README.md` says how to run it, what it compares, what it does not
@@ -153,8 +183,6 @@ A change to the hub's own documents commits to the hub's `main` on the owner's w
   source differs from its `v1.0.0` tag. The Java port answered alike on Java 21, 25, 26 and an
   early-access 28, and the Python port on Python 3.11, 3.13, 3.14 and 3.15. The harness's README
   gives the run's command and its counts.
-- A language-neutral suite of cases, which every port runs in its own CI, is planned and not yet
-  written (hub issue #1).
 
 ## Contributions
 

@@ -1,0 +1,1071 @@
+"""Writes the suite's hand-made families into ``cases/``, from the tables below.
+
+usage: write_cases.py [--check]
+
+The tables are the ports' tests, carried over pattern by pattern and verdict by verdict, and cases
+written from RFC 9485's grammar and from what the ports document. Every expectation is stated here,
+or computed by a function here from the rule the suite's README states (the message of a refusal,
+the shared source, a category's members); none is taken from a port. ``run_ports.py`` then shows
+that every port answers as stated. A case's id is ``FAMILY.GROUP.N``, ``N`` counting from 1 within
+its group, so a case added at the end of a group leaves every other id as it was.
+
+``--check`` writes nothing, and exits 1 if a file differs from what this script would write.
+"""
+
+from __future__ import annotations
+
+import argparse
+import random
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "differential"))
+
+from common import CATS29, REGEX_CATEGORIES, hash_cat
+
+from suite import CASES, dump_family, load_stable, text
+
+# The rules the suite states, as functions.
+
+SHOWN = (
+    set(range(0x20))
+    | set(range(0x7F, 0xA0))
+    | {0x2028, 0x2029, 0x061C, 0x200E, 0x200F}
+    | set(range(0x202A, 0x202F))
+    | set(range(0x2066, 0x206A))
+    | set(range(0xD800, 0xE000))
+)
+"""The code points a description or a message shows as ``\\uXXXX``."""
+
+
+def show(s: str) -> str:
+    return "".join(f"\\u{ord(c):04X}" if ord(c) in SHOWN else c for c in s)
+
+
+def message(description: str, pattern: str, position: int) -> str:
+    """A refusal's message: the description, the position and the pattern, a pattern longer than
+    64 code points shown as the 64 about the position with each cut end marked."""
+    if len(pattern) <= 64:
+        shown = show(pattern)
+    else:
+        start = max(0, min(position - 32, len(pattern) - 64))
+        stop = start + 64
+        head = "..." if start > 0 else ""
+        tail = "..." if stop < len(pattern) else ""
+        shown = head + show(pattern[start:stop]) + tail
+    return f'{description} (at position {position} in "{shown}")'
+
+
+def in_category(name: str, leaf: str) -> bool:
+    """Whether a code point of the two-letter category ``leaf`` is in the category ``name``."""
+    return leaf.startswith(name)
+
+
+# Descriptions, each worded as every port words it.
+CLOSE = "unexpected ')'"
+NESTED = "groups are nested too deeply"
+OPEN = "expected ')'"
+TRAILING = "trailing '\\' escape"
+LBRACE = "expected '{'"
+RBRACE = "expected '}'"
+UNTERMINATED = "unterminated character class"
+EMPTY = "empty character class"
+CLASS_TRAILING = "trailing '\\' in character class"
+DECIMAL = "expected a decimal quantity"
+TOO_LARGE = "quantifier is too large"
+EXPANDS = "pattern expands to too many states to compile"
+
+
+def unexpected(c: str) -> str:
+    return f"unexpected '{show(c)}' where an atom was expected"
+
+
+def bad_escape(c: str) -> str:
+    return f"'\\{show(c)}' is not a valid I-Regexp escape"
+
+
+def bad_category(letter: str, name: str) -> str:
+    shown = name[:16] + "..." if len(name) > 16 else name
+    return f"'\\{letter}{{{show(shown)}}}' is not a valid I-Regexp Unicode category"
+
+
+def not_in_class(c: str) -> str:
+    return f"'{show(c)}' is not valid inside a character class"
+
+
+def out_of_order_range(low: str, high: str) -> str:
+    return f"character range '{show(low)}-{show(high)}' is out of order"
+
+
+def out_of_order_quantifier(low: int, high: int) -> str:
+    return f"quantifier {{{low},{high}}} is out of order"
+
+
+# Cases.
+
+
+class Family:
+    def __init__(self, name: str, about: str) -> None:
+        self.name = name
+        self.about = about
+        self.cases: list[dict] = []
+        self.counts: dict[str, int] = {}
+
+    def _add(self, group: str, pattern: str, shared: bool, outcome: dict) -> None:
+        self.counts[group] = self.counts.get(group, 0) + 1
+        case: dict = {"id": f"{self.name}.{group}.{self.counts[group]}", "pattern": text(pattern)}
+        if shared:
+            case["categories"] = "shared"
+        case.update(outcome)
+        self.cases.append(case)
+
+    def acc(self, group, pattern, matches=(), rejects=(), shared=False) -> None:
+        accepted = {"matches": [text(s) for s in matches], "rejects": [text(s) for s in rejects]}
+        self._add(group, pattern, shared, {"accepted": accepted})
+
+    def ref(self, group, pattern, description, position, shared=False) -> None:
+        refused = {
+            "description": description,
+            "position": position,
+            "message": message(description, pattern, position),
+        }
+        self._add(group, pattern, shared, {"refused": refused})
+
+    def table(self, group, rows) -> None:
+        """Rows of ``(pattern, text, verdict)``, as the ports' match tests state them, gathered
+        into one case a pattern, in the order each pattern first appears."""
+        by_pattern: dict[str, tuple[list, list]] = {}
+        for pattern, s, verdict in rows:
+            m, r = by_pattern.setdefault(pattern, ([], []))
+            (m if verdict else r).append(s)
+        for pattern, (m, r) in by_pattern.items():
+            self.acc(group, pattern, m, r)
+
+
+SMILE = "\U0001f600"
+SAMPLES = {
+    "Lu": 0x0041, "Ll": 0x0061, "Lt": 0x01C5, "Lm": 0x02B0, "Lo": 0x05D0,
+    "Mn": 0x0300, "Mc": 0x0903, "Me": 0x20DD,
+    "Nd": 0x0030, "Nl": 0x2160, "No": 0x00B2,
+    "Pc": 0x005F, "Pd": 0x002D, "Ps": 0x0028, "Pe": 0x0029, "Pi": 0x00AB, "Pf": 0x00BB,
+    "Po": 0x0021,
+    "Zs": 0x0020, "Zl": 0x2028, "Zp": 0x2029,
+    "Sm": 0x002B, "Sc": 0x0024, "Sk": 0x005E, "So": 0x00A9,
+    "Cc": 0x0007, "Cf": 0x00AD, "Cn": 0xFFFF, "Co": 0xE000,
+}  # fmt: skip
+"""One code point of each two-letter category, the same in every Unicode version the ports' hosts
+carry: the ports' own samples."""
+
+METAS = "()*+-.?[\\]^{|}"
+"""The characters a ``SingleCharEsc`` escapes to themselves."""
+
+
+def grammar() -> Family:
+    f = Family("grammar", "Every production of RFC 9485 section 3, its accepted forms and inputs.")
+    # The ports' list of patterns in the interoperable subset, each with inputs written here.
+    valid = [
+        ("", [""], ["a"]),
+        ("abc", ["abc"], ["ab", "abcd"]),
+        ("a|b|c", ["a", "b", "c"], ["", "ab", "d"]),
+        ("(a|b)c", ["ac", "bc"], ["c", "abc"]),
+        ("colou?r", ["color", "colour"], ["colouur"]),
+        ("a*", ["", "a", "aaa"], ["b"]),
+        ("a+", ["a", "aa"], ["", "b"]),
+        ("b?", ["", "b"], ["bb"]),
+        ("(ab)+", ["ab", "abab"], ["", "aba"]),
+        ("a{3}", ["aaa"], ["aa", "aaaa"]),
+        ("a{2,4}", ["aa", "aaa", "aaaa"], ["a", "aaaaa"]),
+        ("a{2,}", ["aa", "aaaaaa"], ["a"]),
+        ("[a-z]", ["a", "m", "z"], ["A", "`", "{", ""]),
+        ("[A-Za-z0-9]", ["A", "z", "5"], ["_", "-"]),
+        ("[^0-9]", ["a", "-"], ["0", "9", ""]),
+        ("[abc]", ["a", "c"], ["d", "ab"]),
+        ("[-a]", ["-", "a"], ["b"]),
+        ("[a-]", ["-", "a"], ["b"]),
+        ("[a.]", ["a", "."], ["b"]),
+        (".", ["a", SMILE], ["\n", "\r", "", "ab"]),
+        ("\\.", ["."], ["a"]),
+        ("\\(", ["("], ["\\("]),
+        ("\\\\", ["\\"], ["\\\\"]),
+        ("\\?", ["?"], ["", "a"]),
+        ("\\p{L}", ["a", "A", "\u05d0"], ["1", "-"]),
+        ("\\P{Nd}", ["a", "-"], ["0", "\u0665"]),
+        ("\\p{Lu}\\p{Ll}*", ["Hello", "H"], ["hello", "HE"]),
+        ("[\\p{L}\\p{Nd}_]", ["a", "5", "_"], ["-", " "]),
+        ("192\\.168\\.0\\.1", ["192.168.0.1"], ["192x168x0x1"]),
+        ("caf\u00e9", ["caf\u00e9"], ["cafe"]),
+        (SMILE + "+", [SMILE, SMILE * 2], ["", SMILE + "x"]),
+    ]
+    for pattern, m, r in valid:
+        f.acc("valid", pattern, m, r)
+    # The ports' match tests, verdict by verdict.
+    f.table("whole", [("abc", "abc", True), ("abc", "abcd", False), ("abc", "ab", False),
+                      ("abc", "xabc", False)])  # fmt: skip
+    f.table("alternation", [
+        ("a|b|c", "b", True), ("a|b|c", "d", False), ("(ab)+", "abab", True),
+        ("(ab)+", "aba", False), ("(a|b)*c", "aabbc", True), ("(a|b)*c", "c", True),
+        ("(a|b)*c", "aab", False),
+    ])  # fmt: skip
+    f.table("anchors", [("^a$", "^a$", True), ("^a$", "a", False), ("", "", True),
+                        ("", "x", False)])  # fmt: skip
+    f.table("empty", [
+        ("|", "", True), ("|", "a", False), ("()", "", True), ("()", "a", False),
+        ("(a*)*", "", True), ("(a*)*", "aaa", True), ("(a*)*", "ab", False),
+        ("(a{0})*", "", True), ("(a{0})*", "a", False), ("(a|)*", "", True),
+        ("(a|)*", "aa", True), ("(a|)*", "b", False),
+    ])  # fmt: skip
+    f.table("reuse", [("a{2,4}b", "aaab", True), ("a{2,4}b", "ab", False),
+                      ("a{2,4}b", "aaaab", True), ("a{2,4}b", "aaaaab", False)])  # fmt: skip
+    # The Java's match on a CharSequence and again on the same instance, as strings.
+    f.table("again", [("(ab)+", "abab", True), ("(ab)+", "aba", False), ("(ab)+", "ab", True),
+                      ("(ab)+", "ababab", True)])  # fmt: skip
+    # A pattern that hangs a backtracking engine: the Python's 2,000 characters and the Java's 40.
+    f.acc("linear", "(a+)+b", ["a" * 2000 + "b", "a" * 40 + "b"], ["a" * 2000, "a" * 40])
+    # The Java's patterns that match without allocating, each with its input.
+    for pattern, s in [("abc", "abc"), ("[a-z0-9_]{1,32}", "order_id"),
+                       ("[0-9]{4}-[0-9]{2}-[0-9]{2}", "2026-12-07"), ("\\p{Lu}\\p{Ll}+", "Regexp"),
+                       ("(GET|PUT|POST|HEAD)", "POST")]:  # fmt: skip
+        f.acc("small", pattern, [s])
+    # The ports' READMEs and surface tests.
+    f.acc("readme", "[A-Z]{3}-[0-9]{4}", ["ABC-1234"], ["ABC-1234 ", "ref ABC-1234"])
+    f.acc("readme", "[a-z]+(\\p{Nd})?", ["abc1", "abc"], ["abc12", "1"])
+    f.acc("readme", "[a-z]+", ["abc"], ["", "abc1"])
+    # i-regexp = branch *( "|" branch ), branch = *piece: empty branches anywhere.
+    branches = [
+        ("a|", ["a", ""], ["b", "a|"]),
+        ("|a", ["a", ""], ["b"]),
+        ("a||b", ["a", "", "b"], ["ab"]),
+        ("||", [""], ["|", "a"]),
+        ("(|)", [""], ["a"]),
+        ("(a|)", ["a", ""], ["aa"]),
+        ("(|a)b", ["b", "ab"], ["a"]),
+        ("a(|b|)c", ["ac", "abc"], ["abbc"]),
+        ("ab|cd|", ["ab", "cd", ""], ["a", "abcd"]),
+    ]
+    for pattern, m, r in branches:
+        f.acc("branch", pattern, m, r)
+    # atom = "(" i-regexp ")": groups nested and side by side.
+    groups = [
+        ("(a)", ["a"], ["", "(a)"]),
+        ("((a))", ["a"], ["aa"]),
+        ("(a)(b)", ["ab"], ["a", "ba"]),
+        ("(())", [""], ["a"]),
+        ("(a(b)c)", ["abc"], ["ac"]),
+        ("((a|b)(c|d))", ["ac", "bd"], ["ab", "cd"]),
+        ("(((((a)))))", ["a"], [""]),
+    ]
+    for pattern, m, r in groups:
+        f.acc("group", pattern, m, r)
+    # NormalChar and CCchar run to the surrogates and resume after them; each edge is an ordinary
+    # character, alone and in a class (the ports' table).
+    edges = [0x00, 0x27, 0x2C, 0x2F, 0x3E, 0x40, 0x5A, 0x5E, 0x7A, 0x7E, 0xD7FF, 0xE000, 0x10FFFF]
+    for cp in edges:
+        c = chr(cp)
+        f.acc("edges", c, [c], ["", c + c])
+        f.acc("edges", f"[a{c}]", [c, "a"], ["b" if cp != 0x62 else "c"])
+    # NormalChar: characters with no meaning outside a class, controls and separators included.
+    for c in [",", "-", "^", "$", " ", "~", "/", ">", "@", "`", "\u007f", "\u0085", "\u2028",
+              "\ufeff", "\uffff", "\U00010000", "\U000e0001", "\t", "\n", "\r"]:  # fmt: skip
+        f.acc("normal-char", c, [c], ["", "a", c + c])
+    # SingleCharEsc: each escaped character, alone, in a class, and against another character
+    # (the ports' table of metacharacters, and n, r and t).
+    for meta in METAS:
+        f.acc("metacharacter", "\\" + meta, [meta], ["a", "\\" + meta])
+        f.acc("metacharacter", "[\\" + meta + "]", [meta], ["a"])
+    for letter, c in [("n", "\n"), ("r", "\r"), ("t", "\t")]:
+        f.acc("single-escape", "\\" + letter, [c], [letter, "\\" + letter])
+        f.acc("single-escape", "[\\" + letter + "]", [c], [letter])
+    f.table("control-escape", [
+        ("a\\nb\\rc\\td", "a\nb\rc\td", True), ("\\n", "n", False),
+        ("[\\t\\n]+", "\t\n\t", True),
+    ])  # fmt: skip
+    # The whole pattern is matched against the whole input, never searched for within it.
+    f.acc("not-searched", "a.c", ["abc", "a c", "a\u2028c"], ["a\nc", "a\rc", "abcd", "xabc", "ac"])
+    f.acc("not-searched", "b", ["b"], ["ab", "ba", "bb", ""])
+    return f
+
+
+def refusals() -> Family:
+    f = Family(
+        "refusals",
+        "Every description a refusal can give, at each place it can arise, with its exact"
+        " position and message.",
+    )
+    # The ports' table of refusals, each at the first code point of the construct refused.
+    position = [
+        ("a)", CLOSE, 1),
+        ("*abc", unexpected("*"), 0),
+        ("a**", unexpected("*"), 2),
+        ("a\\", TRAILING, 1),
+        ("\\d", bad_escape("d"), 0),
+        ("ab\\d", bad_escape("d"), 2),
+        ("[\\d]", bad_escape("d"), 1),
+        ("\\&", bad_escape("&"), 0),
+        ("[\\~]", bad_escape("~"), 1),
+        ("\\pL", LBRACE, 0),
+        ("\\p{L", RBRACE, 0),
+        ("\\p{", RBRACE, 0),
+        ("\\P{L", RBRACE, 0),
+        ("[\\p{L]", RBRACE, 1),
+        ("\\p{IsGreek}", bad_category("p", "IsGreek"), 0),
+        ("[a\\p{Foo}]", bad_category("p", "Foo"), 2),
+        ("\\P{Foo}", bad_category("P", "Foo"), 0),
+        ("[a\\P{Foo}]", bad_category("P", "Foo"), 2),
+        ("[a", UNTERMINATED, 0),
+        ("[", UNTERMINATED, 0),
+        ("x[a-", UNTERMINATED, 1),
+        ("[--", UNTERMINATED, 0),
+        ("[^-", UNTERMINATED, 0),
+        ("[a-b-", UNTERMINATED, 0),
+        ("[\\p{L}-", UNTERMINATED, 0),
+        ("[a-\\", CLASS_TRAILING, 3),
+        ("[\\p", LBRACE, 1),
+        ("[\\p{", RBRACE, 1),
+        ("[a--]", not_in_class("-"), 3),
+        ("[]", EMPTY, 0),
+        ("[^]", EMPTY, 0),
+        ("x[z-a]", out_of_order_range("z", "a"), 2),
+        ("[\\--!]", out_of_order_range("-", "!"), 1),
+        ("[\\", CLASS_TRAILING, 1),
+        ("[a[]", not_in_class("["), 2),
+        ("a{2,1}", out_of_order_quantifier(2, 1), 1),
+        ("a{", DECIMAL, 1),
+        ("a{,3}", DECIMAL, 1),
+        ("a{2,x}", DECIMAL, 1),
+        ("a{2,", DECIMAL, 1),
+        ("a{2147483648}", TOO_LARGE, 1),
+        ("a{2", RBRACE, 1),
+        ("a{2,3", RBRACE, 1),
+        ("(a", OPEN, 0),
+        ("a(b(c)", OPEN, 1),
+        ("((a)", OPEN, 0),
+        (SMILE + "\\d", bad_escape("d"), 1),
+        ("a{200000}", EXPANDS, 1),
+    ]
+    for pattern, description, at in position:
+        f.ref("position", pattern, description, at)
+    # The ports' list of constructs outside the interoperable subset, with what each refusal says.
+    invalid = [
+        ("\\d", bad_escape("d"), 0),
+        ("\\w", bad_escape("w"), 0),
+        ("\\s", bad_escape("s"), 0),
+        ("\\D", bad_escape("D"), 0),
+        ("a**", unexpected("*"), 2),
+        ("a*?", unexpected("?"), 2),
+        ("*abc", unexpected("*"), 0),
+        ("(?:a)", unexpected("?"), 1),
+        ("(?=a)", unexpected("?"), 1),
+        ("\\1", bad_escape("1"), 0),
+        ("\\b", bad_escape("b"), 0),
+        ("[a-z-[aeiou]]", not_in_class("-"), 4),
+        ("[]", EMPTY, 0),
+        ("[^]", EMPTY, 0),
+        ("\\p{IsBasicLatin}", bad_category("p", "IsBasicLatin"), 0),
+        ("\\p{Foo}", bad_category("p", "Foo"), 0),
+        ("\\p{ll}", bad_category("p", "ll"), 0),
+        ("\\pL", LBRACE, 0),
+        ("a{2,1}", out_of_order_quantifier(2, 1), 1),
+        ("a{", DECIMAL, 1),
+        ("(", OPEN, 0),
+        ("a)", CLOSE, 1),
+        ("[a", UNTERMINATED, 0),
+        ("\\", TRAILING, 0),
+        ("\\p{L", RBRACE, 0),
+    ]
+    for pattern, description, at in invalid:
+        f.ref("invalid", pattern, description, at)
+    # Category names: the ports' three, then names of every length about the 16 a description
+    # quotes, case, and characters a description must show escaped.
+    for name in ["Cs", "LC", "Greek"]:
+        f.ref("outside-36", f"\\p{{{name}}}", bad_category("p", name), 0)
+    names = [
+        ("p", ""), ("P", ""), ("p", "X"), ("p", "Lx"),
+        ("p", "Lul"), ("p", "l"), ("p", "LU"), ("p", "lu"), ("P", "IsL"), ("p", " L"),
+        ("p", "L "), ("p", "Zx"), ("p", "Cs "), ("P", "Cs"), ("p", "x" * 15), ("p", "x" * 16),
+        ("p", "x" * 17), ("P", "y" * 20), ("p", SMILE * 16), ("p", SMILE * 17),
+        ("p", "\u0000\u202e"), ("p", "L\r"), ("p", "\u2029" * 17), ("p", "{L"),
+        ("p", "\u0000" * 16), ("P", "\u0085" * 17), ("p", "x" * 15 + SMILE),
+    ]  # fmt: skip
+    for letter, name in names:
+        f.ref("category-name", f"\\{letter}{{{name}}}", bad_category(letter, name), 0)
+    f.ref("category-name", "[a\\P{" + "y" * 20 + "}]", bad_category("P", "y" * 20), 2)
+    f.ref("category-name", "\\p{\ud800}", bad_category("p", "\ud800"), 0)
+    f.ref("category-name", "\\p{L]}", bad_category("p", "L]"), 0)
+    f.ref("category-name", "\\p{L}}", unexpected("}"), 5)
+    f.ref("category-name", "\\p{L" + "x" * 20, RBRACE, 0)
+    f.ref("category-name", "\\p{Fo(o)}", bad_category("p", "Fo(o)"), 0)
+    # The ports' table of messages: what a message quotes of the pattern cannot break or forge a
+    # line, and printable characters outside ASCII are shown as they are.
+    messages = [
+        ("ok\n[INFO] forged log line\n\\d", bad_escape("d"), 26),
+        ("\ud800", unexpected("\ud800"), 0),
+        ("a\udc00", unexpected("\udc00"), 1),
+        ("[\ud800]", not_in_class("\ud800"), 1),
+        ("\\\u2028", bad_escape("\u2028"), 0),
+        ("[\\t-\u0001]", out_of_order_range("\t", "\u0001"), 1),
+        ("\\p{L\r}", bad_category("p", "L\r"), 0),
+        ("\\p{" + "X" * 1000 + "}", bad_category("p", "X" * 1000), 0),
+        ("\u202e\\d", bad_escape("d"), 1),
+        ("\u00e9\u00a0" + SMILE + "\\d", bad_escape("d"), 3),
+    ]
+    for pattern, description, at in messages:
+        f.ref("messages", pattern, description, at)
+    # Each code point that can end or forge a line of a log, then each with the Bidi_Control
+    # property, then those beside the bidirectional controls, which are shown as they are: in the
+    # pattern and in the description alike (the ports' tables).
+    breakers = [0x00, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x1B, 0x1F, 0x7F, 0x80, 0x85, 0x9F, 0x2028,
+                0x2029]  # fmt: skip
+    bidi = [0x061C, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068,
+            0x2069]  # fmt: skip
+    beside = [0x061B, 0x061D, 0x200D, 0x2010, 0x202F, 0x2065, 0x206A]
+    for group, cps in [("line-breakers", breakers), ("bidi", bidi), ("beside-bidi", beside)]:
+        for cp in cps:
+            c = chr(cp)
+            f.ref(group, f"{c}\\{c}", bad_escape(c), 1)
+    # Every other code point the message escapes, at the ends of each range.
+    for cp in [0x01, 0x1E, 0x81, 0x9E]:
+        c = chr(cp)
+        f.ref("shown", f"{c}\\{c}", bad_escape(c), 1)
+    for cp in [0x2069, 0x2066, 0x202E, 0x202A]:
+        f.ref("shown", f"x{chr(cp)})", CLOSE, 2)
+    for cp in [0xD800, 0xDBFF, 0xDC00, 0xDFFF]:
+        f.ref("shown", f"x{chr(cp)}", unexpected(chr(cp)), 1)
+    # Code points beside the ranges the message escapes, shown as they are.
+    for cp in [0x20, 0x7E, 0xA0, 0x2027, 0x202A - 1, 0x2030, 0xD7FF, 0xE000]:
+        c = chr(cp)
+        f.ref("not-shown", f"{c}\\{c}", bad_escape(c), 1)
+    # The ports' long patterns: a pattern longer than 64 code points is shown as the 64 about the
+    # position, a cut end marked. The ports' 1,000,000 code points before the escape are 100,000
+    # here, which the message shows alike.
+    long_patterns = [
+        ("a" * 62 + "\\d", 62),
+        ("a" * 63 + "\\d", 63),
+        ("\\d" + "b" * 100, 0),
+        ("a" * 100 + "\\d" + "b" * 100, 100),
+        (SMILE * 100 + "\\d", 100),
+        ("a" * 100_000 + "\\d", 100_000),
+    ]
+    for pattern, at in long_patterns:
+        f.ref("long", pattern, bad_escape("d"), at)
+    f.ref("long", "x" * 70 + "a{200000}", EXPANDS, 71)
+    # Lengths about 64 and positions about the excerpt's centre and ends.
+    filler = "abcdefghijklmnopqrstuvwxyz0123456789"
+    for length in [63, 64, 65, 66, 96, 97, 128]:
+        for at in sorted({0, 1, 31, 32, 33, length // 2, length - 34, length - 33, length - 32,
+                          length - 3, length - 2}):  # fmt: skip
+            body = (filler * 4)[: length - 2]
+            f.ref("excerpt", body[:at] + "\\d" + body[at:], bad_escape("d"), at)
+    # What the excerpt holds is shown escaped, but cut by code points of the pattern: an astral
+    # character, a control and a lone surrogate each count as one.
+    f.ref("excerpt-shown", "\\d" + "\ud800" * 80, bad_escape("d"), 0)
+    f.ref("excerpt-shown", "\\d" + "\n" * 80, bad_escape("d"), 0)
+    f.ref("excerpt-shown", "\u2028" * 80 + "\\d", bad_escape("d"), 80)
+    f.ref("excerpt-shown", SMILE * 40 + "\\d" + "\udfff" * 40, bad_escape("d"), 40)
+    f.ref("excerpt-shown", "\u202e" * 31 + "a" * 9 + "\\d" + "\u0085" * 40, bad_escape("d"), 40)
+    f.ref("excerpt-shown", "a" * 40 + "\\" + "\u0000" + "b" * 40, bad_escape("\u0000"), 40)
+    # Each atom that cannot begin a piece, at the start, after a bar, after an open group and after
+    # a piece already quantified.
+    for c in ["*", "+", "?", "{", "}", "]"]:
+        f.ref("atom", c, unexpected(c), 0)
+        f.ref("atom", "a|" + c, unexpected(c), 2)
+        f.ref("atom", "(" + c + ")", unexpected(c), 1)
+        if c in "}]":
+            f.ref("atom", SMILE + c, unexpected(c), 1)
+    for pattern, at in [("a**", 2), ("a*+", 2), ("a+?", 2), ("a??", 2), ("a{2}*", 4),
+                        ("a{2}{3}", 4), ("a{2,}?", 5), ("(a)*+", 4)]:  # fmt: skip
+        f.ref("atom", pattern, unexpected(pattern[at]), at)
+    # Each description in more than one place, a supplementary character before it counting as
+    # one code point.
+    each = [
+        (")", CLOSE, 0), ("(a))", CLOSE, 3), ("a|)", CLOSE, 2), ("[a])", CLOSE, 3),
+        (SMILE + ")", CLOSE, 1), ("a{2})", CLOSE, 4),
+        ("x(|", OPEN, 1), ("(()", OPEN, 0), ("(" + SMILE, OPEN, 0), ("a(b|c", OPEN, 1),
+        ("((a)(b)", OPEN, 0), ("()(", OPEN, 2),
+        ("(\\", TRAILING, 1), ("a|\\", TRAILING, 2), (SMILE + "\\", TRAILING, 1),
+        ("\\p", LBRACE, 0), ("\\P", LBRACE, 0), ("\\PL", LBRACE, 0), ("\\p}", LBRACE, 0),
+        ("[\\pL]", LBRACE, 1), ("a\\p", LBRACE, 1),
+        ("\\p{Lu", RBRACE, 0), ("a{2x}", RBRACE, 1), ("a{2,3x}", RBRACE, 1),
+        ("a{1,2,3}", RBRACE, 1), ("a{3 }", RBRACE, 1), (SMILE + "a{2", RBRACE, 2),
+        ("[^", UNTERMINATED, 0), ("[-", UNTERMINATED, 0), ("[a-b", UNTERMINATED, 0),
+        ("[\\p{L}", UNTERMINATED, 0), ("x[ab", UNTERMINATED, 1), ("[\\]", UNTERMINATED, 0),
+        ("(" + SMILE + "[a-", UNTERMINATED, 2),
+        ("a[]", EMPTY, 1), ("([])", EMPTY, 1), ("[^]]", EMPTY, 0),
+        ("[^\\", CLASS_TRAILING, 2), ("[a\\", CLASS_TRAILING, 2),
+        ("\\x41", bad_escape("x"), 0), ("\\u0041", bad_escape("u"), 0), ("\\0", bad_escape("0"), 0),
+        ("\\/", bad_escape("/"), 0), ("\\,", bad_escape(","), 0), ("\\$", bad_escape("$"), 0),
+        ("\\ ", bad_escape(" "), 0), ("\\a", bad_escape("a"), 0), ("\\e", bad_escape("e"), 0),
+        ("\\f", bad_escape("f"), 0), ("\\v", bad_escape("v"), 0), ("\\W", bad_escape("W"), 0),
+        ("\\S", bad_escape("S"), 0), ("\\B", bad_escape("B"), 0), ("\\N", bad_escape("N"), 0),
+        ("\\" + SMILE, bad_escape(SMILE), 0), ("[\\w]", bad_escape("w"), 1),
+        ("[a-\\d]", bad_escape("d"), 3), ("(\\d)", bad_escape("d"), 1),
+        ("[b-a]", out_of_order_range("b", "a"), 1),
+        ("[\\n-\\t]", out_of_order_range("\n", "\t"), 1),
+        ("[a-\\-]", out_of_order_range("a", "-"), 1),
+        ("[\U0001f601-\U0001f600]", out_of_order_range("\U0001f601", SMILE), 1),
+        ("[xb-a]", out_of_order_range("b", "a"), 2),
+        ("[--a]", not_in_class("-"), 2), ("[---]", not_in_class("-"), 2),
+        ("[a-c-e]", not_in_class("-"), 4), ("[!--]", not_in_class("-"), 3),
+        ("[[]", not_in_class("["), 1), ("[a-[]", not_in_class("["), 3),
+        ("[a-b-c]", not_in_class("-"), 4),
+        ("a{10,9}", out_of_order_quantifier(10, 9), 1),
+        ("a{0010,009}", out_of_order_quantifier(10, 9), 1),
+        ("(a{3,2})", out_of_order_quantifier(3, 2), 2),
+        ("a{x}", DECIMAL, 1), ("a{}", DECIMAL, 1), ("a{-1}", DECIMAL, 1), ("a{ 1}", DECIMAL, 1),
+        ("a{3,a}", DECIMAL, 1), ("(a){,}", DECIMAL, 3),
+        ("a{1,2147483648}", TOO_LARGE, 1), ("a{9999999999}", TOO_LARGE, 1),
+    ]  # fmt: skip
+    for pattern, description, at in each:
+        f.ref("each", pattern, description, at)
+    # Which refusal comes first where a pattern holds two.
+    precedence = [
+        ("[b-a", out_of_order_range("b", "a"), 1),
+        ("(a{2,1}", out_of_order_quantifier(2, 1), 2),
+        ("a{2147483648,1}", TOO_LARGE, 1),
+        ("a{2147483647,1}", out_of_order_quantifier(2147483647, 1), 1),
+        ("[\\d", bad_escape("d"), 1),
+        ("(\\d", bad_escape("d"), 1),
+        ("a)(", CLOSE, 1),
+        ("\\d)", bad_escape("d"), 0),
+        ("[]]", EMPTY, 0),
+        ("[a-z-[", not_in_class("-"), 4),
+        ("(" * 1001 + "\\d", NESTED, 1000),
+        # The expansion limit is judged once the whole pattern has parsed.
+        ("a{200000}\\d", bad_escape("d"), 9),
+        ("a{200000}(", OPEN, 9),
+        ("a{200000})", CLOSE, 9),
+        ("\\p{Foo", RBRACE, 0),
+    ]
+    for pattern, description, at in precedence:
+        f.ref("precedence", pattern, description, at)
+    # The ports' READMEs.
+    f.ref("readme", "\\d{4}", bad_escape("d"), 0)
+    f.ref("readme", "ok\n\\d", bad_escape("d"), 3)
+    return f
+
+
+def classes() -> Family:
+    f = Family(
+        "classes", "Character classes: ranges, negation, a '-' at each place, escapes and members."
+    )
+    # The ports' tables.
+    f.table("hyphen", [
+        ("[--]", "-", True), ("[--]", "a", False), ("[--]", "--", False), ("[^-]", "a", True),
+        ("[^-]", "-", False), ("[\\p{L}-]", "-", True), ("[\\p{L}-]", "x", True),
+        ("[\\p{L}-]", "1", False),
+    ])  # fmt: skip
+    f.table("members", [
+        ("[a_]+", "a_a", True), ("[a_]", "b", False), ("[\\p{L}_]+", "Ab_", True),
+        ("[\\p{L}_]", "1", False), ("[\\]\\-\\\\]+", "]-\\", True), ("[\\]\\-\\\\]", "a", False),
+        ("[^\\p{Nd}a]", "b", True), ("[^\\p{Nd}a]", "7", False),
+    ])  # fmt: skip
+    f.table("class-and-dot", [
+        ("[a-z]+", "abc", True), ("[a-z]+", "abc1", False), ("[a-z]+", "", False),
+        ("[^0-9]", "a", True), ("[^0-9]", "5", False), ("a.c", "abc", True), ("a.c", "a c", True),
+        ("a.c", "a\nc", False), (".", "\n", False), (".", "\r", False), (".", "", False),
+    ])  # fmt: skip
+    f.table("class-chars", [
+        ("[.]", ".", True), ("[\\P{L}]+", "1 !", True), ("[\\P{L}]", "a", False),
+        ("[\ud7ff-\ue000]", "\ue000", True),
+    ])  # fmt: skip
+    # A '-' is a literal first, last, or both, and escaped anywhere; anywhere else it begins a
+    # range or is refused (refusals.json).
+    hyphens = [
+        ("[-a-]", ["-", "a"], ["b", ""]),
+        ("[^-a-]", ["b"], ["-", "a"]),
+        ("[a-c-]", ["a", "b", "c", "-"], ["d"]),
+        ("[-a-c]", ["a", "b", "c", "-"], ["d"]),
+        ("[-]", ["-"], ["a", ""]),
+        ("[^--]", ["a", ","], ["-"]),
+        ("[\\-]", ["-"], ["\\"]),
+        ("[a\\-z]", ["a", "-", "z"], ["b", "y"]),
+        ("[\\--\\-]", ["-"], [",", "."]),
+        ("[!-\\-]", ["!", "+", "-"], [" ", "."]),
+        ("[-^]", ["-", "^"], ["a"]),
+        ("[-\\p{L}]", ["-", "a"], ["1"]),
+        ("[a-z0-9_-]", ["a", "5", "_", "-"], [".", "A"]),
+    ]
+    for pattern, m, r in hyphens:
+        f.acc("hyphen-places", pattern, m, r)
+    f.ref("hyphen-places", "[a-]]", unexpected("]"), 4)
+    # After a category escape a '-' can only be the last member: no range ends at an escape.
+    f.ref("hyphen-places", "[\\p{L}-\\p{N}]", not_in_class("-"), 6)
+    f.ref("hyphen-places", "[\\p{L}-a]", not_in_class("-"), 6)
+    # A caret negates only first.
+    carets = [
+        ("[^^]", ["a"], ["^"]),
+        ("[\\^^]", ["^"], ["a"]),
+        ("[a^]", ["a", "^"], ["b"]),
+        ("[\\^]", ["^"], ["\\"]),
+        ("[^\\^]", ["a"], ["^"]),
+    ]
+    for pattern, m, r in carets:
+        f.acc("caret", pattern, m, r)
+    ranges = [
+        ("[a-c]", ["a", "b", "c"], ["`", "d", ""]),
+        ("[a-a]", ["a"], ["b", "`"]),
+        ("[\u0000-\U0010ffff]", ["a", "\u0000", "\U0010ffff", SMILE, "\n"], ["", "ab"]),
+        ("[^\u0000-\U0010ffff]", [], ["a", "\u0000", "\U0010ffff", ""]),
+        ("[\U0001f600-\U0001f64f]", [SMILE, "\U0001f64f"], ["\U0001f650", "\U0001f5ff", "a"]),
+        ("[a-cd-f]", ["c", "d", "f"], ["g", "`"]),
+        ("[a-mf-z]", ["a", "m", "n", "z"], ["{"]),
+        ("[a-zc-d]", ["a", "z"], ["A"]),
+        ("[x-za-c]", ["a", "y"], ["d", "w"]),
+        ("[\\t-\\r]", ["\t", "\n", "\u000b", "\u000c", "\r"], ["\u0008", "\u000e"]),
+        ("[\\n-\\r]", ["\n", "\r"], ["\t"]),
+        ("[\ud7ff-\ue000]", ["\ud7ff", "\ue000"], ["\ud7fe", "\ue001"]),
+        ("[\\(-\\+]", ["(", ")", "*", "+"], [","]),
+        ("[\\[-\\^]", ["[", "\\", "]", "^"], ["Z", "_"]),
+        ("[\\{-\\}]", ["{", "|", "}"], ["z", "~"]),
+        ("[ab-bc]", ["a", "b", "c"], ["d"]),
+        ("[a-bb-cc-d]", ["a", "d"], ["e"]),
+        ("[\u00e0-\u00ff]", ["\u00e0", "\u00ff", "\u00e9"], ["\u00df", "\u0100"]),
+    ]
+    for pattern, m, r in ranges:
+        f.acc("ranges", pattern, m, r)
+    negations = [
+        ("[^a]", ["b", SMILE, "\n"], ["a", "", "bb"]),
+        ("[^ab]", ["c"], ["a", "b"]),
+        ("[^a-c]", ["d", "`"], ["a", "b", "c"]),
+        ("[^\u0000]", ["\u0001", "a", "\U0010ffff"], ["\u0000"]),
+        ("[^\U0010ffff]", ["\u0000", "\U0010fffe"], ["\U0010ffff"]),
+        ("[^\u0000\U0010ffff]", ["a"], ["\u0000", "\U0010ffff"]),
+        ("[^\u0001-\U0010fffe]", ["\u0000", "\U0010ffff"], ["\u0001", "\U0010fffe", "a"]),
+        ("[^\\n\\r]", ["a", "\t"], ["\n", "\r"]),
+        ("[^\u0000-`b-\U0010ffff]", ["a"], ["`", "b", "\u0000"]),
+        ("[^\u0000-\ud7ff\ue000-\U0010ffff]", [], ["a", "\ud7ff", "\ue000", ""]),
+        ("[^\ue000-\U0010ffff]", ["a", "\ud7ff"], ["\ue000", SMILE]),
+        ("[^a]*", ["", "bcd", SMILE * 3], ["bad"]),
+    ]
+    for pattern, m, r in negations:
+        f.acc("negation", pattern, m, r)
+    # Metacharacters outside a class are plain inside one, but for '\', ']', '[' and '-'.
+    for c in ".*+?(){}|$":
+        f.acc("plain-inside", f"[{c}]", [c], ["a"])
+        f.acc("plain-inside", f"[a{c}]", [c, "a"], ["b"])
+    # The code point set test: a class repeated by a quantifier, the same class in each copy.
+    members = "".join(chr(0x20000 + i) for i in range(1000))
+    f.acc("compiled-once", f"([{members}]?){{99999}}", [chr(0x20000) * 3 + chr(0x203E7), ""],
+          [chr(0x203E8), "a"])  # fmt: skip
+    # The ports' class of a million members, at 10,000 members, every other code point from
+    # U+10000: the members and the code points between them, at the ends and the middle.
+    body = "".join(chr(0x10000 + 2 * i) for i in range(10_000))
+    probes = [0x10000, 0x10000 + 2 * 5_000, 0x10000 + 2 * 9_999]
+    f.acc("many-members", f"[{body}]", [chr(cp) for cp in probes],
+          [chr(cp + 1) for cp in probes] + ["a", chr(0xFFFF)])  # fmt: skip
+    f.acc("many-members", f"[^{body}]", [chr(cp + 1) for cp in probes] + ["a", chr(0xFFFF)],
+          [chr(cp) for cp in probes])  # fmt: skip
+    return f
+
+
+def quantifiers() -> Family:
+    f = Family(
+        "quantifiers",
+        "Every quantifier form, leading zeros, the ceiling of 2,147,483,647, and runs on each side"
+        " of the counts a matcher may treat apart.",
+    )
+    f.table("forms", [
+        ("a*", "", True), ("a*", "aaa", True), ("a+", "", False), ("a+", "aaa", True),
+        ("colou?r", "color", True), ("colou?r", "colour", True), ("colou?r", "colouur", False),
+        ("a{2,3}", "aa", True), ("a{2,3}", "aaa", True), ("a{2,3}", "a", False),
+        ("a{2,3}", "aaaa", False), ("a{2,}", "aaaaa", True), ("a{3}", "aaa", True),
+    ])  # fmt: skip
+    counted = [
+        ("a{0}", [""], ["a"]),
+        ("a{00}", [""], ["a"]),
+        ("a{0,0}", [""], ["a"]),
+        ("a{0,00}", [""], ["a"]),
+        ("a{1}", ["a"], ["", "aa"]),
+        ("a{01}", ["a"], ["", "aa"]),
+        ("a{001,002}", ["a", "aa"], ["", "aaa"]),
+        ("a{2,2}", ["aa"], ["a", "aaa"]),
+        ("a{0,}", ["", "a", "aaaa"], ["b"]),
+        ("a{1,}", ["a", "aaaa"], [""]),
+        ("a{0,1}", ["", "a"], ["aa"]),
+        ("a{000,}", ["", "aaa"], ["b"]),
+        ("a{3,5}", ["aaa", "aaaa", "aaaaa"], ["aa", "aaaaaa"]),
+        ("a{10}", ["a" * 10], ["a" * 9, "a" * 11]),
+        ("a{0010}", ["a" * 10], ["a" * 9]),
+        ("(ab){2}", ["abab"], ["ab", "ababab", "aabb"]),
+        ("(a|b){2,3}", ["ab", "bab", "aaa"], ["a", "abab"]),
+        ("[ab]{2}", ["ab", "ba", "aa"], ["a", "abc"]),
+        (".{2}", ["ab", SMILE * 2, "\u0000\u0085"], ["a", "a\n", SMILE]),
+        ("(){5}", [""], ["a"]),
+        ("(){0}", [""], ["a"]),
+        ("(a?){3}", ["", "a", "aaa"], ["aaaa"]),
+        ("(a*)+", ["", "aaa"], ["b"]),
+        ("(a+)?", ["", "a", "aa"], ["b"]),
+        ("(a{2}){3}", ["a" * 6], ["a" * 5, "a" * 7]),
+        ("((a{2}){2}){2}", ["a" * 8], ["a" * 7, "a" * 9]),
+        ("(a{1,2}){2}", ["aa", "aaa", "aaaa"], ["a", "aaaaa"]),
+        ("(a{0,2}){0,2}", ["", "a", "aaaa"], ["aaaaa"]),
+        ("(a|bc){2,}", ["aa", "abc", "bcbca"], ["a", "bc", "b"]),
+        ("x{0}y", ["y"], ["xy"]),
+        ("(x{0}|y)+", ["", "y", "yy"], ["x"]),
+        (SMILE + "{2}", [SMILE * 2], [SMILE, SMILE * 3]),
+        ("[" + SMILE + "a]{2,3}", ["a" + SMILE, SMILE * 3], [SMILE, "a" * 4]),
+    ]
+    for pattern, m, r in counted:
+        f.acc("counted", pattern, m, r)
+    # The quantity's ceiling, 2,147,483,647, whatever its leading zeros; an empty atom repeated
+    # that often compiles to nothing, an atom that compiles to something cannot be.
+    f.acc("ceiling", "(){2147483647}", [""], ["a"])
+    f.acc("ceiling", "(){02147483647}", [""], ["a"])
+    f.acc("ceiling", "(){2147483647,}", [""], ["a"])
+    f.acc("ceiling", "(){2147483647,2147483647}", [""], ["a"])
+    f.acc("ceiling", "(){2147483646,2147483647}", [""], ["a"])
+    f.acc("ceiling", "(a{0}){2147483647}", [""], ["a"])
+    f.acc("ceiling", "a{" + "0" * 1000 + "5}", ["aaaaa"], ["aaaa"])
+    f.acc("ceiling", "(){" + "0" * 5000 + "2147483647}", [""], ["a"])
+    f.ref("ceiling", "(){2147483648}", TOO_LARGE, 2)
+    f.ref("ceiling", "(){0002147483648}", TOO_LARGE, 2)
+    f.ref("ceiling", "(){1,2147483648}", TOO_LARGE, 2)
+    f.ref("ceiling", "(){21474836470}", TOO_LARGE, 2)
+    f.ref("ceiling", "a{2147483647}", EXPANDS, 1)
+    f.ref("ceiling", "a{0,2147483647}", EXPANDS, 1)
+    # An optional copy of an atom holds the choice to skip it, even where the atom compiles to
+    # nothing: (){0,m} is m choices and the final instruction.
+    f.ref("ceiling", "(){0,2147483647}", EXPANDS, 2)
+    f.acc("ceiling", "(){0,199999}", [""], ["a"])
+    f.ref("ceiling", "(){0,200000}", EXPANDS, 2)
+    f.acc("ceiling", "(){7,199999}", [""], ["a"])
+    f.ref("ceiling", "(){1,200001}", EXPANDS, 2)
+    f.ref("ceiling", "a{" + "9" * 3000 + "}", TOO_LARGE, 1)
+    f.ref("ceiling", "a{1," + "9" * 3000, TOO_LARGE, 1)
+    f.ref("ceiling", "a{3,2" + "0" * 3000, TOO_LARGE, 1)
+    f.ref("ceiling", "a{" + "0" * 5000 + "2147483648}", TOO_LARGE, 1)
+    # The ports' runs of one character, on each side of the counts a matcher may hold in machine
+    # words (Java's and the TypeScript's tables together).
+    for count in [1, 30, 31, 32, 33, 62, 63, 64, 65, 127, 128, 254, 255, 256, 257]:
+        f.acc("run", f"a{{{count}}}", ["a" * count],
+              ["a" * (count - 1), "a" * (count + 1), "a" * (count - 1) + "b"])  # fmt: skip
+    # And their optional tails, every length allowed.
+    for count in [30, 31, 32, 62, 63, 64, 126, 127, 254, 255, 256]:
+        f.acc("optional-tail", f"b[a-c]{{0,{count}}}",
+              ["b" + "c" * length for length in range(count + 1)],
+              ["", "b" + "c" * (count + 1)])  # fmt: skip
+    # The ports' closures as deep as a program of choices.
+    for choices in [1, 2, 1000, 199_999]:
+        f.acc("closure", f"(()?){{{choices}}}", [""], ["a"])
+    return f
+
+
+def limits() -> Family:
+    f = Family(
+        "limits",
+        "The limits of 200,000 instructions and of groups nested 1,000 deep, at each and one past,"
+        " in the shapes the ports' tests of them use.",
+    )
+    # Each exactly at the limit of 200,000 instructions, the final accepting one included.
+    for pattern in ["a{199999}", "a{1,100000}", "(a{199997})*", "(a{1000}){199}a{999}",
+                    "a{199996}|b", "[a-z]{199999}"]:  # fmt: skip
+        f.acc("at-limit", pattern, [], ["bbb"])
+    # One past, refused at the construct that crosses.
+    for pattern, at in [("a{200000}", 1), ("a{2,100001}", 1), ("(a{199998})*", 11),
+                        ("(a{1000}){199}a{1000}", 15), ("a{199997}|b", 10), ("a{199999}b", 9),
+                        ("a{199999}.", 9), ("a{199999}\\p{L}", 9), ("a{199999}[bc]", 9),
+                        ("[a-z]{200000}", 5)]:  # fmt: skip
+        f.ref("one-past", pattern, EXPANDS, at)
+    for pattern, at in [("(a{1000}){1000}", 9), ("(a{300000}){2}", 2), ("a{0,1000000}", 1),
+                        ("x((ab){1000}){1000}", 13), ("a{199998}|b", 9), ("(a{199998}|b)", 10),
+                        ("a{199997}|b|c", 11), ("a{199999}(b)?", 12), ("a{199998}(bc)?", 10),
+                        ("((a{2147483647}){2147483647}){2147483647}", 3)]:  # fmt: skip
+        f.ref("crossing", pattern, EXPANDS, at)
+    f.acc("zero-repeat", "x(a{1000000}){0}((a{1000}){1000}){0}", ["x"], ["xa"])
+    for pattern in ["(){2147483647}", "((){2147483647}){2147483647}", "x(a{0}){2147483647}",
+                    "(()|){99999}"]:  # fmt: skip
+        s = "x" if pattern.startswith("x") else ""
+        f.acc("nothing-repeated", pattern, [s], ["a"])
+    f.acc("copy-cost", f"({'()' * 100_000}a){{199998}}", ["a" * 199_998], ["a" * 199_997])
+    f.acc("matched-at-limit", "a{1,100000}", ["a", "a" * 100_000], ["a" * 100_001, ""])
+    # An optional atom whose copy crosses: the choice comes before the atom, so the atom crosses;
+    # a quantifier with a minimum crosses after its atoms.
+    for pattern, at in [("(a{199999})?", 2), ("(a{199999})*", 2), ("(a{199999}){0,1}", 2),
+                        ("(a{199999}){0,2}", 2), ("(a{199999}){0,}", 2), ("((a{199999})?)?", 3),
+                        ("(a{199999})+", 11), ("(a{199999}){1,2}", 11), ("c(a{199998})?", 3),
+                        ("(a{199998})?b", 12), ("(a{199998}|c)?", 2)]:  # fmt: skip
+        f.ref("optional", pattern, EXPANDS, at)
+    for pattern, m in [("(a{199998})?", [""]), ("(a{199999}){1}", []),
+                       ("(a{199998}){0,1}", [""]), ("(a{199999}){0}", [""]),
+                       ("(a{199997})?b", ["b"]), ("((a{199997})?)?", [""])]:  # fmt: skip
+        f.acc("optional", pattern, m, ["b" * 3])
+    # An alternation's choice and jump for each branch but the last stand at the '|' after it:
+    # the limit crossed at each instruction in turn.
+    for n, at in [(199998, 9), (199997, 11), (199996, 10), (199995, 11), (199994, 12)]:
+        f.ref("bar", f"b{{{n}}}|a|a", EXPANDS, at)
+    f.acc("bar", "b{199993}|a|a", ["a"], ["b", "aa"])
+    for k in [1, 2, 5, 11]:
+        n = 199999 - 3 * k
+        f.acc("bar", "a|" * k + f"b{{{n}}}", ["a"], ["", "b"])
+        f.ref("bar", "a|" * k + f"b{{{n + 1}}}", EXPANDS, 2 * k + 1)
+    # A guarded copy of an atom that compiles to nothing still holds its choice.
+    f.ref("bar", "(()()){0,200000}", EXPANDS, 6)
+    f.ref("bar", "(a{0}){0,200000}", EXPANDS, 6)
+    f.acc("bar", "(a{0}){0,199999}", [""], ["a"])
+    # Nested to the limit, with a quantifier, a branch or a sequence on every level.
+    d = 1000
+    nested = [
+        ("(" * d + "a" + ")*" * d, "aa"),
+        ("(" * d + "a" + ")?" * d, "a"),
+        ("(" * d + "a" + "){1}" * d, "a"),
+        ("(" * d + "a" + "){0,1}" * d, ""),
+        ("(b" * d + "a" + "|c)*" * d, "bbc"),
+        ("(" * d + "a" + "b)*" * d, "bb"),
+        ("(" * d + "a" + ")" * d, "a"),
+    ]
+    for pattern, s in nested:
+        f.acc("nested-to-limit", pattern, [s], ["x"])
+    for prefix in ["", "a", "x|", "[a](b)"]:
+        pattern = prefix + "(" * (d + 1) + "a" + ")" * (d + 1)
+        f.ref("nested-one-past", pattern, NESTED, len(prefix) + d)
+    for siblings in [1, 2, 3]:
+        f.acc("open-groups", ("(" * d + "a" + ")" * d) * siblings, ["a" * siblings],
+              ["a" * (siblings + 1)])  # fmt: skip
+    for depth in [d + 1, 100_000]:
+        f.ref("deep-nest", "(" * depth + "a" + ")" * depth, NESTED, d)
+    # Depth counts open groups: closing some frees as many levels.
+    f.acc("closed-groups", "(" * 500 + ")" * 500 + "(" * d + ")" * d, [""], ["a"])
+    f.ref("closed-groups", "(" * 500 + ")" * 499 + "(" * d + ")" * (d + 1), NESTED, 999 + 999)
+    # Many of one construct side by side, each within the expansion limit, and an input it
+    # matches. The ports' tests hold 100,000 of each, for the stack a port takes, which is outside
+    # the suite; 10,000 here keep the verdicts and keep the file small.
+    n = 10_000
+    runs = [
+        ("|" * (n - 1), ""),
+        ("a" * n, "a" * n),
+        ("(a)" * n, "a" * n),
+        ("()" * n, ""),
+        ("a?" * (n - 1), "a"),
+        ("\\." * n, "." * n),
+        ("\\p{L}" * n, "a" * n),
+        ("[" + "\\p{Nd}" * n + "a]", "a"),
+        ("[" + "b-c" * n + "a]", "a"),
+    ]
+    for pattern, s in runs:
+        f.acc("long-run", pattern, [s])
+    return f
+
+
+def shared_samples() -> dict[str, list[int]]:
+    """For each two-letter category, two code points the shared source gives it: the first in the
+    Basic Multilingual Plane from U+0100, and the first above U+4234D, where ``cp * 7919`` no
+    longer fits 31 bits."""
+    out: dict[str, list[int]] = {}
+    for leaf in CATS29:
+        low = next(cp for cp in range(0x100, 0xD800) if hash_cat(cp) == leaf)
+        high = next(cp for cp in range(0x4234E, 0x110000) if hash_cat(cp) == leaf)
+        out[leaf] = [low, high]
+    return out
+
+
+def categories_shared() -> Family:
+    f = Family(
+        "categories-shared",
+        "All 36 category names and their complements, alone and in classes, judged by the shared"
+        " source.",
+    )
+    samples = shared_samples()
+    probes = [(leaf, cp) for leaf in CATS29 for cp in samples[leaf]]
+    wide = [0x10FFFF, 0x10000, 0x4234D, 0x4234E, 0x7FFFF, 0xFFFFF]
+    probes += [(hash_cat(cp), cp) for cp in wide]
+    templates = [
+        ("%s", lambda inside: inside),
+        ("[%s]", lambda inside: inside),
+        ("[^%s]", lambda inside: not inside),
+        ("[%sa]", lambda inside: inside),
+    ]
+    for name in REGEX_CATEGORIES:
+        for letter, complement in (("p", False), ("P", True)):
+            esc = f"\\{letter}{{{name}}}"
+            for template, verdict in templates:
+                m, r = [], []
+                for leaf, cp in probes:
+                    if cp == 0x61:
+                        continue
+                    inside = in_category(name, leaf) != complement
+                    (m if verdict(inside) else r).append(chr(cp))
+                r += ["", chr(samples["Lu"][0]) * 2]
+                f.acc("each", template % esc, m, r, shared=True)
+    # Two escapes in one class, and a category beside a range and negated with it.
+    lu, cn = samples["Lu"][0], samples["Cn"][0]
+    for name in REGEX_CATEGORIES:
+        m, r = [], []
+        for leaf, cp in probes:
+            inside = in_category(name, leaf) or leaf == "Lu"
+            (m if inside else r).append(chr(cp))
+        f.acc("union", f"[\\p{{{name}}}\\p{{Lu}}]", m, r, shared=True)
+        m, r = [], []
+        for leaf, cp in probes:
+            inside = in_category(name, leaf) or leaf != "Cn"
+            (r if inside else m).append(chr(cp))
+        f.acc("negated-union", f"[^\\p{{{name}}}\\P{{Cn}}]", m, r, shared=True)
+    # A category beside an astral range: the range's own members match whatever the source says.
+    astral = [cp for _, cp in probes if cp >= 0x1F600]
+    f.acc("with-range", "[\U0001f600-\U0010ffff\\p{Lu}]", [chr(cp) for cp in astral] + [chr(lu)],
+          [chr(cn)], shared=True)  # fmt: skip
+    # Sequences and repeats of category escapes, each code point judged alone.
+    lu2, ll = samples["Lu"][1], samples["Ll"][0]
+    f.acc("sequence", "\\p{Lu}\\p{Ll}*", [chr(lu), chr(lu2) + chr(ll) * 3],
+          [chr(ll), chr(lu) * 2, ""], shared=True)  # fmt: skip
+    f.acc("sequence", "(\\p{L}|\\p{N})+", [chr(lu) + chr(samples["Nd"][1])],
+          [chr(samples["Zs"][0])], shared=True)  # fmt: skip
+    return f
+
+
+def categories_default() -> Family:
+    f = Family(
+        "categories-default",
+        "Category escapes judged by each port's default source, at code points whose category is"
+        " the same on every host the ports support.",
+    )
+    # The ports' samples: each name against one code point of every two-letter category.
+    for name in REGEX_CATEGORIES:
+        for letter, complement in (("p", False), ("P", True)):
+            m, r = [], []
+            for leaf, cp in SAMPLES.items():
+                (m if in_category(name, leaf) != complement else r).append(chr(cp))
+            f.acc("samples", f"\\{letter}{{{name}}}", m, r)
+    # The first and the last code point, and code points beyond the first plane.
+    for cp, leaf in [(0x0, "Cc"), (0x10FFFF, "Cn"), (0x1F600, "So"), (0x10400, "Lu"),
+                     (0xF0000, "Co")]:  # fmt: skip
+        f.acc("edges", f"\\p{{{leaf}}}", [chr(cp)], [])
+        f.acc("edges", f"\\P{{{leaf}}}", [], [chr(cp)])
+    # What a pattern is judged by when its caller passes no source: each of these code points
+    # against each of these categories, alone and complemented in a class.
+    judged = {0x41: "Lu", 0x61: "Ll", 0x30: "Nd", 0x5D0: "Lo", 0x2160: "Nl", 0x20: "Zs",
+              0x1F600: "So", 0xE000: "Co", 0x378: "Cn"}  # fmt: skip
+    for name in ["Lu", "L", "Nd", "N", "So", "Co", "Cn", "C"]:
+        inside = [chr(cp) for cp, leaf in judged.items() if in_category(name, leaf)]
+        outside = [chr(cp) for cp, leaf in judged.items() if not in_category(name, leaf)]
+        f.acc("judged", f"\\p{{{name}}}", inside, outside)
+        f.acc("judged", f"[\\P{{{name}}}]", outside, inside)
+    f.table("match", [
+        ("\\p{Nd}+", "2026", True), ("\\p{Nd}", "\u0665", True), ("\\p{Nd}+", "12a", False),
+        ("\\p{Lu}\\p{Ll}*", "Hello", True), ("\\p{Lu}\\p{Ll}*", "hello", False),
+        ("\\P{Nd}", "a", True), ("\\P{Nd}", "5", False),
+    ])  # fmt: skip
+    # LATIN SMALL LETTER DOTLESS J, a lowercase letter since Unicode 4.1.
+    f.acc("dotless-j", "\\p{L}", ["\u0237"], [])
+    f.acc("dotless-j", "\\p{Cn}", [], ["\u0237"])
+    # A wider sample of the stable set: for each two-letter category, five code points drawn with
+    # a fixed seed from those every host gives it.
+    _, runs = load_stable()
+    by_leaf: dict[str, list[tuple[int, int]]] = {}
+    for a, b, leaf in runs:
+        by_leaf.setdefault(leaf, []).append((a, b))
+    rnd = random.Random(9485)
+    drawn: list[tuple[str, int]] = []
+    for leaf in CATS29:
+        spans = by_leaf[leaf]
+        for _ in range(5):
+            a, b = spans[rnd.randrange(len(spans))]
+            drawn.append((leaf, rnd.randint(a, b)))
+    for name in REGEX_CATEGORIES:
+        for letter, complement in (("p", False), ("P", True)):
+            m, r = [], []
+            for leaf, cp in drawn:
+                (m if in_category(name, leaf) != complement else r).append(chr(cp))
+            f.acc("stable", f"\\{letter}{{{name}}}", m, r)
+    return f
+
+
+def code_points() -> Family:
+    f = Family(
+        "code-points",
+        "Matching by code point: supplementary characters, '.' against line terminators, and lone"
+        " surrogates in patterns and inputs.",
+    )
+    f.table("astral", [
+        ("caf\u00e9", "caf\u00e9", True), (SMILE + "+", SMILE * 2, True),
+        (SMILE + "+", SMILE + "x", False), (".", SMILE, True),
+    ])  # fmt: skip
+    f.table("pair", [(".", SMILE, True), ("\\p{So}", SMILE, True), ("..", SMILE, False)])
+    astral = [
+        ("\U00010000", ["\U00010000"], ["a"]),
+        ("[\U0010ffff]", ["\U0010ffff"], ["\U0010fffe"]),
+        ("\U0010ffff{2}", ["\U0010ffff" * 2], ["\U0010ffff"]),
+        ("." * 3, [SMILE * 3, "a" + SMILE + "b"], [SMILE * 2, SMILE * 4]),
+        ("[^a]", [SMILE], [SMILE * 2]),
+        ("a" + SMILE + "b", ["a" + SMILE + "b"], ["ab", "a" + SMILE]),
+        ("(" + SMILE + "|\U0001f601)+", [SMILE + "\U0001f601"], ["\U0001f602"]),
+    ]
+    for pattern, m, r in astral:
+        f.acc("supplementary", pattern, m, r)
+    # '.' is any character but a line feed and a carriage return: other line terminators match.
+    others = ["\u0085", "\u2028", "\u2029", "\t", "\u000b", "\u000c", "\u0000", "\U0010ffff",
+              "\uffff", "\ufeff", " "]  # fmt: skip
+    f.acc("dot", ".", others, ["\n", "\r", "", "\r\n"])
+    f.acc("dot", ".*", ["", "abc", "a\u2028b"], ["a\nb", "a\rb", "\n"])
+    f.acc("dot", "(.|\n)*", ["a\nb", "\n\n"], ["a\rb"])
+    f.acc("dot", "[\\n\\r.]", ["\n", "\r", "."], ["a"])
+    # The ports' lone surrogates in an input: none matches any pattern, however permissive.
+    permissive = [".", ".*", "\\p{C}", "\\P{L}", "[^a]", "[\\p{C}a]*", ".*a", "a?.?"]
+    lone = ["\ud800", "\udfff", "a\ud800", "\udc00a", "\udc00\ud83d", "a\ud83d", "\ud83d\ud83d"]
+    for pattern in permissive:
+        f.acc("lone-input", pattern, [], lone)
+    f.acc("lone-input", "\\p{L}*\\p{C}*", [], ["ab\ud800c", "\udc00"])
+    f.acc("lone-input", "\\p{L}*\\p{C}*", ["ab"], [])
+    for pattern in permissive:
+        f.acc("lone-input-shared", pattern, [], lone, shared=True)
+    f.acc("lone-input-shared", "[^\u0000-\U0010ffff]*", [""], ["\ud800"])
+    f.acc("lone-input-shared", "[\ud7ff-\ue000]", ["\ue000"], ["\udbff"])
+    # A lone surrogate in a pattern is refused, wherever it stands.
+    lone_patterns = [
+        ("\udfff", unexpected("\udfff"), 0),
+        ("(\udc00)", unexpected("\udc00"), 1),
+        ("a|\udbff", unexpected("\udbff"), 2),
+        ("\\\ud800", bad_escape("\ud800"), 0),
+        ("[\ud800-a]", not_in_class("\ud800"), 1),
+        ("[a-\udfff]", not_in_class("\udfff"), 3),
+        ("[^\udc00]", not_in_class("\udc00"), 2),
+        ("a{\ud800}", DECIMAL, 1),
+        (SMILE + "\ud800", unexpected("\ud800"), 1),
+        ("\ud83d" + "x", unexpected("\ud83d"), 0),
+        ("x" + "\ude00", unexpected("\ude00"), 1),
+    ]
+    for pattern, description, at in lone_patterns:
+        f.ref("lone-pattern", pattern, description, at)
+    return f
+
+
+FROM_PORTS = {
+    "grammar": {"valid", "whole", "alternation", "anchors", "empty", "reuse", "again", "linear",
+                "small", "readme", "edges", "metacharacter", "control-escape"},
+    "refusals": {"position", "invalid", "outside-36", "messages", "line-breakers", "bidi",
+                 "beside-bidi", "long", "readme"},
+    "classes": {"hyphen", "members", "class-and-dot", "class-chars", "compiled-once",
+                "many-members"},
+    "quantifiers": {"forms", "run", "optional-tail", "closure"},
+    "limits": {"at-limit", "one-past", "crossing", "zero-repeat", "nothing-repeated", "copy-cost",
+               "matched-at-limit", "nested-to-limit", "nested-one-past", "open-groups",
+               "deep-nest", "long-run"},
+    "categories-default": {"samples", "edges", "judged", "match", "dotless-j"},
+    "code-points": {"astral", "pair", "lone-input"},
+}  # fmt: skip
+"""The groups carried from the ports' tests and READMEs, by family; the others are the suite's."""
+
+FAMILIES = [grammar, refusals, classes, quantifiers, limits, categories_shared,
+            categories_default, code_points]  # fmt: skip
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    differ = []
+    for make in FAMILIES:
+        family = make()
+        path = CASES / f"{family.name}.json"
+        content = dump_family(family.name, family.about, family.cases)
+        if args.check:
+            if not path.exists() or path.read_text(encoding="ascii") != content:
+                differ.append(path.name)
+        else:
+            path.write_text(content, encoding="ascii")
+        print(f"{family.name}: {len(family.cases)} cases", file=sys.stderr)
+    if differ:
+        print(f"differs from what write_cases.py writes: {', '.join(differ)}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

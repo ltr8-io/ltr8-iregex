@@ -38,11 +38,23 @@ The project version is 1.0.0, released by every port. The next project version i
 
 ## Conformance
 
-The conformance suite is kept here, under [`conformance/`](conformance/). It holds a differential
-harness, [`conformance/differential/`](conformance/differential/), which generates a corpus of
-patterns and inputs, runs every port on it, and compares each pair's answers: whether each pattern
-is refused, at which position and with which description and message, and which inputs it matches.
-Its [README](conformance/differential/README.md) says how to run it.
+The conformance suite is kept here, under [`conformance/`](conformance/). Its cases,
+[`conformance/cases/`](conformance/cases/), are JSON files of patterns, inputs and verdicts that
+every port must answer as stated: whether each pattern is refused, at which position and with which
+description and message, and which inputs it matches. They define conformance: a port at project
+version `X.Y.Z` passes every case as this repository holds them at the tag `vX.Y.Z`. Their
+[README](conformance/cases/README.md) says how a port reads and judges them. There are 14,919 cases,
+written from the ports' tests and RFC 9485 and drawn from the differential generator.
+[`conformance/tools/run_ports.py`](conformance/tools/run_ports.py) runs every case against the three
+ports from here, and every port passes every case: the Java port at commit `d261f98`, the
+TypeScript port at commit `fedbc93` and the Python port at commit `361c8e5`. Each port's own test
+that reads the cases, and the commit of this repository it pins, are the remaining work of
+[#1](https://github.com/ltr8-io/ltr8-iregex/issues/1).
+
+The suite also holds a differential harness,
+[`conformance/differential/`](conformance/differential/), which generates a corpus of patterns and
+inputs, runs every port on it, and compares each pair's answers. Its
+[README](conformance/differential/README.md) says how to run it.
 
 Its full run found no disagreement between any two of the Java port, at commit `d261f98`, the
 TypeScript port, at commit `fedbc93`, and the Python port, at commit `361c8e5`. Each pair compared
@@ -50,9 +62,6 @@ TypeScript port, at commit `fedbc93`, and the Python port, at commit `361c8e5`. 
 three corpora derived from them. No port's source has changed since its release of 1.0.0. The Java
 port answered alike on Java 21, 25, 26 and an early-access 28, and the Python port on Python 3.11,
 3.13, 3.14 and 3.15.
-
-A language-neutral suite of cases, which every port runs in its own CI, is planned and not yet
-written ([#1](https://github.com/ltr8-io/ltr8-iregex/issues/1)).
 
 ## Reporting a problem
 

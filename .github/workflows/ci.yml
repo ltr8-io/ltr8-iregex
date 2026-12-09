@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    name: Python ${{ matrix.python }}, Node ${{ matrix.node }}, Java ${{ matrix.java }}
+    runs-on: ubuntu-latest
+    strategy:
+      # Each host answers `\p{..}` by default from its own Unicode data, so one failing says nothing
+      # of the other.
+      fail-fast: false
+      matrix:
+        # The oldest runtime each port admits, and the newest released lines, which move with each
+        # release: the suite's stable set must hold on their Unicode data too.
+        include:
+          - python: '3.11'
+            node: '24'
+            java: '21'
+          - python: '3.15'
+            node: '26'
+            java: '27'
+    steps:
+      # The hub and each port side by side, so that the tools find the ports at their default
+      # sibling paths.
+      - uses: actions/checkout@v7
+        with:
+          path: ltr8-iregex
+
+      - uses: actions/checkout@v7
+        with:
+          repository: ltr8-io/ltr8-iregex-python
+          ref: main
+          path: ltr8-iregex-python
+
+      - uses: actions/checkout@v7
+        with:
+          repository: ltr8-io/ltr8-iregex-typescript
+          ref: main
+          path: ltr8-iregex-typescript
+
+      - uses: actions/checkout@v7
+        with:
+          repository: ltr8-io/ltr8-iregex-java
+          ref: main
+          path: ltr8-iregex-java
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: ltr8-iregex-typescript/package-lock.json
+
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      # The harness builds the TypeScript port from its src/ with the port's own esbuild.
+      - name: Install the TypeScript port's dependencies
+        working-directory: ltr8-iregex-typescript
+        run: npm ci
+
+      # With these hosts named, the checker also holds the stable set to their Unicode data.
+      - name: Check the suite
+        working-directory: ltr8-iregex
+        run: python conformance/tools/check.py --python python --jdk "$JAVA_HOME" --node node
+
+      - name: Run the suite against the three ports
+        working-directory: ltr8-iregex
+        run: python conformance/tools/run_ports.py
+
+      - name: Check that the families are as their scripts write them
+        working-directory: ltr8-iregex
+        run: |
+          python conformance/tools/write_cases.py --check
+          python conformance/tools/freeze.py --check
+
+      - name: Run the differential harness on its small corpus
+        working-directory: ltr8-iregex
+        run: python conformance/differential/run.py
