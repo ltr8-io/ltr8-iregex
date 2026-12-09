@@ -9,6 +9,10 @@ records what each port has released. It holds no implementation. Work on any por
 `README.md` is the account anyone arriving from a port reads; its table of ports is the record of
 what is released. `CONTRIBUTING.md` is the rule for third parties.
 
+The project's documentation is published at https://ltr8.io. Another agent tracks this repository
+for changes and updates the website from them, so what is on the hub's `main` is the website's
+source. The manager does not edit the website: what the website should say is written here.
+
 The hub is `ltr8-io/ltr8-iregex`. The ports it manages:
 
 | Port | Directory | Repository | Package |
@@ -164,5 +168,8 @@ parties, and GitHub's setting that restricts pull-request creation to collaborat
   tables and URLs may run longer.
 - No literal control character in any file, nor a BOM, NEL, LS or PS: an escape where one must be
   shown.
+- Every repository carries the project's copyright line, `Copyright (c) 2026, Litterat Pty Ltd.`,
+  in its `NOTICE` and in its README's Licence section, where the company's name links to
+  https://litterat.io.
 - What is true is verified by running it before it is written down: a version from the registry
   or the build file, a link by following it, a figure from a run.

@@ -11,7 +11,8 @@ others do. Each parses a pattern against the RFC's grammar and refuses everythin
 refuses the same patterns at the same position with the same description and message. Each tests
 whether a whole string matches, in time linear in the input with no backtracking, and matches the
 same strings. Each is a library of its own, with no dependencies. This repository is the project's
-hub: its issues, its conformance suite and its versions are kept here, for every language.
+hub: its issues, its conformance suite and its versions are kept here, for every language. The
+project's documentation is published at https://ltr8.io.
 
 ## The ports
 
@@ -78,5 +79,7 @@ ltr8-iregex was written for [TSON](https://tson.io) (Typed Schema Object Notatio
 constrain text with I-Regexp patterns. It knows nothing of TSON and is useful without it.
 
 ## Licence
+
+Copyright (c) 2026, [Litterat Pty Ltd](https://litterat.io).
 
 Apache License 2.0; see [LICENSE](LICENSE).
