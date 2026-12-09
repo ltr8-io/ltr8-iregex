@@ -55,10 +55,11 @@ language's idiom.
 with:
 
 - **a `CLAUDE.md`** modelled on the siblings': what the library is; that it is a port managed from
-  here, naming this repository's `docs/` and skills; its Build; Shipping a change, the checks
-  before a pull request; its Releasing steps; its Conventions; its Invariants, each with the test
-  that holds it. Which ports it was first written beside, and at which commit, is its history,
-  stated as history in one place. A worker on the port reads that file, not this repository's.
+  here, naming this repository's `docs/`; its Build; Shipping a change, the checks before a pull
+  request; its Releasing steps; its Conventions; its Invariants, each with the test that holds
+  it; its design in its language. Which ports it was first written beside, and at which commit, is
+  its history, stated as history in one place. A worker on the port reads that file, not this
+  repository's.
 - **a `README.md`** with the siblings' sections: Requirements, A first look, its public surface,
   Conformance to RFC 9485, Unicode general categories, the Unicode version and its runtime, Rules a
   newcomer meets, Building, Issues and contributions, Origin, Licence. It says that it is a port of

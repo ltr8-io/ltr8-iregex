@@ -78,14 +78,16 @@ inputs, runs every port on it, and compares each pair's answers. Its
 Its full run found no disagreement between any two of the Java port, at commit `d261f98`, the
 TypeScript port, at commit `fedbc93`, and the Python port, at commit `361c8e5`. Each pair compared
 498,434 patterns with 4,098,636 inputs, and 976,532 patterns with 9,024,983 inputs counting the
-three corpora derived from them. No port's source has changed since its release of 1.0.0. The Java
-port answered alike on Java 21, 25, 26 and an early-access 28, and the Python port on Python 3.11,
-3.13, 3.14 and 3.15.
+three corpora derived from them. No port's code has changed since its release of 1.0.0: where a
+port's source differs from its tag `v1.0.0`, it differs in comments alone. The Java port answered
+alike on Java 21, 25, 26 and an early-access 28, and the Python port on Python 3.11, 3.13, 3.14 and
+3.15.
 
 The ports differ on purpose only where [`docs/differences.md`](docs/differences.md) says. None of
-those differences changes a refusal or a match, but for the Unicode data each port's host answers a
-category from, which the suite and the harness keep out; the harness allows each that changes what
-it compares by the name of its entry.
+those differences changes a refusal, nor a match judged by a source of categories that answers
+well, but for the Unicode data each port's host answers a category from, which the suite and the
+harness keep out. What a port raises when a caller's source answers badly is its language's own;
+the harness allows each such difference by the name of its entry.
 
 ## No port is the reference
 

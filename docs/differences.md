@@ -32,9 +32,11 @@ The exception `matches` raises for a bad answer is the port's own:
 | Python | `ValueError` | `TypeError` |
 
 Each is the language's exception for an argument or a value of the right type and a wrong value,
-and Python's for a value of the wrong type. The comparer never compares the type between ports. It
-checks on its own side that the Python raised the one of its two that the message calls for, and
-that the Java raised `IllegalArgumentException`. Between every pair of ports.
+and Python's for a value of the wrong type. The comparer never compares the type of an exception
+between ports: a bad answer's, and with it that of an exception the source itself throws, which is
+each runner's own class. It checks on its own side that the Python raised the one of its two that
+the message calls for, and that the Java raised `IllegalArgumentException`. Between every pair of
+ports.
 
 ### `non-string-answer-message`
 
