@@ -70,6 +70,7 @@ version:
 2. This repository is tagged `vX.Y.Z`, on the owner's word, at a commit whose `conformance/cases/`
    is the tree every port pins.
 3. Each port's `main` moves to its next prerelease version, by a pull request.
-4. Each issue of the milestone is closed, and the milestone with them. Every branch merged for
-   those issues is deleted, on GitHub and in the local clones, as `CLAUDE.md`, A change, from issue
-   to release, says.
+4. Each issue of the milestone still open is closed, and the milestone with them: those of code,
+   which wait for the release. One of documentation or configuration is closed before it, when
+   its change is on `main` (`CLAUDE.md`, Issues). Every branch merged for those issues is deleted,
+   on GitHub and in the local clones, as `CLAUDE.md`, A change, from issue to release, says.

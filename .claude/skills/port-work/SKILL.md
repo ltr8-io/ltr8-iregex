@@ -96,8 +96,10 @@ Its report is a claim. Before anything goes further:
    what `origin/main` has merged names it, by the commands of the hub's `CLAUDE.md`, A change, from
    issue to release. `git branch -d` alone is no guard: it deletes a branch merged to its own
    upstream and not to `main`.
-7. **The comparison runs again** on the merged `main` branches. The issue stays open: it closes
-   when its fix is released in every port it names, and every branch merged for it is gone by then.
+7. **The comparison runs again** on the merged `main` branches.
+8. **The issue is closed by the hub's rule** (`CLAUDE.md`, Issues): one of documentation or
+   configuration as soon as its change is on `main` in every repository it names; one of code when
+   its fix is released in every port it names. Every branch merged for it is gone by then.
 
 ## 5. The assessor's brief
 
