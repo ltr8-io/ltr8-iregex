@@ -1,0 +1,147 @@
+# Where the ports differ on purpose
+
+A difference between two ports is a defect in one of them unless it is listed here. An entry says
+what differs, why, and whether it changes an answer. One that changes an answer the differential
+harness compares is named by the allowance in its comparer that admits it: the entry's heading is
+the allowance's name in `compare.ALLOWANCES`
+([`conformance/differential/compare.py`](../conformance/differential/compare.py)), which the
+comparer prints in each report, so that a run expects that difference, between the ports the entry
+names, and nothing else. An entry and its allowance are added, changed or removed in one change.
+
+Every port refuses the same patterns at the same position, with the same description and message,
+and matches the same strings. Nothing below changes a refusal or a match of a pattern judged by a
+source that answers well.
+
+## Ones that change an answer
+
+All three are about a category source that answers badly: what `matches` raises when the source a
+caller passed answers something that is not a category. A source the caller writes is outside RFC
+9485, and each port reports the fault in its own language's terms. The conformance suite uses no
+such source (`conformance/cases/README.md`, What the suite does not cover); the harness's badsource
+family does.
+
+### `bad-answer-exception-type`
+
+The exception `matches` raises for a bad answer is the port's own:
+
+| Port | A string that is no category | A value that is no string |
+|---|---|---|
+| Java | `IllegalArgumentException` | no counterpart: the Java's source answers an `int` |
+| TypeScript | `RangeError` | `RangeError` |
+| Python | `ValueError` | `TypeError` |
+
+Each is the language's exception for an argument or a value of the right type and a wrong value,
+and Python's for a value of the wrong type. The comparer never compares the type between ports. It
+checks on its own side that the Python raised the one of its two that the message calls for, and
+that the Java raised `IllegalArgumentException`. Between every pair of ports.
+
+### `non-string-answer-message`
+
+For an answer that is no string, the message names the value's type in the port's own language:
+`a value of type int`, `a value of type NoneType` in the Python, `a value of type number`,
+`a value of type object` in the TypeScript. The rest of the message is the same in both:
+
+```
+the general category source returned a value of type int for U+00E9, which is not a two-letter general category other than Cs
+```
+
+The comparer compares only the code point the two messages name. A message for a string that is no
+category is the same in both, and is compared whole. Between the Python and the TypeScript.
+
+### `java-bad-answer-message`
+
+The Java's source answers a `Character.getType` constant (below), so its message names the `int`
+answered where the others name the string or its type:
+
+```
+the general category source returned 17 for U+00E9, which is not a Character.getType constant other than SURROGATE
+```
+
+The comparer compares only the code point each message names, and checks the Java's message whole
+against the `int` its runner answered (`common.java_bad_answer`). Between the Java and each other
+port.
+
+## One the comparison keeps out
+
+### The host's Unicode data
+
+Where the caller passes no source, each port answers `\p{..}` from its host's own Unicode data: the
+Java from `Character.getType`, the TypeScript from the JavaScript engine's `\p{gc=..}`, the Python
+from `unicodedata.category`. RFC 9485 names no Unicode version, and no port carries a table of its
+own, so choosing a runtime chooses the version: Java 21 carries Unicode 15.0, Node 24.3.0 16.0 and
+Python 3.11 14.0, and a newer runtime a newer version.
+
+This changes answers: a code point a newer version assigns, or moves to another category, is
+judged otherwise by a host of an older one, between two ports or between two hosts of one port. No
+allowance admits it. The suite's cases without `categories`, and the harness's host family, use
+only code points whose category every supported host agrees on, the stable set
+(`conformance/cases/README.md`, Categories without a source); every other case uses a source that
+answers by arithmetic, the same everywhere. A caller who needs two hosts to agree passes both the
+same source.
+
+## Ones that change no answer
+
+- **The category source's vocabulary.** The Java's source is an `IntUnaryOperator` from a code
+  point to a `Character.getType` constant, the JDK's own vocabulary, which needs no type of either
+  library's; `Cs` is `Character.SURROGATE`. The TypeScript's takes a code point number and answers
+  the two-letter alias (`'Lu'`), JavaScript having no such constants. The Python's takes a
+  one-character `str` and answers the alias: `unicodedata.category`'s own signature, so that it is
+  the default with nothing between. The harness's Java runner answers each question in the Java's
+  vocabulary (`conformance/differential/README.md`, The Java's sources), and every port asks the
+  same questions.
+- **The default source's own layer.** The TypeScript asks the host about a code point once and
+  keeps the answer, a byte for each code point of each block of 256 an input has reached, for the
+  life of the module: a JavaScript host answers a category only through a regular expression, one
+  test at a time. The Java asks `Character.getType`, and the Python `unicodedata.category`, each
+  time, and remember nothing. The answers are the host's either way.
+- **The refusal's class.** `IRegexSyntaxException` extends `RuntimeException` in the Java, so it is
+  unchecked; `IRegexSyntaxError` extends `Error` in the TypeScript; `IRegexSyntaxError` is a
+  `ValueError` in the Python, the exception `int('x')` raises. Its description, position, message
+  and pattern are the same in all three.
+- **Names, methods and attributes.** Each port names things in its language's idiom: a static
+  method and accessor methods in the Java, a function and read-only properties in the TypeScript,
+  a function and attributes in the Python. [`surface.md`](surface.md) gives each name.
+- **Equality, hashing and text.** Two Java `IRegex` are equal when their patterns are equal and
+  their sources are equal, for a function the same object, every pattern parsed without a source
+  sharing one; `toString()` is the pattern. A Python `IRegex` is equal to another of the same pattern and an
+  equal source (for a function, the same function, `unicodedata.category` when none is passed), is
+  hashable, and its `repr` is the call that makes it, `parse_iregex('[a-z]+')`; it pickles, parsed
+  again from its pattern and source, and a copy is the object itself. A TypeScript `IRegex` is a
+  plain object of `pattern` and `matches`, with none of these: JavaScript has no equality to
+  override.
+- **The input a port takes.** The Java's `matches` takes any `CharSequence`; the TypeScript's a
+  `string`; the Python's a `str`. A Python `str` may hold a high surrogate followed by a low one as
+  two code points, which a UTF-16 string cannot tell from the supplementary character they encode;
+  the Python takes them as two lone surrogates, so such an input matches nothing and such a pattern
+  is refused, as each lone surrogate is in every port.
+- **A caller's error.** The Java refuses a `null` argument with a `NullPointerException` naming the
+  argument. The Python refuses a pattern or an input that is not a `str`, and a source that cannot
+  be called, with a `TypeError`. The TypeScript checks no argument's type at run time: its
+  declarations state them. An exception the source itself throws propagates from `matches` in
+  every port.
+- **How a match is held.** Every port matches a program of at most 256 stopping instructions and
+  1,024 in all by sets of bits, its closures taken when built, and a larger one by thread lists,
+  and every port asks its source the same questions at each step. The sets are words of 64 bits in
+  the Java and of 32 bits in the TypeScript, a JavaScript bitwise operation working on 32, each
+  with another path past one word, and one arbitrary-precision `int` in the Python. So a match
+  allocates nothing in the Java for a pattern of at most 63 character tests, needs no array in the
+  TypeScript for one of at most 31, and allocates as it goes in the Python, whose `int` above 256
+  is a new object.
+- **What a port is packaged as.** The Java is the JPMS module `io.ltr8.iregex`; the TypeScript is
+  ESM and CommonJS builds with declarations, for Node and current browsers; the Python is the
+  namespace package `ltr8.iregex`, typed, its modules but `__init__.py` private.
+
+## In the ports' own tests
+
+Each port's tests hold its invariants in its language, and some cannot be the others':
+
+- **The stack.** The small-stack tests start a thread of a chosen stack size in the Java, use up
+  the stack by recursion in the TypeScript, so that the share they leave varies by run, and lower
+  the recursion limit, which is exact, in the Python.
+- **Allocation.** The Java's test that a match allocates nothing has no counterpart: a JavaScript
+  host offers no count of what a call allocates, and the Python's bit-set path allocates.
+- **Equality and `null`.** The Java's tests of `equals`, `hashCode`, `toString` and `null` have no
+  counterpart in the TypeScript. The Python's tests of its equality, hash, `repr`, pickling,
+  copying and `TypeError` are its own (`test_python_contract.py`).
+- **Random patterns.** The Python's random generator is the TypeScript's mulberry32, bit for bit,
+  so their random patterns are the same ones.

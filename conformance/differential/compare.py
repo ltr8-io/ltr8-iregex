@@ -4,10 +4,11 @@ grouped by kind, with the first few cases of each kind shown whole.
 usage: compare.py CORPUS.jsonl A.jsonl B.jsonl (--ports A,B | --same) [--diff OUT.json]
 
 ``--ports`` names the two ports, of ``python``, ``typescript`` and ``java``, and the comparer allows
-the intended differences between those two and no others (README.md, "Intended differences"); the
-report names each allowance and counts the answers judged under it. With ``--same``, the two files
-come from one port (on two interpreters, say) and must agree exactly. Exits 1 if any disagreement
-is found. The cases of each kind are written to ``--diff`` (default ``B.jsonl.diff.json``).
+the deliberate differences between those two and no others: ``ALLOWANCES``, each named by the entry
+of the hub's ``docs/differences.md`` that states it. The report names each allowance and counts the
+answers judged under it. With ``--same``, the two files come from one port (on two interpreters,
+say) and must agree exactly. Exits 1 if any disagreement is found. The cases of each kind are
+written to ``--diff`` (default ``B.jsonl.diff.json``).
 """
 
 from __future__ import annotations
@@ -34,26 +35,32 @@ JAVA_BAD = (
 NAMED = re.compile(r" for U\+([0-9A-F]{4,6}), which is not ")
 """The code point a bad answer's message names, in the same words in every port."""
 
+TYPE = "bad-answer-exception-type"
+NON_STRING = "non-string-answer-message"
+JAVA_MESSAGE = "java-bad-answer-message"
+
 ALLOWANCES = {
-    frozenset({"python", "typescript"}): [
-        "bad-answer exception type: ValueError or TypeError in the Python, RangeError in the"
-        " TypeScript; the Python's is checked against its message",
-        "non-string answer message: it names the value's type in the port's own language, so"
-        " only the code point it names is compared",
-    ],
-    frozenset({"python", "java"}): [
-        "bad-answer exception type: ValueError or TypeError in the Python, IllegalArgumentException"
-        " in the Java; the Python's is checked against its message",
-        "bad-answer message: the Java's names the int its source answered, so only the code point"
-        " each names is compared, and the Java's is checked whole against its runner's answer",
-    ],
-    frozenset({"typescript", "java"}): [
-        "bad-answer exception type: RangeError in the TypeScript, IllegalArgumentException in the"
-        " Java",
-        "bad-answer message: the Java's names the int its source answered, so only the code point"
-        " each names is compared, and the Java's is checked whole against its runner's answer",
-    ],
+    TYPE: {
+        frozenset({"python", "typescript"}): "ValueError or TypeError in the Python, RangeError in"
+        " the TypeScript; the Python's is checked against its message",
+        frozenset({"python", "java"}): "ValueError or TypeError in the Python,"
+        " IllegalArgumentException in the Java; the Python's is checked against its message",
+        frozenset({"typescript", "java"}): "RangeError in the TypeScript,"
+        " IllegalArgumentException in the Java",
+    },
+    NON_STRING: {
+        frozenset({"python", "typescript"}): "it names the value's type in the port's own"
+        " language, so only the code point it names is compared",
+    },
+    JAVA_MESSAGE: dict.fromkeys(
+        (frozenset({"python", "java"}), frozenset({"typescript", "java"})),
+        "the Java's names the int its source answered, so only the code point each names is"
+        " compared, and the Java's is checked whole against its runner's answer",
+    ),
 }
+"""The differences the comparer allows, by name, and for each the pairs of ports it holds between.
+A name is the heading of its entry in the hub's docs/differences.md, and an allowance is added,
+changed or removed only with its entry."""
 
 
 def load(path: str) -> dict[int, dict]:
@@ -85,13 +92,14 @@ def match_key(v, ports: tuple[str, str] | None, stats):
     # ["E", class, type, message]
     if ports is None:
         return tuple(v)
+    # Between two ports the type, v[2], is left out of every key: the allowance TYPE.
     if v[1] != "range":
         return ("E", v[1], v[3])
     if "java" in ports:
-        stats["allowed: bad-answer message, by the code point named"] += 1
+        stats[f"allowed: {JAVA_MESSAGE}"] += 1
         return ("E", "range", named(v[3]))
     if v[2] == "TypeError" or "a value of type" in v[3]:
-        stats["allowed: non-string answer message, by the code point named"] += 1
+        stats[f"allowed: {NON_STRING}"] += 1
         return ("E", "range", "<type message>", named(v[3]))
     return ("E", "range", v[3])
 
@@ -198,9 +206,10 @@ def main() -> None:
     if ports is None:
         print("allowed: nothing (--same)")
     else:
-        print(f"A is {ports[0]}, B is {ports[1]}; allowed:")
-        for allowance in ALLOWANCES[frozenset(ports)]:
-            print(f"- {allowance}")
+        print(f"A is {ports[0]}, B is {ports[1]}; allowed, each an entry of docs/differences.md:")
+        for name, pairs in ALLOWANCES.items():
+            if frozenset(ports) in pairs:
+                print(f"- {name}: {pairs[frozenset(ports)]}")
     print(json.dumps(stats, indent=1, sort_keys=True))
     print("disagreement kinds:", {k: len(v) for k, v in kinds.items()})
     for kind, items in kinds.items():
