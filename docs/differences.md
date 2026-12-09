@@ -103,12 +103,12 @@ same source.
   a function and attributes in the Python. [`surface.md`](surface.md) gives each name.
 - **Equality, hashing and text.** Two Java `IRegex` are equal when their patterns are equal and
   their sources are equal, for a function the same object, every pattern parsed without a source
-  sharing one; `toString()` is the pattern. A Python `IRegex` is equal to another of the same pattern and an
-  equal source (for a function, the same function, `unicodedata.category` when none is passed), is
-  hashable, and its `repr` is the call that makes it, `parse_iregex('[a-z]+')`; it pickles, parsed
-  again from its pattern and source, and a copy is the object itself. A TypeScript `IRegex` is a
-  plain object of `pattern` and `matches`, with none of these: JavaScript has no equality to
-  override.
+  sharing one; `toString()` is the pattern. A Python `IRegex` is equal to another of the same
+  pattern and an equal source (for a function, the same function, `unicodedata.category` when none
+  is passed), is hashable, and its `repr` is the call that makes it, `parse_iregex('[a-z]+')`; it
+  pickles, parsed again from its pattern and source, and a copy is the object itself. A TypeScript
+  `IRegex` is a plain object of `pattern` and `matches`, with none of these: JavaScript has no
+  equality to override.
 - **The input a port takes.** The Java's `matches` takes any `CharSequence`; the TypeScript's a
   `string`; the Python's a `str`. A Python `str` may hold a high surrogate followed by a low one as
   two code points, which a UTF-16 string cannot tell from the supplementary character they encode;
@@ -143,5 +143,6 @@ Each port's tests hold its invariants in its language, and some cannot be the ot
 - **Equality and `null`.** The Java's tests of `equals`, `hashCode`, `toString` and `null` have no
   counterpart in the TypeScript. The Python's tests of its equality, hash, `repr`, pickling,
   copying and `TypeError` are its own (`test_python_contract.py`).
-- **Random patterns.** The Python's random generator is the TypeScript's mulberry32, bit for bit,
-  so their random patterns are the same ones.
+- **Random patterns.** The Python's and the TypeScript's tests draw their random patterns from
+  mulberry32, bit for bit the same, so theirs are the same patterns; the Java's draw from
+  `java.util.Random`.
