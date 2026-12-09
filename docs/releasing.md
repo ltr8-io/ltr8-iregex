@@ -22,7 +22,9 @@ steps in that port's `CLAUDE.md`, Releasing. What every release keeps is here.
 ## The rules every release keeps
 
 - **A published version is permanent**, on Maven Central, npm and PyPI alike: none takes a version
-  twice. No step of a release is taken without the owner's word for that version.
+  twice. A release's tag and its publishing wait for the owner's word for that version, and the
+  word for one version is not the word for the next. The pull request that sets the version is
+  merged by the manager, as any other is.
 - **Only the owner publishes.** What an agent does ends at a version the registry holds and shows
   to nobody: a deployment Maven Central has validated, a version staged on npm, a release run
   waiting at its `pypi` environment. The owner publishes it, in the Central Portal, with
@@ -52,7 +54,8 @@ steps in that port's `CLAUDE.md`, Releasing. What every release keeps is here.
 
 ## The release
 
-Each port by its own Releasing section, on the owner's word for that version:
+Each port by its own Releasing section, its tag and its publishing on the owner's word for that
+version:
 
 | Port | Registry | Its steps |
 |---|---|---|
@@ -66,8 +69,7 @@ Each port by its own Releasing section, on the owner's word for that version:
    the harness names the commits they were run on.
 2. This repository is tagged `vX.Y.Z`, on the owner's word, at a commit whose `conformance/cases/`
    is the tree every port pins.
-3. Each port's `main` moves to its next prerelease version, by a pull request, as its Releasing
-   section says.
+3. Each port's `main` moves to its next prerelease version, by a pull request.
 4. Each issue of the milestone is closed, and the milestone with them. Every branch merged for
    those issues is deleted, on GitHub and in the local clones, as `CLAUDE.md`, A change, from issue
    to release, says.
