@@ -10,7 +10,7 @@ It runs the Python port (`ltr8-iregex-python`), the TypeScript port (`ltr8-irege
 the Java port (`ltr8-iregex-java`), and compares Python with TypeScript, Python with Java, and
 TypeScript with Java. A runner for another port reads the same corpus and writes the same result
 lines ("The runner contract" below); the comparer needs nothing more than the port's name and its
-intended differences from the others.
+deliberate differences from the others.
 
 ## What it compares
 
@@ -26,36 +26,18 @@ For each pattern, the harness compares:
 A crash (any other exception) on either side is reported, even when both sides crash alike, and so
 is an error from a source that answers well.
 
-### Intended differences
+### Deliberate differences
 
-These differences between ports are intended, and the comparer allows them, each for the pairs of
-ports it names and no others. Each comparison's report names the allowances it made and counts the
-answers it judged under them.
-
-- Python and TypeScript: the exception a bad category answer raises has the port's own type:
-  `ValueError` for a bad string and `TypeError` for a value that is no string in Python,
-  `RangeError` for both in TypeScript. The comparer checks that both raise, and that Python raises
-  the right one of its two.
-- Python and TypeScript: the message for a bad string answer is the same in both. The message for a
-  value that is no string names the value's type in the port's own language (`int`, `NoneType` in
-  Python; `number`, `object` in TypeScript), so the comparer checks that both raise and that both
-  messages name the same code point.
-- Java and either other: the Java's category source answers a `Character.getType` constant, an
-  `int`, where the others answer a two-letter alias. Its runner gives each source's answer in that
-  vocabulary ("The Java's sources" below). The shared, logging and counting sources answer the same
-  category as its constant, and `Cs` is `Character.SURROGATE`, which the Java refuses as the others
-  refuse `Cs`. A string that is no category and a value that is no string have no counterpart in an
-  `int`, so for those the Java runner answers an `int` that is no constant, which the Java refuses.
-- Java and either other: the exception a bad answer raises in the Java is
-  `IllegalArgumentException`, and its message names the `int` answered where the others name the
-  string or its type: `the general category source returned 17 for U+0062, which is not a
-  Character.getType constant other than SURROGATE`. The comparer checks that both raise at the same
-  input and that both messages name the same code point, and it checks the Java's message whole
-  against the `int` its runner answered.
-- Every pair: each port's default category source answers from its host's Unicode data, whose
-  version differs by host. The corpus uses an explicit, shared source almost everywhere. The host
-  family uses the default sources, at code points whose category every host in the run agrees on:
-  each Python interpreter, each JDK and Node, as far as each port takes part.
+The differences between ports that are deliberate are listed in
+[`docs/differences.md`](../../docs/differences.md). Those that change an answer the harness compares
+are allowed by the comparer, for the pairs of ports the entry names and no others: `match_key` and
+`check_error` in `compare.py` judge them, and `compare.ALLOWANCES` names each by its entry. Each
+comparison's report names the allowances for its pair, and counts the answers it judged under the
+two that compare only the code point a message names; the exception's type is left out of every
+comparison between two ports, and is not counted. The one difference of hosts, the Unicode data
+each port's default source answers from, is kept out rather than allowed: the corpus uses an
+explicit, shared source almost everywhere, and the host family uses the default sources only at
+code points whose category every host in the run agrees on.
 
 The ports do not differ in positions or patterns. Each counts a position in code points, a lone
 surrogate as one, and gives back the pattern refused exactly as passed.
@@ -279,8 +261,8 @@ is:
 - `"crash"`: anything else.
 
 The message of a `"crash"` entry is cut to 500 code points; the others are whole. The comparer
-compares `class` and `message` between ports, under the allowances above, and `type` only between
-two runs of one port, where everything is compared.
+compares `class` and `message` between ports, under the allowances (Deliberate differences, above),
+and `type` only between two runs of one port, where everything is compared.
 
 The Python runner and the Java runner write a line as Python's `json.dumps(..., ensure_ascii=True)`
 does, so where the two ports answer alike their lines are the same bytes. The TypeScript runner
@@ -290,9 +272,11 @@ writes `JSON.stringify`'s form.
 
 A new port's runner goes beside the others, and `run.py` learns it in four places: its location in
 `common.py`, a function returning its command in `harness.py`, its name in `PORTS` in `run.py` and
-`compare.py` with its allowances against each other port in `compare.ALLOWANCES`, and its host's
-Unicode data in `stable_categories.py`, either every code point's category from its default source,
-as the Python and the Java give it, or a confirmation of the candidates, as Node gives it.
+`compare.py`, and its host's Unicode data in `stable_categories.py`, either every code point's
+category from its default source, as the Python and the Java give it, or a confirmation of the
+candidates, as Node gives it. Where it differs from another port in an answer the harness compares,
+each difference, an entry of `docs/differences.md`, is judged in `match_key` or `check_error`, and
+the pair is added to its allowance in `compare.ALLOWANCES`, which only names it in the report.
 
 ## The mutation check
 

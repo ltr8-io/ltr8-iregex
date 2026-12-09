@@ -12,7 +12,8 @@ permissions:
 jobs:
   conformance:
     name: Python ${{ matrix.python }}, Node ${{ matrix.node }}, Java ${{ matrix.java }}
-    runs-on: ubuntu-latest
+    # Named by its release, so that the image under the build moves only by a change here.
+    runs-on: ubuntu-26.04
     strategy:
       # Each host answers `\p{..}` by default from its own Unicode data, so one failing says nothing
       # of the other.

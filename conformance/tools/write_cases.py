@@ -706,8 +706,10 @@ def quantifiers() -> Family:
     ]
     for pattern, m, r in counted:
         f.acc("counted", pattern, m, r)
-    # The quantity's ceiling, 2,147,483,647, whatever its leading zeros; an empty atom repeated
-    # that often compiles to nothing, an atom that compiles to something cannot be.
+    # The quantity's ceiling, 2,147,483,647, whatever its leading zeros. An empty atom may be
+    # required that often, since its required copies compile to nothing, where an atom that
+    # compiles to something may not. Any atom may be repeated without bound, an empty one at the
+    # cost of its loop's two instructions. Each optional copy costs a choice (below).
     f.acc("ceiling", "(){2147483647}", [""], ["a"])
     f.acc("ceiling", "(){02147483647}", [""], ["a"])
     f.acc("ceiling", "(){2147483647,}", [""], ["a"])

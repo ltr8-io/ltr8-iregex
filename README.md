@@ -10,20 +10,29 @@ ltr8-iregex implements I-Regexp in several languages, and every implementation b
 others do. Each parses a pattern against the RFC's grammar and refuses everything outside it, and
 refuses the same patterns at the same position with the same description and message. Each tests
 whether a whole string matches, in time linear in the input with no backtracking, and matches the
-same strings. Each is a library of its own, with no dependencies. This repository is the project's
-hub: its issues, its conformance suite and its versions are kept here, for every language. The
+same strings. Each is a library of its own, with no dependencies.
+
+This repository is the project's hub, and holds what the ports share and none of them owns. The
 project's documentation is published at https://ltr8.io.
+
+- **[`conformance/`](conformance/)** — the cases every port must answer as stated, and the
+  differential harness that compares the ports' answers. It is what "the ports agree" means.
+- **[`docs/`](docs/)** — the account across the ports: [what each name is called in each
+  language](docs/surface.md), [where the ports differ on purpose](docs/differences.md), and how to
+  [add a port](docs/adding-a-port.md) and [release](docs/releasing.md).
+- **[The issues](https://github.com/ltr8-io/ltr8-iregex/issues)** — every report and all the
+  outstanding work, for every port.
+
+A port's code, its build, its tests, its history and its release steps are its own repository's.
+Each port's README says how to install and use it.
 
 ## The ports
 
-| Language | Repository | Package | Released | Minimum runtime |
-|---|---|---|---|---|
-| Java (the original) | [ltr8-io/ltr8-iregex-java](https://github.com/ltr8-io/ltr8-iregex-java) | [`io.ltr8:ltr8-iregex`](https://central.sonatype.com/artifact/io.ltr8/ltr8-iregex) on Maven Central | 1.0.0 | Java 21 |
-| TypeScript | [ltr8-io/ltr8-iregex-typescript](https://github.com/ltr8-io/ltr8-iregex-typescript) | [`@ltr8/iregex`](https://www.npmjs.com/package/@ltr8/iregex) on npm | 1.0.0 | Node 24, or a current browser |
-| Python | [ltr8-io/ltr8-iregex-python](https://github.com/ltr8-io/ltr8-iregex-python) | [`ltr8-iregex`](https://pypi.org/project/ltr8-iregex/) on PyPI | 1.0.0 | Python 3.11 |
-
-This table is the record of what is released, and is changed with each release. Each port's
-README says how to install and use it.
+| Port | Repository | Package | Runs on |
+|---|---|---|---|
+| Java | [ltr8-iregex-java](https://github.com/ltr8-io/ltr8-iregex-java) | `io.ltr8:ltr8-iregex` | Java 21 and later |
+| TypeScript | [ltr8-iregex-typescript](https://github.com/ltr8-io/ltr8-iregex-typescript) | `@ltr8/iregex` | Node 24 and later, and current browsers |
+| Python | [ltr8-iregex-python](https://github.com/ltr8-io/ltr8-iregex-python) | `ltr8-iregex` | Python 3.11 and later |
 
 ## Versions
 
@@ -34,7 +43,15 @@ its ecosystem spells one, and claims no alignment with the other ports. A new po
 current project version, once it passes the suite. The conformance suite at project version
 `X.Y.Z` is this repository at the tag `vX.Y.Z`.
 
-The project version is 1.0.0, released by every port. The next project version is 1.0.1.
+The project version is 1.0.0, released by every port. The next is 1.0.1.
+
+| Port | Released | On `main`, for the next version |
+|---|---|---|
+| Java | [`io.ltr8:ltr8-iregex:1.0.0`](https://central.sonatype.com/artifact/io.ltr8/ltr8-iregex), on Maven Central | the tests read the conformance suite; the library is as released |
+| TypeScript | [`@ltr8/iregex@1.0.0`](https://www.npmjs.com/package/@ltr8/iregex), on npm | the tests read the conformance suite; the library is as released |
+| Python | [`ltr8-iregex==1.0.0`](https://pypi.org/project/ltr8-iregex/), on PyPI | the tests read the conformance suite; the library is as released |
+
+This table is the record of what is released, and is changed with each release.
 
 ## Conformance
 
@@ -61,9 +78,23 @@ inputs, runs every port on it, and compares each pair's answers. Its
 Its full run found no disagreement between any two of the Java port, at commit `d261f98`, the
 TypeScript port, at commit `fedbc93`, and the Python port, at commit `361c8e5`. Each pair compared
 498,434 patterns with 4,098,636 inputs, and 976,532 patterns with 9,024,983 inputs counting the
-three corpora derived from them. No port's source has changed since its release of 1.0.0. The Java
-port answered alike on Java 21, 25, 26 and an early-access 28, and the Python port on Python 3.11,
-3.13, 3.14 and 3.15.
+three corpora derived from them. No port's code has changed since its release of 1.0.0: where a
+port's source differs from its tag `v1.0.0`, it differs in comments alone. The Java port answered
+alike on Java 21, 25, 26 and an early-access 28, and the Python port on Python 3.11, 3.13, 3.14 and
+3.15.
+
+The ports differ on purpose only where [`docs/differences.md`](docs/differences.md) says. None of
+those differences changes a refusal, nor a match judged by a source of categories that answers
+well, but for the Unicode data each port's host answers a category from, which the suite and the
+harness keep out. What a port raises when a caller's source answers badly is its language's own;
+the harness allows each such difference by the name of its entry.
+
+## No port is the reference
+
+RFC 9485 is. A port is right where it answers as the RFC says, and where the RFC leaves a choice to
+an implementation, as the conformance suite states the project's choice. Two ports that disagree
+are settled by reading the RFC, never by which was written first or which is published. The suite
+and the harness find a disagreement; they do not say who is wrong.
 
 ## Reporting a problem
 
