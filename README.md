@@ -40,16 +40,16 @@ The project version is 1.0.0, released by every port. The next project version i
 
 The conformance suite is kept here, under [`conformance/`](conformance/). It holds a differential
 harness, [`conformance/differential/`](conformance/differential/), which generates a corpus of
-patterns and inputs, runs two ports on it, and compares every answer: whether each pattern is
-refused, at which position and with which description and message, and which inputs it matches.
+patterns and inputs, runs every port on it, and compares each pair's answers: whether each pattern
+is refused, at which position and with which description and message, and which inputs it matches.
 Its [README](conformance/differential/README.md) says how to run it.
 
-Its full run found no disagreement between the Python port, at commit `268df3a`, and the
-TypeScript port, at commit `2fb6944`. It compared 498,434 patterns with 4,098,636 inputs, and
-976,532 patterns with 9,024,983 inputs counting the three corpora derived from them. The Python port
-answered alike on Python 3.11, 3.13, 3.14 and 3.15. The Java port has not been run through the
-harness, which has no runner for it yet
-([#2](https://github.com/ltr8-io/ltr8-iregex/issues/2)).
+Its full run found no disagreement between any two of the Java port, at commit `d261f98`, the
+TypeScript port, at commit `fedbc93`, and the Python port, at commit `361c8e5`. Each pair compared
+498,434 patterns with 4,098,636 inputs, and 976,532 patterns with 9,024,983 inputs counting the
+three corpora derived from them. No port's source has changed since its release of 1.0.0. The Java
+port answered alike on Java 21, 25, 26 and an early-access 28, and the Python port on Python 3.11,
+3.13, 3.14 and 3.15.
 
 A language-neutral suite of cases, which every port runs in its own CI, is planned and not yet
 written ([#1](https://github.com/ltr8-io/ltr8-iregex/issues/1)).

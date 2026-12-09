@@ -1,27 +1,36 @@
-"""Generates a corpus, runs the Python and TypeScript ports on it, and compares their answers.
+"""Generates a corpus, runs the ports on it, and compares the answers of each pair of ports.
 
-usage: run.py [--full] [--out DIR] [--python PY] [--node NODE] [--jobs N]
-              [--also-python PY]... [--low-recursion] [--typescript-dist]
+usage: run.py [--full] [--ports PORT,PORT[,PORT]] [--out DIR] [--jobs N]
+              [--python PY] [--also-python PY]... [--low-recursion]
+              [--node NODE] [--typescript-dist]
+              [--jdk DIR] [--also-jdk DIR]... [--small-stack]
               [--scale S] [--fixed-stride K]
 
+``--ports`` chooses two or three of ``python``, ``typescript`` and ``java`` (default all three).
 Without ``--full`` the corpus is small (a few thousand patterns). ``--full`` is the full corpus,
-its derived corpora (calllog, padded, padcount) and the Python run again with a low recursion
-limit. ``--also-python`` runs the Python side of the corpus again on another interpreter, which
-must answer exactly as ``--python`` does. All output goes to ``--out`` (default ``out/`` beside
-this script). Exits 1 if any comparison finds a disagreement.
+its derived corpora (calllog, padded, padcount), the Python run again with a low recursion limit
+and the Java run again on a small stack. ``--also-python`` runs the Python side of the corpus again
+on another interpreter, and ``--also-jdk`` the Java side on another JDK, which must answer exactly
+as the first does. ``--jdk`` names the JDK home that compiles and runs the Java side (default
+``JAVA_HOME``, else ``javac`` and ``java`` from the PATH). All output goes to ``--out`` (default
+``out/`` beside this script). Exits 1 if any comparison finds a disagreement.
 """
 
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from common import HERE, PYTHON_SRC, TYPESCRIPT
-from harness import compare, python_runner, run_sharded, typescript_runner
+from common import HERE, JAVA, PYTHON_SRC, TYPESCRIPT
+from harness import compare, java_runner, python_runner, run_sharded, typescript_runner
+
+PORTS = ("python", "typescript", "java")
 
 
 def git_state(repo: Path) -> dict:
@@ -33,17 +42,23 @@ def git_state(repo: Path) -> dict:
     return {
         "path": str(repo),
         "commit": git("rev-parse", "HEAD"),
+        "describe": git("describe", "--tags", "--always"),
         "uncommitted changes": bool(git("status", "--porcelain")),
         "uncommitted changes under src": bool(git("status", "--porcelain", "--", "src")),
     }
 
 
-def version_of(program: str) -> str:
-    done = subprocess.run([program, "--version"], capture_output=True, text=True, check=False)
-    return done.stdout.strip()
+def version_of(*command: str) -> str:
+    done = subprocess.run([*command, "--version"], capture_output=True, text=True, check=False)
+    return (done.stdout + done.stderr).strip()
 
 
-def typescript_library(out: Path, node: str, use_dist: bool) -> Path:
+def jdk_tool(home: Path | None, tool: str) -> str:
+    """``tool`` from the JDK at ``home``, or from the PATH when ``home`` is None."""
+    return tool if home is None else str(home / "bin" / tool)
+
+
+def typescript_library(out: Path, use_dist: bool) -> Path:
     """A fresh ESM build of the TypeScript port's src/, made with the port's own esbuild into the
     output directory; or, asked for, the port's dist/index.js as it stands."""
     if use_dist:
@@ -60,39 +75,87 @@ def typescript_library(out: Path, node: str, use_dist: bool) -> Path:
     return library
 
 
+def java_classes(out: Path, javac: str) -> Path:
+    """The Java port's src/main/java and run_java.java, compiled fresh into the output directory
+    for Java 21, so that every JDK from 21 on runs the same classes. The port is compiled on the
+    class path, without its module-info.java, which the runner does not need."""
+    classes = out / "java"
+    shutil.rmtree(classes, ignore_errors=True)
+    package = JAVA / "src" / "main" / "java" / "io" / "ltr8" / "iregex"
+    sources = sorted(str(p) for p in package.glob("*.java"))
+    if not sources:
+        raise SystemExit(f"no Java sources in {package}: set IREGEX_JAVA to the Java port")
+    common = [javac, "--release", "21", "-encoding", "UTF-8", "-nowarn"]
+    lib, runner = classes / "lib", classes / "runner"
+    subprocess.run([*common, "-d", str(lib), *sources], check=True)
+    subprocess.run(
+        [*common, "-cp", str(lib), "-d", str(runner), str(HERE / "run_java.java")], check=True
+    )
+    return classes
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--full", action="store_true")
+    parser.add_argument("--ports", default=",".join(PORTS))
     parser.add_argument("--out", type=Path, default=HERE / "out")
-    parser.add_argument("--python", default="python3")
-    parser.add_argument("--node", default="node")
     parser.add_argument("--jobs", type=int, default=min(12, os.cpu_count() or 1))
+    parser.add_argument("--python", default="python3")
     parser.add_argument("--also-python", action="append", default=[])
     parser.add_argument("--low-recursion", action="store_true")
+    parser.add_argument("--node", default="node")
     parser.add_argument("--typescript-dist", action="store_true")
+    parser.add_argument("--jdk", type=Path)
+    parser.add_argument("--also-jdk", type=Path, action="append", default=[])
+    parser.add_argument("--small-stack", action="store_true")
     parser.add_argument("--scale", type=float)
     parser.add_argument("--fixed-stride", type=int)
     args = parser.parse_args()
+    ports = [p for p in PORTS if p in args.ports.split(",")]
+    if len(ports) < 2 or len(ports) != len(args.ports.split(",")):
+        parser.error(f"--ports names two or three of {', '.join(PORTS)}")
     scale = args.scale if args.scale is not None else 1.0 if args.full else 0.01
     stride = args.fixed_stride if args.fixed_stride is not None else 1 if args.full else 10
     out = args.out.resolve()
     (out / "results").mkdir(parents=True, exist_ok=True)
+    jdk = args.jdk or (Path(os.environ["JAVA_HOME"]) if os.environ.get("JAVA_HOME") else None)
+    java = jdk_tool(jdk, "java")
+    also_java = [jdk_tool(home, "java") for home in args.also_jdk]
 
-    versions = {
-        "python port": git_state(PYTHON_SRC.parent),
-        "typescript port": git_state(TYPESCRIPT),
-        "python": version_of(args.python),
-        "node": version_of(args.node),
-    }
+    versions: dict = {"ports": ports}
+    if "python" in ports:
+        versions["python port"] = git_state(PYTHON_SRC.parent)
+        versions["python"] = [version_of(py) for py in [args.python, *args.also_python]]
+    if "typescript" in ports:
+        versions["typescript port"] = git_state(TYPESCRIPT)
+        versions["node"] = version_of(args.node)
+    if "java" in ports:
+        versions["java port"] = git_state(JAVA)
+        versions["java"] = [version_of(j).split("\n")[0] for j in [java, *also_java]]
     (out / "versions.json").write_text(json.dumps(versions, indent=1) + "\n")
     print(json.dumps(versions, indent=1))
 
-    library = typescript_library(out, args.node, args.typescript_dist)
+    runners = {}
+    if "python" in ports:
+        runners["python"] = python_runner(args.python)
+    if "typescript" in ports:
+        runners["typescript"] = typescript_runner(
+            args.node, typescript_library(out, args.typescript_dist)
+        )
+    stable_args = []
+    if "java" in ports:
+        classes = java_classes(out, jdk_tool(jdk, "javac"))
+        runners["java"] = java_runner(java, classes)
+        stable_args += ["--java-classes", str(classes)]
+        stable_args += [arg for j in [java, *also_java] for arg in ("--java", j)]
+    if "python" in ports:
+        stable_args += [arg for py in [args.python, *args.also_python] for arg in ("--python", py)]
+    if "typescript" in ports:
+        stable_args += ["--node", args.node]
+
     stable = out / "stable.json"
     subprocess.run(
-        [args.python, str(HERE / "stable_categories.py"), str(stable), "--node", args.node]
-        + [arg for py in [args.python, *args.also_python] for arg in ("--python", py)],
-        check=True,
+        [args.python, str(HERE / "stable_categories.py"), str(stable), *stable_args], check=True
     )
     corpus = out / "corpus.jsonl"
     subprocess.run(
@@ -108,25 +171,36 @@ def main() -> None:
     agree = True
     results = out / "results"
     for c in corpora:
-        py = results / f"{c.stem}.python.jsonl"
-        ts = results / f"{c.stem}.typescript.jsonl"
-        run_sharded(python_runner(args.python), c, py, args.jobs)
-        run_sharded(typescript_runner(args.node, library), c, ts, args.jobs)
-        same, summary = compare(c, py, ts, results / f"{c.stem}.compare.txt")
-        agree &= same
-        print(f"\n## {c.name}: Python against TypeScript\n{summary}")
+        for port in ports:
+            run_sharded(runners[port], c, results / f"{c.stem}.{port}.jsonl", args.jobs)
+        for a, b in itertools.combinations(ports, 2):
+            report = results / f"{c.stem}.{a}-{b}.compare.txt"
+            pair = results / f"{c.stem}.{a}.jsonl", results / f"{c.stem}.{b}.jsonl"
+            same, summary = compare(c, *pair, report, (a, b))
+            agree &= same
+            print(f"\n## {c.name}: {a} against {b}\n{summary}")
 
-    reruns = [(py, f"python-{i}", None) for i, py in enumerate(args.also_python, 1)]
-    if args.full or args.low_recursion:
-        reruns.append((args.python, "python-low-recursion", {"IREGEX_LOW_RECURSION": "1"}))
-    main_results = results / "corpus.python.jsonl"
-    for python, tag, env in reruns:
+    reruns = []
+    if "python" in ports:
+        reruns += [("python", python_runner(py), f"python-{i}", py, None)
+                   for i, py in enumerate(args.also_python, 1)]  # fmt: skip
+        if args.full or args.low_recursion:
+            env = {"IREGEX_LOW_RECURSION": "1"}
+            reruns.append(("python", runners["python"], "python-low-recursion", args.python, env))
+    if "java" in ports:
+        reruns += [("java", java_runner(j, classes), f"java-{i}", j, None)
+                   for i, j in enumerate(also_java, 1)]  # fmt: skip
+        if args.full or args.small_stack:
+            env = {"IREGEX_SMALL_STACK": "1"}
+            reruns.append(("java", runners["java"], "java-small-stack", java, env))
+    first = {"python": args.python, "java": java}
+    for port, runner, tag, program, env in reruns:
         rerun = results / f"corpus.{tag}.jsonl"
-        run_sharded(python_runner(python), corpus, rerun, args.jobs, env)
+        run_sharded(runner, corpus, rerun, args.jobs, env)
         report = results / f"corpus.{tag}.compare.txt"
-        same, summary = compare(corpus, rerun, main_results, report, same=True)
+        same, summary = compare(corpus, rerun, results / f"corpus.{port}.jsonl", report, None)
         agree &= same
-        print(f"\n## corpus.jsonl: {tag} ({python}) against {args.python}, exactly\n{summary}")
+        print(f"\n## corpus.jsonl: {tag} ({program}) against {first[port]}, exactly\n{summary}")
 
     print("\nall agree" if agree else f"\nDISAGREEMENTS: see the .compare.txt files in {results}")
     sys.exit(0 if agree else 1)

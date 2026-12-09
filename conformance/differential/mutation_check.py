@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 from common import HERE, PYTHON_SRC
-from harness import compare, python_runner, run_sharded
+from harness import compare, diff_of, python_runner, run_sharded
 
 FIXED = {
     "limits", "limits-optional", "nesting", "excerpt", "bitset", "shortcut-parse",
@@ -224,8 +224,9 @@ def main() -> None:
             mine = work / f"{tag}.{name}.jsonl"
             env = {"IREGEX_PYTHON_SRC": str(work / name)}
             run_sharded(python_runner(args.python), corpus, mine, args.jobs, env)
-            compare(corpus, mine, typescript, work / f"{tag}.{name}.compare.txt")
-            kinds = json.loads(Path(f"{typescript}.diff.json").read_text())
+            report = work / f"{tag}.{name}.compare.txt"
+            compare(corpus, mine, typescript, report, ("python", "typescript"))
+            kinds = json.loads(diff_of(report).read_text())
             counts[tag] = sum(len(v) for v in kinds.values())
         caught = any(counts.values())
         if not caught:

@@ -39,6 +39,31 @@ REGEX_CATEGORIES = [
 """The 36 names RFC 9485 admits in ``\\p{..}``."""
 
 
+BAD_TYPES = ["number", "null", "object", "bool", "undefined", "array"]
+"""The values that are no string a ``badtype`` source answers, in the contract's order."""
+
+JAVA_SURROGATE = 19
+"""``Character.SURROGATE``: the Java's ``Cs``, which no scalar value has and the port refuses."""
+
+JAVA_NOT_A_TYPE = [17, -1, 31, -(2**31), 2**31 - 1]
+"""Ints that are no ``Character.getType`` constant: the Java runner's answer where another port's
+source answers a string that is no category or a value that is no string. The constants fill 0 to
+30 but for 17."""
+
+
+def java_bad_answer(spec: dict) -> int | None:
+    """The int the Java runner's ``badstr`` or ``badtype`` source answers at ``spec["at"]``, or
+    None where that answer is a category the Java admits (README.md, "The Java's sources")."""
+    if spec["kind"] == "badtype":
+        return JAVA_NOT_A_TYPE[BAD_TYPES.index(spec["val"]) % len(JAVA_NOT_A_TYPE)]
+    alias = to_str(spec["ans"])
+    if alias in CATS29:
+        return None
+    if alias == "Cs":
+        return JAVA_SURROGATE
+    return JAVA_NOT_A_TYPE[sum(spec["ans"]) % len(JAVA_NOT_A_TYPE)]
+
+
 def hash_cat(cp: int) -> str:
     """The shared source, the same in every runner: ``CATS29[(cp * 7919 + cp // 13) % 29]``."""
     return CATS29[(cp * 7919 + cp // 13) % 29]

@@ -36,15 +36,30 @@ def typescript_runner(node: str, library: Path) -> list[str]:
     return [node, str(HERE / "run_typescript.mjs"), str(library)]
 
 
-def compare(corpus: Path, a: Path, b: Path, report: Path, same: bool = False) -> tuple[bool, str]:
-    """Runs compare.py, writes its whole report to ``report``, and returns whether the two agree
-    and the report's summary: its counts and its line of disagreement kinds."""
+def java_runner(java: str, classes: Path) -> list[str]:
+    """``classes`` holds ``lib``, the port compiled, and ``runner``, run_java.java compiled."""
+    classpath = os.pathsep.join([str(classes / "lib"), str(classes / "runner")])
+    return [java, "-cp", classpath, "RunJava"]
+
+
+def compare(
+    corpus: Path, a: Path, b: Path, report: Path, ports: tuple[str, str] | None
+) -> tuple[bool, str]:
+    """Runs compare.py on the results of two ports, ``ports``, or of one port twice when ``ports``
+    is None. Writes its whole report to ``report`` and the cases of each kind of disagreement
+    beside it (``.diff.json``), and returns whether the two agree and the report's summary: its
+    allowances, its counts and its line of disagreement kinds."""
     args = [sys.executable, str(HERE / "compare.py"), str(corpus), str(a), str(b)]
-    if same:
-        args.append("--same")
+    args += ["--same"] if ports is None else ["--ports", ",".join(ports)]
+    args += ["--diff", str(diff_of(report))]
     done = subprocess.run(args, capture_output=True, text=True, check=False)
     report.write_text(done.stdout + done.stderr)
     if done.returncode not in (0, 1):
         raise SystemExit(f"compare.py failed:\n{done.stderr}")
     summary = done.stdout.split("\n==", 1)[0]
     return done.returncode == 0, summary
+
+
+def diff_of(report: Path) -> Path:
+    """Where compare.py writes the cases of each kind of disagreement, beside its report."""
+    return report.with_name(report.name.removesuffix(".txt") + ".diff.json")

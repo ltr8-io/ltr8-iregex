@@ -1,7 +1,7 @@
 // The TypeScript runner: reads a corpus, writes one result line per case (README.md, "The runner
 // contract").
 // usage: node run_typescript.mjs LIBRARY.js CORPUS.jsonl OUT.jsonl [SHARD COUNT]
-// LIBRARY.js is the port's ESM build: a fresh one run.sh makes from src/, or its dist/index.js.
+// LIBRARY.js is the port's ESM build: a fresh one run.py makes from src/, or its dist/index.js.
 import { createReadStream, createWriteStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';

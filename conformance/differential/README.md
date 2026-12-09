@@ -1,13 +1,16 @@
 # Differential conformance harness
 
-This harness runs two ports of the library on the same large generated corpus and compares every
-answer. Each port refuses a pattern at the same position, with the same description and message,
-and matches each input alike. The ports' own test suites pin chosen cases; this harness looks where
-they do not, with hundreds of thousands of patterns, most of them hostile.
+This harness runs the ports of the library on the same large generated corpus and compares every
+answer of each pair of ports. Each port refuses a pattern at the same position, with the same
+description and message, and matches each input alike. The ports' own test suites pin chosen
+cases; this harness looks where they do not, with hundreds of thousands of patterns, most of them
+hostile.
 
-It runs the Python port (`ltr8-iregex-python`) and the TypeScript port (`ltr8-iregex-typescript`).
-A runner for another port reads the same corpus and writes the same result lines ("The runner
-contract" below); the comparer needs nothing else.
+It runs the Python port (`ltr8-iregex-python`), the TypeScript port (`ltr8-iregex-typescript`) and
+the Java port (`ltr8-iregex-java`), and compares Python with TypeScript, Python with Java, and
+TypeScript with Java. A runner for another port reads the same corpus and writes the same result
+lines ("The runner contract" below); the comparer needs nothing more than the port's name and its
+intended differences from the others.
 
 ## What it compares
 
@@ -23,22 +26,45 @@ For each pattern, the harness compares:
 A crash (any other exception) on either side is reported, even when both sides crash alike, and so
 is an error from a source that answers well.
 
-These differences between ports are intended, and the comparer allows them:
+### Intended differences
 
-- The exception a bad category answer raises has the port's own type: `ValueError` for a bad
-  string and `TypeError` for a value that is no string in Python, `RangeError` for both in
-  TypeScript. The comparer checks that both raise, and that Python raises the right one of its two.
-- The message for a bad string answer is the same in every port. The message for a value that is
-  no string names the value's type in the port's own language (`int`, `NoneType` in Python;
-  `number`, `object` in TypeScript), so the comparer checks only that both raise.
-- Each port's default category source answers from its host's Unicode data, whose version differs
-  by host. The corpus uses an explicit, shared source almost everywhere. The host family uses the
-  default sources, at code points whose category every host in the run agrees on.
+These differences between ports are intended, and the comparer allows them, each for the pairs of
+ports it names and no others. Each comparison's report names the allowances it made and counts the
+answers it judged under them.
+
+- Python and TypeScript: the exception a bad category answer raises has the port's own type:
+  `ValueError` for a bad string and `TypeError` for a value that is no string in Python,
+  `RangeError` for both in TypeScript. The comparer checks that both raise, and that Python raises
+  the right one of its two.
+- Python and TypeScript: the message for a bad string answer is the same in both. The message for a
+  value that is no string names the value's type in the port's own language (`int`, `NoneType` in
+  Python; `number`, `object` in TypeScript), so the comparer checks that both raise and that both
+  messages name the same code point.
+- Java and either other: the Java's category source answers a `Character.getType` constant, an
+  `int`, where the others answer a two-letter alias. Its runner gives each source's answer in that
+  vocabulary ("The Java's sources" below). The shared, logging and counting sources answer the same
+  category as its constant, and `Cs` is `Character.SURROGATE`, which the Java refuses as the others
+  refuse `Cs`. A string that is no category and a value that is no string have no counterpart in an
+  `int`, so for those the Java runner answers an `int` that is no constant, which the Java refuses.
+- Java and either other: the exception a bad answer raises in the Java is
+  `IllegalArgumentException`, and its message names the `int` answered where the others name the
+  string or its type: `the general category source returned 17 for U+0062, which is not a
+  Character.getType constant other than SURROGATE`. The comparer checks that both raise at the same
+  input and that both messages name the same code point, and it checks the Java's message whole
+  against the `int` its runner answered.
+- Every pair: each port's default category source answers from its host's Unicode data, whose
+  version differs by host. The corpus uses an explicit, shared source almost everywhere. The host
+  family uses the default sources, at code points whose category every host in the run agrees on:
+  each Python interpreter, each JDK and Node, as far as each port takes part.
+
+The ports do not differ in positions or patterns. Each counts a position in code points, a lone
+surrogate as one, and gives back the pattern refused exactly as passed.
 
 ## The corpus
 
-The generator's seed is fixed, so the same arguments make the same corpus. Patterns and inputs are
-arrays of code points, so lone surrogates and control characters reach every port unchanged.
+The generator's seed is fixed, so the same arguments and the same hosts make the same corpus.
+Patterns and inputs are arrays of code points, so lone surrogates and control characters reach
+every port unchanged.
 
 Each family, with its size in the full corpus and what it aims at:
 
@@ -76,6 +102,7 @@ Each family, with its size in the full corpus and what it aims at:
   a code point the match may or may not reach.
 - **random** (60,000): strings from an alphabet heavy in metacharacters.
 - **host** (216): the ports' default sources, at code points whose category the hosts agree on.
+  Which code points depends on the hosts in the run; nothing else in the corpus does.
 
 The full corpus is 498,434 patterns with 4,098,636 inputs. Three corpora are derived from it
 (`derive.py`):
@@ -90,37 +117,57 @@ The full corpus is 498,434 patterns with 4,098,636 inputs. Three corpora are der
 
 ## Running it
 
-The harness needs Python 3.11 or later and Node 24 or later. A port's location comes from an
-environment variable, else from the hub's sibling directory:
+The harness needs Python 3.11 or later, Node 24 or later, and a JDK 21 or later. A port's location
+comes from an environment variable, else from the hub's sibling directory:
 
 | Variable | Default |
 |---|---|
 | `IREGEX_PYTHON_SRC` | `../ltr8-iregex-python/src`, from the hub root |
 | `IREGEX_TYPESCRIPT` | `../ltr8-iregex-typescript`, from the hub root |
-| `IREGEX_JAVA` | `../ltr8-iregex-java`, from the hub root (no runner yet) |
+| `IREGEX_JAVA` | `../ltr8-iregex-java`, from the hub root |
 
 The TypeScript port is built fresh from its `src/` with its own esbuild, so it needs its
-`node_modules` (`npm ci`). `--typescript-dist` uses its `dist/index.js` instead.
+`node_modules` (`npm ci`). `--typescript-dist` uses its `dist/index.js` instead. The Java port is
+compiled fresh from its `src/main/java` with `javac --release 21`, on the class path and without
+its `module-info.java`, into the output directory, and `run_java.java` with it; it needs no
+Gradle and nothing from the port's own build. Nothing is written into a port's directory.
 
 ```bash
 python3 conformance/differential/run.py            # small: about 7,000 patterns, seconds
 python3 conformance/differential/run.py --full     # the full corpus and the derived corpora
+python3 conformance/differential/run.py --ports python,java      # two of the three ports
 python3 conformance/differential/run.py --full \
-  --also-python python3.11 --also-python python3.14 --also-python python3.15
+  --also-python python3.11 --also-python python3.14 --also-python python3.15 \
+  --also-jdk ~/.sdkman/candidates/java/21.0.12.0-oracle \
+  --also-jdk ~/.sdkman/candidates/java/26-oracle
 ```
 
-`run.py` generates the corpus, runs both ports in parallel shards, compares them, and exits 1 if
-anything disagrees. `--full` also runs the derived corpora and runs the Python port again with the
-recursion limit set about 100 frames above its caller. `--also-python` runs the Python port again
-on another interpreter, which must answer exactly as the first does. `--python` and `--node` name
-the interpreters (default `python3` and `node` from the PATH). `--out` names the output directory
-(default `out/` here, which git ignores). Each comparison's whole report is in
-`out/results/*.compare.txt`, with the first cases of each kind of disagreement shown whole.
+`run.py` generates the corpus, runs each port in parallel shards, compares each pair of ports, and
+exits 1 if anything disagrees. `--ports` chooses two or three of `python`, `typescript` and `java`
+(default all three); only the ports chosen run, and only their hosts decide the host family.
+`--full` also runs the derived corpora, runs the Python port again with the recursion limit set
+about 100 frames above its caller, and runs the Java port again on a thread of 256 KB of stack,
+the size the port's own tests use (`--low-recursion` and `--small-stack` ask for those alone).
+`--also-python` runs the Python port again on another interpreter, and `--also-jdk` the Java port
+on another JDK, given by its home directory; each must answer exactly as the first does.
+`--python` and `--node` name the interpreters (default `python3` and `node` from the PATH).
+`--jdk` names the home of the JDK that compiles the Java side and runs it first (default
+`JAVA_HOME`, else `javac` and `java` from the PATH); the classes are compiled for Java 21, so every
+JDK from 21 on runs the same ones. `--out` names the output directory (default `out/` here, which
+git ignores).
+
+The output directory holds `versions.json` (each port's commit and the versions of the hosts), the
+corpora, and in `results/` each port's answers, `CORPUS.PORT.jsonl`, and each comparison's whole
+report, `CORPUS.A-B.compare.txt`, with the first cases of each kind of disagreement shown whole and
+every case of each kind in `CORPUS.A-B.compare.diff.json`. A rerun of one port is
+`corpus.TAG.jsonl` and `corpus.TAG.compare.txt`, as `corpus.java-1.compare.txt`.
 
 Other entry points:
 
+- `compare.py CORPUS A B --ports A,B` compares two result files of the ports named, and
+  `compare.py CORPUS A B --same` two of one port, exactly.
 - `mutation_check.py` plants defects in a copy of the Python port and checks that the corpus
-  catches each. It needs the output of `run.py --full`.
+  catches each. It needs the output of `run.py --full` with the Python and TypeScript ports.
 - `probe.py COUNT SEED` checks the Python port alone. Any `str`, lone surrogates and surrogate
   pairs held as two code points included, is either accepted or refused with `IRegexSyntaxError`.
   `matches` never raises on any `str`. The recursion limit is set about 100 frames above the
@@ -130,32 +177,45 @@ Other entry points:
 
 A runner reads a corpus and writes a result file. It is invoked as `RUNNER CORPUS OUT SHARD
 COUNT`, after any arguments of its own, and handles only the lines whose zero-based index is
-`SHARD` modulo `COUNT`. `harness.run_sharded` drives any runner so invoked.
+`SHARD` modulo `COUNT`. `harness.run_sharded` drives any runner so invoked: it starts `COUNT`
+runners at once, each writing its own `OUT`, and joins their files. A runner writes its whole
+`OUT`, creating it, and exits 0; any other exit stops the run. It may write diagnostics to its
+standard error.
 
 ### A corpus line
 
-Each line is one JSON object:
+The corpus is UTF-8 holding ASCII alone: every other character in it is a JSON escape. Each line,
+ended by a line feed, is one JSON object, whose keys may come in any order:
 
 - `id`: an integer, unique in the corpus.
 - `f`: the family, a string.
 - `p`: the pattern, an array of code points, integers from 0 to 0x10FFFF.
 - `in`: the inputs, an array of arrays of code points.
 - `src`: the category source. Absent, it is the shared source; `"default"`, the port's own
-  default; otherwise an object with a `kind`, below.
+  default, which a runner gets by parsing without passing a source; otherwise an object with a
+  `kind`, below.
+
+Every number in a corpus is an integer, and every string is a key or one of the words this section
+names. A reader of the corpus needs objects, arrays, integers and strings, and nothing else of
+JSON.
 
 A code point array may hold lone surrogates (0xD800 to 0xDFFF) and any control character. It never
 holds a high surrogate directly followed by a low one, so a UTF-16 host holds the same sequence: a
 runner turns each code point into a string on its own (`String.fromCodePoint` per code point,
 `StringBuilder.appendCodePoint`, `chr`) and joins them. A runner may check that its string reads
-back as the same code points and set `"encodingProblem": true` in its result if it does not.
+back as the same code points and set `"encodingProblem": true` in its result if it does not; the
+comparer reports that case.
+
+Every family is put to every port: a runner skips nothing.
 
 ### The category sources
 
 A source answers a code point's General_Category as its two-letter alias. Python's sources take a
-one-character `str`; TypeScript's take a code point number. The answer is the same.
+one-character `str`; TypeScript's and Java's take a code point number. The answer is the same.
 
 The shared source answers `CATS29[(cp * 7919 + floor(cp / 13)) % 29]`, where `CATS29` is, in
 order: `Lu Ll Lt Lm Lo Mn Mc Me Nd Nl No Pc Pd Ps Pe Pi Pf Po Zs Zl Zp Sm Sc Sk So Cc Cf Cn Co`.
+`cp * 7919` passes 2^31 above U+4234D, so a runner computes it in 64 bits or more.
 
 The kinds of `src`:
 
@@ -168,29 +228,71 @@ The kinds of `src`:
 - `badtype`, with `at` and `val`: asked about `at`, answers a value that is no string; otherwise
   the shared source. `number` is 7, `null` is null, `object` an empty object or map, `bool`
   true, `undefined` undefined (null in a language without it), `array` an empty array or list.
-- `throw`, with `at`: asked about `at`, throws an exception of the runner's own whose message is
-  `boom U+XXXX`, the code point in upper-case hexadecimal of at least four digits; otherwise the
-  shared source.
+- `throw`, with `at`: asked about `at`, throws an exception of the runner's own, of a type named
+  `Boom`, whose message is `boom U+XXXX`, the code point in upper-case hexadecimal of at least four
+  digits; otherwise the shared source.
 
-The log is emptied before each input is matched.
+The log is emptied before each input is matched. No port asks a source anything while it parses.
+
+### The Java's sources
+
+The Java port's source answers a `Character.getType` constant, an `int`. Its runner gives every
+answer above in that vocabulary:
+
+| The answer above | The Java runner's answer |
+|---|---|
+| one of the 29 two-letter categories | its constant: `Lu` is `UPPERCASE_LETTER` (1), `Cn` is `UNASSIGNED` (0), and so on |
+| the string `Cs` | `SURROGATE` (19), which no scalar value has and the Java refuses |
+| any other string | `NOT_A_TYPE[s % 5]`, where `s` is the sum of the string's code points |
+| `badtype` `number`, `null`, `object`, `bool`, `undefined`, `array` | `NOT_A_TYPE[k % 5]`, `k` the value's index in that list: 17, -1, 31, -2147483648, 2147483647, 17 |
+
+`NOT_A_TYPE` is 17, -1, 31, -2147483648, 2147483647: ints that are no constant. The constants fill
+0 to 30 but for 17, so these are its gap, either side of its range, and the extremes of an `int`.
+`common.java_bad_answer` makes the same choice, so that the comparer can check the Java's message
+whole. A runner for another port whose sources answer in another vocabulary follows the same rule:
+the same category in its own terms, `Cs` as it spells it, and, for an answer its type cannot get
+wrong as the others' can, a value outside its vocabulary.
 
 ### A result line
 
-Each line is one JSON object with the case's `id` and `r`:
+The result file is UTF-8. Each line, ended by a line feed, is one JSON object with the case's `id`
+and `r`. Its lines may come in any order, its keys too, and its strings may be escaped or not; a
+lone surrogate in a string is written as its `\uXXXX` escape. The comparer reads each line with
+Python's `json` and joins the two files by `id`, and a case with no line is a disagreement.
 
-- `"ref"`: the pattern is refused. `d` is the description, `pos` the position (a code-point
-  index), `msg` the whole message, and `po` whether the error's pattern equals the pattern
-  passed.
+- `"ref"`: the pattern is refused with the port's syntax error. `d` is its description, `pos` its
+  position as the port reports it, `msg` its whole message as the port's message accessor gives it
+  (`str(e)`, `e.message`, `getMessage()`, never with the exception's type before it), and `po`
+  whether the error's pattern equals, as a string, the pattern passed. Every port documents its
+  position as a code-point index; a runner reports it as it is, and does not convert it.
 - `"acc"`: the pattern is accepted. `m` holds one entry an input, in order.
-- `"crash"`: parsing threw something else. `x` is its type and message, at most 500 characters.
+- `"crash"`: parsing threw something else. `x` is its type name, `": "` and its message, cut to
+  500 code points. A crash is reported whatever the other side did, so `x` is never compared.
 
 An entry of `m` is the verdict, `true` or `false`. With a `log` or `count` source, it is
 `[verdict, [code points asked, in order]]`. When the match throws, it is `["E", class, type,
-message]`, where `type` is the exception's type name and `class` is:
+message]`, with no log, where `type` is the exception's type name without its package and `class`
+is:
 
 - `"range"`: the port's exception for a bad category answer;
 - `"boom"`: the source's own exception, propagated;
 - `"crash"`: anything else.
+
+The message of a `"crash"` entry is cut to 500 code points; the others are whole. The comparer
+compares `class` and `message` between ports, under the allowances above, and `type` only between
+two runs of one port, where everything is compared.
+
+The Python runner and the Java runner write a line as Python's `json.dumps(..., ensure_ascii=True)`
+does, so where the two ports answer alike their lines are the same bytes. The TypeScript runner
+writes `JSON.stringify`'s form.
+
+### Adding a port to the harness
+
+A new port's runner goes beside the others, and `run.py` learns it in four places: its location in
+`common.py`, a function returning its command in `harness.py`, its name in `PORTS` in `run.py` and
+`compare.py` with its allowances against each other port in `compare.ALLOWANCES`, and its host's
+Unicode data in `stable_categories.py`, either every code point's category from its default source,
+as the Python and the Java give it, or a confirmation of the candidates, as Node gives it.
 
 ## The mutation check
 
@@ -201,14 +303,15 @@ disagrees with the TypeScript port's answers. The defects aim at the Python port
 at the rules that are easy to get subtly wrong: the parser's fast paths, the category-name excerpt,
 the quantity ceiling, the nesting limit, the copying of a compiled atom, sizing, the crossing, the
 flipped bounds of a negated class, merging ranges, acceptance, the order of closures, the bit-set
-path, the message excerpt and escapes, and the checks of a source's answer.
+path, the message excerpt and escapes, and the checks of a source's answer. It plants no defect in
+the TypeScript or the Java.
 
-On the full corpora 23 of the 24 are caught. The survivor, `negclass-flip`, is equivalent: a 0 put
-before bounds that begin with 0 flips their parity as removing that 0 does. Two defects show why
-two of the families exist. `crossing-repeat-first` is caught only by limits-optional. The plain
-corpus has no min-0 repeat around an atom sized exactly to the limit. `closure-order` is caught
-only by padcount: it changes the order of the source's questions within a step, all about one code
-point, which a pure source cannot observe.
+On the corpora of the full run below, 23 of the 24 are caught. The survivor, `negclass-flip`, is
+equivalent: a 0 put before bounds that begin with 0 flips their parity as removing that 0 does. Two
+defects show why two of the families exist. `crossing-repeat-first` is caught only by
+limits-optional. The plain corpus has no min-0 repeat around an atom sized exactly to the limit.
+`closure-order` is caught only by padcount: it changes the order of the source's questions within
+a step, all about one code point, which a pure source cannot observe.
 
 Some defects are caught by few results, and the corpus is thin there. Counted over the three
 subsets, each disagreeing field once: `category-cs` (a source answering `Cs`) 35,
@@ -219,7 +322,6 @@ corpus and 211 times in the derived ones. Every other defect is caught more than
 ## What it does not cover
 
 - Inputs are at most about 600 code points long.
-- The Java port has no runner yet.
 - A feature only one port has is not compared:
   - Python: pickling, equality and hashing, `repr`, the `TypeError` for an argument of the wrong
     type, matching from within a source.
@@ -227,15 +329,31 @@ corpus and 211 times in the derived ones. Every other defect is caught more than
     `probe.py` checks the Python port alone on it.
   - TypeScript: the default source's own layer, which asks the host one category at a time and
     keeps the answers. It is reached only through the host family.
+  - Java: equality and hashing, `pattern()` and `toString()`, the `NullPointerException` for a
+    null argument, matching from within a source, and an input that is a `CharSequence` other
+    than a `String`. The runner passes a `String`.
+- The ports as published are not what runs: the TypeScript and the Java are built from their
+  sources, the Java on the class path rather than as the module `io.ltr8.iregex`.
 - A source that is not pure is outside every port's contract. Only padcount uses one.
 
 ## The result
 
-The full run (`run.py --full --also-python python3.11 --also-python python3.14 --also-python
-python3.15`) found no disagreement. It ran the Python port at commit
-`268df3a19532b64db0e0297342defcd85a6533e9` on Python 3.13.15, and the TypeScript port at commit
-`2fb6944349c358da50b4d3de04149463608b5613`, built from `src/`, on Node 24.3.0. Neither port had
-uncommitted changes under `src/`. The run compared:
+The full run found no disagreement between any two ports:
+
+```bash
+python3 conformance/differential/run.py --full \
+  --also-python python3.11 --also-python python3.14 --also-python python3.15 \
+  --also-jdk ~/.sdkman/candidates/java/21.0.12.0-oracle \
+  --also-jdk ~/.sdkman/candidates/java/26-oracle \
+  --also-jdk ~/.sdkman/candidates/java/28.0.0.0+ea.27-open
+```
+
+It ran the Python port at commit `361c8e58fac09d5300d5fee83bff8eedeefdf8df` on Python 3.13.15,
+the TypeScript port at commit `fedbc933e7373bf71eb26909acea1c573ee404b4`, built from `src/`, on
+Node 24.3.0, and the Java port at commit `d261f982a0542e11bae45c35af86a9ed160f947f`, compiled from
+`src/main/java` for Java 21, on Oracle JDK 25.0.2 from the PATH. No port had uncommitted changes.
+Each of the three pairs, Python with TypeScript, Python with Java and TypeScript with Java,
+compared:
 
 | Corpus | Patterns | Accepted | Refused | Inputs | Source questions |
 |---|---:|---:|---:|---:|---:|
@@ -244,7 +362,17 @@ uncommitted changes under `src/`. The run compared:
 | padded | 107,102 | 69,418 | 37,684 | 1,270,122 | 6,564,840 |
 | padcount | 53,551 | 34,664 | 18,887 | 633,544 | 1,902,280 |
 
+Under the allowances, the comparer judged 210 match errors between the Python and the TypeScript
+by the code point their messages name (a value that is no string), and 848 between the Java and
+each other port (every bad answer the badsource family reaches). The Java runner's lines were the
+Python runner's, byte for byte, in 976,288 of the 976,532 cases of the four corpora; the other 244
+are the cases that reach those bad answers.
+
 The Python port answered the whole corpus identically on Python 3.11.18, 3.13.15, 3.14.10 and
 3.15.2 (Unicode 14.0, 15.1, 16.0 and 17.0), and again on 3.13.15 with the recursion limit about
-100 frames above its caller. The mutation check caught 23 of its 24 defects; the survivor is the
-equivalent one.
+100 frames above its caller. The Java port answered it identically on Oracle JDK 21.0.12, 25.0.2
+and 26 (Unicode 15.0, 16.0 and 17.0) and on the early-access OpenJDK 28-ea+27, and again on 25.0.2
+on a thread of 256 KB of stack. The host family drew its code points from the 1,083,951 on which
+the four Pythons and the four JDKs agree, and Node, with Unicode 16.0, confirmed every one of the
+2,780 sampled. The mutation check, run on this output, caught 23 of its 24 defects; the survivor
+is the equivalent one.

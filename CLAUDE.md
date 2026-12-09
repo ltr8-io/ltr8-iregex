@@ -139,17 +139,20 @@ A change to the hub's own documents commits to the hub's `main` on the owner's w
 
 - Conformance is defined by a suite kept in the hub, under `conformance/`.
 - `conformance/differential/` holds a differential harness. It generates a corpus of patterns and
-  inputs, runs two ports on it, and compares every answer. It has runners for the Python and the
-  TypeScript. Its `README.md` says how to run it, what it compares and what it does not cover.
+  inputs, runs every port on it, and compares each pair's answers. It has a runner for each port
+  in the README's table. Its `README.md` says how to run it, what it compares, what it does not
+  cover, and the contract a new port's runner is written to.
 - `python3 conformance/differential/run.py` is the entry point. Its default run, about 7,000
   patterns, takes seconds; `--full` runs the full corpus and the derived corpora, the run reported
   below. It exits 1 if anything disagrees.
-- The full run found no disagreement between the Python port at commit
-  `268df3a19532b64db0e0297342defcd85a6533e9` and the TypeScript port at commit
-  `2fb6944349c358da50b4d3de04149463608b5613`: 498,434 patterns with 4,098,636 inputs, and with the
-  three derived corpora 976,532 patterns with 9,024,983 inputs. The Python port answered alike on
-  Python 3.11, 3.13, 3.14 and 3.15. The harness's README gives the run's command and its counts.
-- The Java has not been run through the harness, which has no runner for it (hub issue #2).
+- The full run found no disagreement between any two of the Java port at commit
+  `d261f982a0542e11bae45c35af86a9ed160f947f`, the TypeScript port at commit
+  `fedbc933e7373bf71eb26909acea1c573ee404b4` and the Python port at commit
+  `361c8e58fac09d5300d5fee83bff8eedeefdf8df`: for each pair, 498,434 patterns with 4,098,636
+  inputs, and with the three derived corpora 976,532 patterns with 9,024,983 inputs. No port's
+  source differs from its `v1.0.0` tag. The Java port answered alike on Java 21, 25, 26 and an
+  early-access 28, and the Python port on Python 3.11, 3.13, 3.14 and 3.15. The harness's README
+  gives the run's command and its counts.
 - A language-neutral suite of cases, which every port runs in its own CI, is planned and not yet
   written (hub issue #1).
 
