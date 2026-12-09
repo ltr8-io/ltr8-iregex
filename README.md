@@ -20,7 +20,7 @@ project's documentation is published at https://ltr8.io.
 |---|---|---|---|---|
 | Java (the original) | [ltr8-io/ltr8-iregex-java](https://github.com/ltr8-io/ltr8-iregex-java) | [`io.ltr8:ltr8-iregex`](https://central.sonatype.com/artifact/io.ltr8/ltr8-iregex) on Maven Central | 1.0.0 | Java 21 |
 | TypeScript | [ltr8-io/ltr8-iregex-typescript](https://github.com/ltr8-io/ltr8-iregex-typescript) | [`@ltr8/iregex`](https://www.npmjs.com/package/@ltr8/iregex) on npm | 1.0.0 | Node 24, or a current browser |
-| Python | [ltr8-io/ltr8-iregex-python](https://github.com/ltr8-io/ltr8-iregex-python) | [`ltr8-iregex`](https://pypi.org/project/ltr8-iregex/) on PyPI | none; 1.0.0rc1 is a prerelease | Python 3.11 |
+| Python | [ltr8-io/ltr8-iregex-python](https://github.com/ltr8-io/ltr8-iregex-python) | [`ltr8-iregex`](https://pypi.org/project/ltr8-iregex/) on PyPI | 1.0.0 | Python 3.11 |
 
 This table is the record of what is released, and is changed with each release. Each port's
 README says how to install and use it.
@@ -34,8 +34,7 @@ its ecosystem spells one, and claims no alignment with the other ports. A new po
 current project version, once it passes the suite. The conformance suite at project version
 `X.Y.Z` is this repository at the tag `vX.Y.Z`.
 
-The project version is 1.0.0, released by the Java and the TypeScript. The Python aligns by
-releasing 1.0.0. The next project version is 1.0.1.
+The project version is 1.0.0, released by every port. The next project version is 1.0.1.
 
 ## Conformance
 

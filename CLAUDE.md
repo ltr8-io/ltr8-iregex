@@ -108,10 +108,9 @@ A change to the hub's own documents commits to the hub's `main` on the owner's w
 - A prerelease is a port's own and carries no claim of alignment. Its spelling differs by
   ecosystem: `1.0.1-rc.0` on npm, `1.0.1rc1` on PyPI, `-SNAPSHOT` in Maven.
 - A new port joins at the current project version, once it passes the suite.
-- Where things stand: the project version is 1.0.0, released by the Java and the TypeScript. The
-  Python aligns by releasing 1.0.0, which waits on the owner's word (hub issue #4). The next
-  project version is 1.0.1. `main` is at 1.0.1-SNAPSHOT in the Java, 1.0.1-rc.0 in the TypeScript
-  and 1.0.0rc1 in the Python.
+- Where things stand: the project version is 1.0.0, released by every port. The next project
+  version is 1.0.1. `main` is at 1.0.1-SNAPSHOT in the Java, 1.0.1-rc.0 in the TypeScript and
+  1.0.1.dev0 in the Python.
 
 ## Adding a port
 
