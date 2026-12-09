@@ -131,4 +131,4 @@ pull request again, and a finding it makes too goes to the writer.
 
 Report to the owner what each port's change is, what was verified and on which runtimes, what the
 assessment found and how it was settled, what was not verified, and what waits on the owner's
-word: only a release, its tag and its publishing.
+word: a release, its tag and its publishing, and a change of a repository's settings.

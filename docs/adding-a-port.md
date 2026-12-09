@@ -78,8 +78,8 @@ with:
 The repository is created on the owner's word, with the siblings' settings: public; Apache-2.0;
 the description `I-Regexp (RFC 9485) for <Language>: parse a pattern and match whole strings in
 linear time`; issues, the wiki and Projects off; the creation of pull requests restricted to
-collaborators; `main` protected, taking only a pull request whose required checks, the CI jobs,
-passed.
+collaborators; `main` protected, requiring a pull request and the CI jobs as checks, and refusing
+a force push and its own deletion.
 
 ## Joining the project
 

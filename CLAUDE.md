@@ -66,14 +66,16 @@ them.
 - **The manager merges every pull request**, when its assessment is clean and its checks passed,
   with a merge commit (`gh pr merge <n> --merge`). A finding goes back to the writer, and the pull
   request is assessed again.
-- **`main` is protected in every repository**, and takes only a pull request whose checks passed.
-  The checks required are the repository's CI jobs, by the names its matrix gives them, and move
-  when the matrix does: here `Python 3.11, Node 24, Java 21` and `Python 3.15, Node 26, Java 27`;
-  `Java 21` and `Java 27` in the Java; `Node 24` and `Node 26` in the TypeScript; `Python 3.11`
-  and `Python 3.15` in the Python.
-- **Only a release waits for the owner's word**: its tag, and its publishing, which is the owner's
-  own act (a Central deployment published, an npm stage approved, a PyPI deployment approved). No
-  agent publishes. A repository's settings, and a new repository, are the owner's to change.
+- **`main` is protected in every repository**: it requires a pull request and the repository's CI
+  jobs as checks, and refuses a force push and its own deletion. The checks are required by the
+  names the matrix gives the jobs, and move when the matrix does: here
+  `Python 3.11, Node 24, Java 21` and `Python 3.15, Node 26, Java 27`; `Java 21` and `Java 27` in
+  the Java; `Node 24` and `Node 26` in the TypeScript; `Python 3.11` and `Python 3.15` in the
+  Python.
+- **A release waits for the owner's word**: its tag, and its publishing, which is the owner's own
+  act (a Central deployment published, an npm stage approved, a PyPI deployment approved). No
+  agent publishes. So does a change of a repository's settings, and a new repository. Nothing
+  else waits.
 - **A worker does not inherit a port's context from here.** A session in this directory loads this
   file, not the port's. A worker given a port's work is told, first, to read that port's
   `CLAUDE.md` in full, and is held to it. The `/port-work` skill is the brief.

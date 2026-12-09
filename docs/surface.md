@@ -25,7 +25,7 @@ The syntax tree, the compiled automaton and the category vocabulary are publishe
 | Whether a whole string matches | `regex.matches(input)`, a `CharSequence` | `regex.matches(input)`, a `string` | `regex.matches(text)`, a `str`, passed by position |
 | The pattern's text, exactly as passed | `regex.pattern()`, and `regex.toString()` | `regex.pattern` | `regex.pattern` |
 | Equality and hash | `equals`, `hashCode` | — | `==`, `hash()` |
-| Its text as a value | `toString()`, the pattern | — | `repr()`, the call: `parse_iregex('[a-z]+')` |
+| Its text as a value | `toString()`, the pattern | — | `repr()`, the call that parses its pattern, with no source shown: `parse_iregex('[a-z]+')` |
 | Pickling and copying | — | — | `pickle`, which parses again; `copy.copy` and `copy.deepcopy` give the object itself |
 
 ## The refusal

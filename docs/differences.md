@@ -105,10 +105,10 @@ same source.
   their sources are equal, for a function the same object, every pattern parsed without a source
   sharing one; `toString()` is the pattern. A Python `IRegex` is equal to another of the same
   pattern and an equal source (for a function, the same function, `unicodedata.category` when none
-  is passed), is hashable, and its `repr` is the call that makes it, `parse_iregex('[a-z]+')`; it
-  pickles, parsed again from its pattern and source, and a copy is the object itself. A TypeScript
-  `IRegex` is a plain object of `pattern` and `matches`, with none of these: JavaScript has no
-  equality to override.
+  is passed), is hashable, and its `repr` is the call that parses its pattern,
+  `parse_iregex('[a-z]+')`, which shows no source; it pickles, parsed again from its pattern and
+  source, and a copy is the object itself. A TypeScript `IRegex` is a plain object of `pattern` and
+  `matches`, with none of these: JavaScript has no equality to override.
 - **The input a port takes.** The Java's `matches` takes any `CharSequence`; the TypeScript's a
   `string`; the Python's a `str`. A Python `str` may hold a high surrogate followed by a low one as
   two code points, which a UTF-16 string cannot tell from the supplementary character they encode;
