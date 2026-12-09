@@ -92,9 +92,10 @@ Its report is a claim. Before anything goes further:
    pull request is assessed again, by a new assessor.
 5. **The manager merges** when the assessment is clean and CI passed for the head commit: a merge
    commit, `gh pr merge <n> --merge -R ltr8-io/ltr8-iregex-<language>`. `main` takes nothing else.
-6. **The merged branch is deleted**, on GitHub and in the local clone: `git push origin --delete
-   <branch>` only for a branch `git branch -r --merged origin/main` lists, and `git branch -d
-   <branch>`, which refuses a branch not merged. An unmerged branch is never deleted this way.
+6. **The merged branch is deleted**, on GitHub and in the local clone, each only once a list of
+   what `origin/main` has merged names it, by the commands of the hub's `CLAUDE.md`, A change, from
+   issue to release. `git branch -d` alone is no guard: it deletes a branch merged to its own
+   upstream and not to `main`.
 7. **The comparison runs again** on the merged `main` branches. The issue stays open: it closes
    when its fix is released in every port it names, and every branch merged for it is gone by then.
 

@@ -137,8 +137,18 @@ registry shows of it changes with the port's next release.
 
 A merged branch is deleted, on GitHub and in the local clone, in every repository, by the manager.
 A branch may go as soon as its pull request has merged, and when an issue is closed every branch
-merged for it is gone. An unmerged branch is never deleted this way: locally with `git branch -d`,
-which refuses one, and on GitHub only a branch that `git branch -r --merged origin/main` lists.
+merged for it is gone. Each deletion waits for a list of what `origin/main` has merged to name the
+branch, so that an unmerged branch is never deleted:
+
+```bash
+git fetch --prune origin && git switch main && git pull --ff-only
+B=<branch>
+test -n "$(git branch -r --merged origin/main --list "origin/$B")" && git push origin --delete "$B"
+test -n "$(git branch --merged origin/main --list "$B")" && git branch -d "$B"
+```
+
+`git branch -d` alone is no guard: a branch pushed with `-u` tracks its own branch on GitHub, and
+`-d` deletes one merged to that upstream and not to `main`, with only a warning.
 
 ## Versions
 
