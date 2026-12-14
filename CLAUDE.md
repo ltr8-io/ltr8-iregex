@@ -174,7 +174,8 @@ test -n "$(git branch --merged origin/main --list "$B")" && git branch -d "$B"
 - Where things stand is `README.md`'s tables: the project version is 1.0.0, released by every port.
   The next has no number until the owner agrees that it is ready to be released. The manifests on
   `main` still read 1.0.1-SNAPSHOT in the Java, 1.0.1-rc.0 in the TypeScript and 1.0.1.dev0 in the
-  Python, from before that rule, and they settle nothing. Every port's `SUITE_PIN` names the hub commit `935ae26`.
+  Python, from before that rule, and they settle nothing. Every port's `SUITE_PIN` names the hub
+  commit `5fcd021`.
 
 ## Contributions
 

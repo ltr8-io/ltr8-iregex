@@ -48,9 +48,9 @@ that it is ready to be released.
 
 | Port | Released | On `main`, for the next version |
 |---|---|---|
-| Java | [`io.ltr8:ltr8-iregex:1.0.0`](https://central.sonatype.com/artifact/io.ltr8/ltr8-iregex), on Maven Central | the tests read the conformance suite; the library is as released |
-| TypeScript | [`@ltr8/iregex@1.0.0`](https://www.npmjs.com/package/@ltr8/iregex), on npm | the tests read the conformance suite; the library is as released |
-| Python | [`ltr8-iregex==1.0.0`](https://pypi.org/project/ltr8-iregex/), on PyPI | the tests read the conformance suite; the library is as released |
+| Java | [`io.ltr8:ltr8-iregex:1.0.0`](https://central.sonatype.com/artifact/io.ltr8/ltr8-iregex), on Maven Central | the limit on a pattern's length; the tests read the conformance suite |
+| TypeScript | [`@ltr8/iregex@1.0.0`](https://www.npmjs.com/package/@ltr8/iregex), on npm | the limit on a pattern's length; the tests read the conformance suite |
+| Python | [`ltr8-iregex==1.0.0`](https://pypi.org/project/ltr8-iregex/), on PyPI | the limit on a pattern's length; the tests read the conformance suite |
 
 This table is the record of what is released, and is changed with each release.
 
@@ -66,8 +66,8 @@ written from the ports' tests and RFC 9485, drawn from the differential generato
 from the samples of [Quamina](https://github.com/timbray/quamina), another implementation of
 I-Regexp.
 Each port's tests read the cases at the commit of this repository its file `SUITE_PIN` names, and
-every port passes every case at commit `935ae26`: the Java port at commit `1151e54`, the TypeScript
-port at commit `7ea0a44` and the Python port at commit `14f8bce`.
+every port passes every case at commit `5fcd021`: the Java port at commit `f569ed8`, the TypeScript
+port at commit `48143ed` and the Python port at commit `a1577bc`.
 [`conformance/tools/run_ports.py`](conformance/tools/run_ports.py) runs every case against the
 three ports from here.
 
@@ -79,10 +79,11 @@ inputs, runs every port on it, and compares each pair's answers. Its
 Its full run found no disagreement between any two of the Java port, at commit `d261f98`, the
 TypeScript port, at commit `fedbc93`, and the Python port, at commit `361c8e5`. Each pair compared
 498,434 patterns with 4,098,636 inputs, and 976,532 patterns with 9,024,983 inputs counting the
-three corpora derived from them. No port's code has changed since its release of 1.0.0: where a
-port's source differs from its tag `v1.0.0`, it differs in comments alone. The Java port answered
-alike on Java 21, 25, 26 and an early-access 28, and the Python port on Python 3.11, 3.13, 3.14 and
-3.15.
+three corpora derived from them. The Java port answered alike on Java 21, 25, 26 and an early-access
+28, and the Python port on Python 3.11, 3.13, 3.14 and 3.15. Each port has since gained the limit on
+a pattern's length. The code that reads a pattern's grammar, compiles it and matches is as in that
+run. The harness's small run, of 7,173 patterns, finds no disagreement between the ports as they
+are now.
 
 The ports differ on purpose only where [`docs/differences.md`](docs/differences.md) says. None of
 those differences changes a refusal, nor a match judged by a source of categories that answers

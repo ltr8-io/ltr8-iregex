@@ -13,9 +13,6 @@ and matches the same strings. Nothing below changes a refusal, nor a match judge
 caller passes that answers well; where the caller passes none, a category is the host's, and its
 Unicode data is the one difference that changes a match (The host's Unicode data, below).
 
-What is said here of the limit on a pattern's length is of a limit no port holds yet
-(`conformance/cases/README.md`, A port that has no limit yet).
-
 ## Ones that change an answer
 
 All three are about a category source that answers badly: what `matches` raises when the source a
@@ -144,10 +141,12 @@ who needs two hosts to agree passes both the same source.
   is refused, as each lone surrogate is in every port. They count six bytes of a pattern's length,
   three each, where the character counts four.
 - **A caller's error.** The Java refuses a `null` argument with a `NullPointerException` naming the
-  argument. The Python refuses a pattern or an input that is not a `str`, and a source that cannot
-  be called, with a `TypeError`. The TypeScript checks no argument's type at run time: its
-  declarations state them. An exception the source itself throws propagates from `matches` in
-  every port.
+  argument. The Python refuses a pattern or an input that is not a `str`, a source that cannot be
+  called, and a length that is not an `int`, with a `TypeError`. The TypeScript checks no
+  argument's type at run time but the two lengths', since its declarations state them, and a
+  greatest length of `NaN` would admit every pattern: a length that is not a number is a
+  `TypeError`, and one that is no integer a `RangeError`. An exception the source itself throws
+  propagates from `matches` in every port.
 - **How a match is held.** Every port matches a program of at most 256 stopping instructions and
   1,024 in all by sets of bits, its closures taken when built, and a larger one by thread lists,
   and every port asks its source the same questions at each step. The sets are words of 64 bits in
