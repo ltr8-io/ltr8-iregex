@@ -118,8 +118,10 @@ who needs two hosts to agree passes both the same source.
   `parse_iregex('[a-z]+')`, which shows no source; it pickles, parsed again from its pattern and
   source, and a copy is the object itself. A TypeScript `IRegex` is a plain object of `pattern` and
   `matches`, with none of these: JavaScript has no equality to override.
-- **The input a port takes.** The Java's `matches` takes any `CharSequence`; the TypeScript's a
-  `string`; the Python's a `str`. A Python `str` may hold a high surrogate followed by a low one as
+- **The input a port takes.** The Java's `matches` takes any `CharSequence`, whole or as a range of
+  a larger one, which it reads in place and judges as the substring; the TypeScript's takes a
+  `string` and the Python's a `str`, each whole. The Java's `parse` takes any `CharSequence` too,
+  and keeps a `String` of it. A Python `str` may hold a high surrogate followed by a low one as
   two code points, which a UTF-16 string cannot tell from the supplementary character they encode;
   the Python takes them as two lone surrogates, so such an input matches nothing and such a pattern
   is refused, as each lone surrogate is in every port.

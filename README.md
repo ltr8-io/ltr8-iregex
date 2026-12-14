@@ -47,7 +47,7 @@ The project version is 1.0.0, released by every port. The next is 1.0.1.
 
 | Port | Released | On `main`, for the next version |
 |---|---|---|
-| Java | [`io.ltr8:ltr8-iregex:1.0.0`](https://central.sonatype.com/artifact/io.ltr8/ltr8-iregex), on Maven Central | the tests read the conformance suite; the library is as released |
+| Java | [`io.ltr8:ltr8-iregex:1.0.0`](https://central.sonatype.com/artifact/io.ltr8/ltr8-iregex), on Maven Central | a pattern as a `CharSequence`, and a match over a range of one; the tests read the conformance suite |
 | TypeScript | [`@ltr8/iregex@1.0.0`](https://www.npmjs.com/package/@ltr8/iregex), on npm | the tests read the conformance suite; the library is as released |
 | Python | [`ltr8-iregex==1.0.0`](https://pypi.org/project/ltr8-iregex/), on PyPI | the tests read the conformance suite; the library is as released |
 

@@ -19,10 +19,11 @@ The syntax tree, the compiled automaton and the category vocabulary are publishe
 
 | What | Java | TypeScript | Python |
 |---|---|---|---|
-| Parse a pattern, categories from the host | `IRegex.parse(pattern)` | `parseIRegex(pattern)` | `parse_iregex(pattern)` |
+| Parse a pattern, categories from the host | `IRegex.parse(pattern)`, a `CharSequence` | `parseIRegex(pattern)` | `parse_iregex(pattern)` |
 | Parse, categories from a source | `IRegex.parse(pattern, generalCategory)` | `parseIRegex(pattern, generalCategory)` | `parse_iregex(pattern, general_category)` |
 | A parsed pattern | `IRegex`, a final class made only by `parse` | `IRegex`, an interface of a plain object | `IRegex`, a final class made only by `parse_iregex` |
 | Whether a whole string matches | `regex.matches(input)`, a `CharSequence` | `regex.matches(input)`, a `string` | `regex.matches(text)`, a `str`, passed by position |
+| Whether a range of a larger text matches | `regex.matches(input, from, to)`, read in place | — | — |
 | The pattern's text, exactly as passed | `regex.pattern()`, and `regex.toString()` | `regex.pattern` | `regex.pattern` |
 | Equality and hash | `equals`, `hashCode` | — | `==`, `hash()` |
 | Its text as a value | `toString()`, the pattern | — | `repr()`, the call that parses its pattern, with no source shown: `parse_iregex('[a-z]+')` |

@@ -315,7 +315,7 @@ corpus and 211 times in the derived ones. Every other defect is caught more than
     keeps the answers. It is reached only through the host family.
   - Java: equality and hashing, `pattern()` and `toString()`, the `NullPointerException` for a
     null argument, matching from within a source, and an input that is a `CharSequence` other
-    than a `String`. The runner passes a `String`.
+    than a `String`, or a range of one. The runner passes a `String`.
 - The ports as published are not what runs: the TypeScript and the Java are built from their
   sources, the Java on the class path rather than as the module `io.ltr8.iregex`.
 - A source that is not pure is outside every port's contract. Only padcount uses one.
