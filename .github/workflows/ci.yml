@@ -15,6 +15,8 @@ jobs:
     name: Python ${{ matrix.python }}, Node ${{ matrix.node }}, Java ${{ matrix.java }}
     # Named by its release, so that the image under the build moves only by a change here.
     runs-on: ubuntu-26.04
+    # A match that never ends would otherwise hold a job for six hours.
+    timeout-minutes: 20
     strategy:
       # Each host but the Rust answers `\p{..}` by default from its own Unicode data, so one failing
       # says nothing of the other.

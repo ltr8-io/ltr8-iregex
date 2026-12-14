@@ -11,6 +11,7 @@ A port's location comes from an environment variable, else the hub's sibling dir
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -147,3 +148,15 @@ def cannot_answer(port: str, src) -> bool:
     if port == "go":
         return src["kind"] == "badtype" or holds_surrogate(src["ans"])
     return port == "rust"
+
+
+def read_results(path: str | Path) -> tuple[dict[int, dict], list[int]]:
+    """A runner's results by the id of their case, and the ids it wrote more than one row for."""
+    results: dict[int, dict] = {}
+    repeated = []
+    with open(path) as f:
+        for row in map(json.loads, f):
+            if row["id"] in results:
+                repeated.append(row["id"])
+            results[row["id"]] = row
+    return results, repeated

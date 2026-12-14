@@ -26,6 +26,8 @@ use ltr8_iregex::{Constraint, IRegex, IRegexError, IRegexParser, UNICODE_VERSION
 
 type Source = Box<dyn Fn(char) -> GeneralCategory + Send + Sync>;
 
+type Reading = Box<dyn FnOnce(&str) -> Result<IRegex, IRegexError>>;
+
 const CATS29: [GeneralCategory; 29] = [
     Lu, Ll, Lt, Lm, Lo, Mn, Mc, Me, Nd, Nl, No, Pc, Pd, Ps, Pe, Pi, Pf, Po, Zs, Zl, Zp, Sm, Sc, Sk,
     So, Cc, Cf, Cn, Co,
@@ -115,27 +117,39 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
     message.chars().take(500).collect()
 }
 
-/// The parser a case's options make, or `None` where they make none. An option below zero is one
-/// the port's `usize` cannot hold, so no caller can make a parser of it.
-fn parser_of(case: &HashMap<String, Json>) -> Result<Option<IRegexParser>, String> {
-    let mut builder = IRegexParser::builder();
-    if let Some(Json::Object(options)) = case.get("o") {
-        for (name, value) in options {
-            let Ok(value) = usize::try_from(value.int().ok_or("an option that is no integer")?)
-            else {
-                return Ok(None);
-            };
-            builder = match name.as_str() {
-                "min_length" => builder.min_length(value),
-                "max_length" => builder.max_length(value),
-                other => return Err(format!("no option {other:?}")),
-            };
+/// How a case's pattern is read: by the plain call where it states no option, and otherwise by the
+/// parser its options make, or `None` where they make none. An option below zero is one the port's
+/// `usize` cannot hold, so no caller can make a parser of it.
+fn reading_of(case: &HashMap<String, Json>) -> Result<Option<Reading>, String> {
+    let source = source_of(case)?;
+    let options = match case.get("o") {
+        Some(Json::Object(options)) if !options.is_empty() => options,
+        None | Some(Json::Object(_)) => {
+            return Ok(Some(match source {
+                None => Box::new(|pattern| IRegex::parse(pattern)),
+                Some(source) => Box::new(move |pattern| IRegex::parse_with(pattern, source)),
+            }));
         }
+        Some(_) => return Err("options that are no object".into()),
+    };
+    let mut builder = IRegexParser::builder();
+    for (name, value) in options {
+        let Ok(value) = usize::try_from(value.int().ok_or("an option that is no integer")?) else {
+            return Ok(None);
+        };
+        builder = match name.as_str() {
+            "min_length" => builder.min_length(value),
+            "max_length" => builder.max_length(value),
+            other => return Err(format!("no option {other:?}")),
+        };
     }
-    if let Some(source) = source_of(case)? {
+    if let Some(source) = source {
         builder = builder.general_category(source);
     }
-    Ok(builder.build().ok())
+    Ok(match builder.build() {
+        Ok(parser) => Some(Box::new(move |pattern| parser.parse(pattern))),
+        Err(_) => None,
+    })
 }
 
 fn run_case(line: &str) -> Result<String, String> {
@@ -154,10 +168,10 @@ fn run_case(line: &str) -> Result<String, String> {
     let Some(pattern) = text(&code_points) else {
         return Ok(out + "\"unheld\"}");
     };
-    let Some(parser) = parser_of(&case)? else {
+    let Some(read) = reading_of(&case)? else {
         return Ok(out + "\"opt\"}");
     };
-    let regex = match in_port(|| parser.parse(&pattern)) {
+    let regex = match in_port(|| read(&pattern)) {
         Ok(Ok(regex)) => regex,
         Ok(Err(IRegexError::Syntax(e))) => {
             out += "\"ref\", \"d\": ";

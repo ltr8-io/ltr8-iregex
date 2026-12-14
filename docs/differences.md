@@ -129,9 +129,13 @@ same questions in the same order. The Go asks once a place, and keeps the answer
 source that answers one character alike each time, the only kind a port's contract admits, gives the
 same match in each.
 
-The comparer compares the questions with each run of one code point cut to one, on both sides. It
-leaves out a match by a source that answers by how many questions came before, which no port's
-contract admits and the harness alone uses. Between the Go and each other port.
+The comparer compares the questions with each run of one code point cut to one, on both sides. A
+source that answers by how many questions came before is one no port's contract admits and the
+harness alone uses. Of a match by it the comparer compares neither the verdict nor the questions,
+and asks that each side give both. Every log of the Go's has to be about the input's code points, in
+their order, and about none twice at one place. A Go that kept an answer by character and not by
+place, from each place to the next of the same character, cannot be told from outside. Between the
+Go and each other port.
 
 ### The host's Unicode data
 
@@ -203,8 +207,9 @@ who needs two hosts to agree passes both the same source.
   The other ports have neither.
 - **How a length is counted.** It is in bytes of UTF-8 in every port, and one answer. The Java's and
   the TypeScript's strings are UTF-16 and the Python's are code points, so each has its own bounds
-  that spare it a count (`conformance/cases/README.md`, The length of a pattern), and no caller
-  finds a length with `length()`, `.length` or `len` but for a pattern of ASCII.
+  that spare it a count (`conformance/cases/README.md`, The length of a pattern), and no caller of
+  those three finds a length with `length()`, `.length` or `len` but for a pattern of ASCII. A Rust
+  `&str` and a Go `string` are bytes, so there a length is the string's own `len`.
 - **The constraint error's class.** `IRegexConstraintException` extends `IllegalArgumentException`
   in the Java, `IRegexConstraintError` extends `RangeError` in the TypeScript, and is a `ValueError`
   in the Python: each the language's own for a value outside what is allowed. In the Rust it is
@@ -226,10 +231,10 @@ who needs two hosts to agree passes both the same source.
   source, and a copy is the object itself. A TypeScript `IRegex` is a plain object of `pattern` and
   `matches`, with none of these: JavaScript has no equality to override. Two Rust `IRegex` are equal
   when their patterns are equal and both use the port's table, or both came of one parser or its
-  clones; two calls of `parse_with` never give equal ones, even from one function, since Rust cannot
-  tell two functions to be one. Its `Display` is the pattern, and its clone shares what was parsed.
-  A Go `Regexp` cannot be compared with `==`, since it holds a function, and its `String()` is the
-  pattern.
+  clones, or of parsers built from clones of one builder; two calls of `parse_with` never give equal
+  ones, even from one function, since Rust cannot tell two functions to be one. Its `Display` is the
+  pattern, and its clone shares what was parsed. A Go `Regexp` cannot be compared with `==`, since
+  it holds a function, and its `String()` is the pattern.
 - **The input a port takes.** The Java's `matches` takes any `CharSequence`; the TypeScript's a
   `string`; the Python's a `str`; the Rust's a `&str`; the Go's a `string`. The Rust has
   `matches_bytes` beside it, which takes a `&[u8]`: bytes that are no UTF-8 match nothing, and the

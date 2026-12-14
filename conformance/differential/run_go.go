@@ -51,10 +51,7 @@ type testCase struct {
 	Pattern []rune          `json:"p"`
 	Inputs  [][]rune        `json:"in"`
 	Source  json.RawMessage `json:"src"`
-	Options struct {
-		MinLength int `json:"min_length"`
-		MaxLength int `json:"max_length"`
-	} `json:"o"`
+	Options map[string]int  `json:"o"`
 }
 
 // log is the code points the logging and counting sources were asked about, for the current input.
@@ -111,6 +108,34 @@ func sourceOf(raw json.RawMessage) (iregex.GeneralCategorySource, bool) {
 	return nil, false
 }
 
+// read reads the pattern by the plain function where the case states no option and no source, and
+// otherwise by a parser. made says whether its options make one.
+func read(c testCase, pattern string, general iregex.GeneralCategorySource) (
+	re *iregex.Regexp, made bool, err error,
+) {
+	if len(c.Options) == 0 && general == nil {
+		re, err = iregex.Parse(pattern)
+		return re, true, err
+	}
+	options := iregex.ParserOptions{GeneralCategory: general}
+	for name, value := range c.Options {
+		switch name {
+		case "min_length":
+			options.MinLength = value
+		case "max_length":
+			options.MaxLength = value
+		default:
+			fail(fmt.Errorf("no option %q", name))
+		}
+	}
+	parser, err := iregex.NewParser(options)
+	if err != nil {
+		return nil, false, nil
+	}
+	re, err = parser.Parse(pattern)
+	return re, true, err
+}
+
 func cut(value any) string {
 	runes := []rune(fmt.Sprint(value))
 	return string(runes[:min(len(runes), 500)])
@@ -129,16 +154,11 @@ func runCase(c testCase) (result map[string]any) {
 			result = map[string]any{"id": c.ID, "r": "crash", "x": "panic: " + cut(value)}
 		}
 	}()
-	parser, err := iregex.NewParser(iregex.ParserOptions{
-		MinLength:       c.Options.MinLength,
-		MaxLength:       c.Options.MaxLength,
-		GeneralCategory: general,
-	})
-	if err != nil {
+	re, made, err := read(c, pattern, general)
+	if !made {
 		result["r"] = "opt"
 		return result
 	}
-	re, err := parser.Parse(pattern)
 	var syntax *iregex.SyntaxError
 	var constraint *iregex.ConstraintError
 	switch {
@@ -267,6 +287,9 @@ func main() {
 		var c testCase
 		if err := json.Unmarshal(lines.Bytes(), &c); err != nil {
 			fail(fmt.Errorf("line %d: %w", i+1, err))
+		}
+		if c.Pattern == nil || c.Inputs == nil {
+			fail(fmt.Errorf("line %d: a case of no pattern or of no inputs", i+1))
 		}
 		line, err := json.Marshal(runCase(c))
 		if err != nil {

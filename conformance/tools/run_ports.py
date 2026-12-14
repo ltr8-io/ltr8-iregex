@@ -46,6 +46,7 @@ from common import (
     RUST,
     TYPESCRIPT,
     holds_surrogate,
+    read_results,
 )
 from harness import (
     go_runner,
@@ -262,12 +263,13 @@ def main() -> None:
         start = time.monotonic()
         run_sharded(runner, corpus, results_path, args.jobs, env)
         seconds = time.monotonic() - start
-        with results_path.open() as f:
-            results = {r["id"]: r for r in map(json.loads, f)}
+        results, repeated = read_results(results_path)
         port = tag.split("-")[0]
         answers = [(case, results.get(i)) for i, case in enumerate(cases)]
         about_default = itertools.count(len(cases))
-        faults = []
+        faults = [(f"line {i}", "answered twice") for i in repeated]
+        asked = len(cases) + 2 * sum(map(states_zero, cases))
+        faults += [(f"line {i}", "an answer to no case") for i in results if not 0 <= i < asked]
         left: Counter[str] = Counter()
         for case, result in answers:
             if states_zero(case):

@@ -162,8 +162,9 @@ the refusal: the parser is made, and it refuses a pattern of 1,025 bytes for `ma
 one of 1,024. The two are run and not skipped.
 
 A port whose options are of an unsigned type cannot be given a negative one. Five cases state one,
-and say that the options make no parser. There the type has refused them, and the port's reader
-counts each as run and passed, and not as skipped.
+and say that the options make no parser: `lengths.no-parser.2`, `.5`, `.6`, `.7` and `.15`. There
+the type has refused them, and the port's reader counts each of the five, and no other case, as run
+and passed without asking the port.
 
 A pattern is then judged in this order, and is refused for the first that refuses it:
 

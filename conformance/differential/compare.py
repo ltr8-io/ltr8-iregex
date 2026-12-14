@@ -32,6 +32,7 @@ from common import (
     cannot_answer,
     holds_surrogate,
     java_bad_answer,
+    read_results,
 )
 
 BAD_STRING = "the general category source returned '"
@@ -115,7 +116,7 @@ ALLOWANCES = {
     ONCE: {
         frozenset({port, "go"}): "the Go asks its source once at a place, so the questions are"
         " compared with each run of one code point cut to one, and a match by a source that counts"
-        " its questions is left out"
+        " its questions is asked only for a verdict and for questions in the input's order"
         for port in PORTS
         if port != "go"
     },
@@ -124,11 +125,6 @@ ALLOWANCES = {
 entry in the hub's docs/differences.md, and, for each pair of ports it holds between, what is
 allowed. It describes; ``match_key``, ``check_error`` and ``left_out`` judge. An allowance is added,
 changed or removed only with its entry."""
-
-
-def load(path: str) -> dict[int, dict]:
-    with open(path) as f:
-        return {r["id"]: r for r in map(json.loads, f)}
 
 
 def has_no_limit(result: dict) -> bool:
@@ -163,6 +159,14 @@ def questions(asked: list[int], ports: tuple[str, str] | None) -> tuple[int, ...
     if ports is None or not ASKS_ONCE_A_PLACE.intersection(ports):
         return tuple(asked)
     return tuple(cp for cp, _ in itertools.groupby(asked))
+
+
+def asks_once_a_place(asked: list[int], code_points: list[int]) -> bool:
+    """Whether the questions are about the input's code points in their order, none asked about
+    twice at one place. A port that keeps an answer by character, and so asks about fewer places,
+    passes too."""
+    places = iter(code_points)
+    return all(cp in places for cp in asked)
 
 
 def is_error(v) -> bool:
@@ -259,8 +263,15 @@ def compare_matches(case: dict, pair: tuple[dict, dict], ports, tally) -> None:
             else:
                 stats[f"allowed: {UNHELD}, inputs"] += 1
             continue
+        if asks_less:
+            once = [v for v, port in ((x, ports[0]), (y, ports[1])) if port in ASKS_ONCE_A_PLACE]
+            if not all(asks_once_a_place(v[1], case["in"][i]) for v in once if is_logged(v)):
+                kinds["asked otherwise than once a place"].append((cid, i))
         if by_count:
-            stats[f"allowed: {ONCE}, inputs"] += 1
+            if is_logged(x) and is_logged(y):
+                stats[f"allowed: {ONCE}, inputs"] += 1
+            else:
+                kinds["no verdict by the counting source"].append((cid, i))
             continue
         stats["inputs"] += 1
         x0 = x
@@ -301,19 +312,22 @@ def main() -> None:
         ports = tuple(args.ports.split(","))
         if len(ports) != 2 or len(set(ports)) != 2 or not set(ports) <= set(PORTS):
             parser.error(f"--ports names two different ports of {', '.join(PORTS)}")
-    results_a, results_b = load(args.a), load(args.b)
+    (results_a, repeated_a), (results_b, repeated_b) = read_results(args.a), read_results(args.b)
     cases = {}
     with open(args.corpus) as f:
         for line in f:
             case = json.loads(line)
             case.setdefault("o", {})
             case["lone pattern"] = holds_surrogate(case.pop("p"))
-            case["lone inputs"] = {
-                i for i, cps in enumerate(case.pop("in")) if holds_surrogate(cps)
-            }
+            case["lone inputs"] = {i for i, cps in enumerate(case["in"]) if holds_surrogate(cps)}
             cases[case["id"]] = case
     kinds: dict[str, list] = collections.defaultdict(list)
     stats: collections.Counter[str] = collections.Counter()
+    if repeated_a or repeated_b:
+        kinds["a case answered twice"] = repeated_a + repeated_b
+    strays = sorted((results_a.keys() | results_b.keys()) - cases.keys())
+    if strays:
+        kinds["an answer to no case"] = strays
     for cid, case in cases.items():
         family = case["f"]
         a, b = results_a.get(cid), results_b.get(cid)
@@ -336,7 +350,8 @@ def main() -> None:
             continue
         if ports and READS_ZERO_AS_UNSET.intersection(ports) and case["o"].get("max_length") == 0:
             for result, port in ((a, ports[0]), (b, ports[1])):
-                if (result["r"] == "opt") == (port in READS_ZERO_AS_UNSET):
+                read = {"acc", "ref", "con"} if port in READS_ZERO_AS_UNSET else {"opt"}
+                if result["r"] not in read:
                     kinds["a max_length of 0"].append(cid)
             stats[f"allowed: {ZERO}"] += 1
             continue
@@ -377,7 +392,7 @@ def main() -> None:
         print("==", kind, len(items))
         for item in items[:8]:
             cid = item if isinstance(item, int) else item[0]
-            print("  ", item, cases[cid]["f"])
+            print("  ", item, cases.get(cid, {}).get("f"))
             print("     A:", json.dumps(results_a.get(cid))[:600])
             print("     B:", json.dumps(results_b.get(cid))[:600])
     with open(args.diff or args.b + ".diff.json", "w") as f:

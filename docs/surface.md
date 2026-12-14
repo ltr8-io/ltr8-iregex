@@ -54,8 +54,8 @@ each refusal to them (`conformance/cases/README.md`, Judging a case). The Rust's
 What the limit answers is in `conformance/cases/README.md`, The length of a pattern.
 
 A pattern is at most 1,024 bytes of UTF-8 by default, and a caller may set that up to 8,192. The
-count is the same in every port, and is of no unit a port's strings have. Every read has the limit:
-the calls of Parsing and matching, above, take the defaults.
+count is the same in every port, and is of no unit that a string of the Java, the TypeScript or the
+Python has. Every read has the limit: the calls of Parsing and matching, above, take the defaults.
 
 | What | Java | TypeScript | Python | Rust | Go |
 |---|---|---|---|---|---|
