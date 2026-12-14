@@ -402,9 +402,10 @@ The full run, `python3 conformance/differential/run.py --full`, found no disagre
 two ports. It ran the Python port at commit `e00c3aa21b67db906f585b00198934e7fa29bda9` on Python
 3.13.15, the TypeScript port at commit `da044299c6df2ee36054e55af65dcc386415c292`, built from
 `src/`, on Node 24.23.0, the Java port at commit `cb3df4900cc35494ae75ec32cccde130f57f93d9`,
-compiled from `src/main/java` for Java 21, on Oracle JDK 25.0.2, and the Rust port at commit
-`f8663b3cd05083f612964b87c47ca92e5efee8c6`, compiled from `src/` by rustc 1.100.1. No port had
-uncommitted changes. Each two of the Python, the TypeScript and the Java compared:
+compiled from `src/main/java` for Java 21, on Oracle JDK 25.0.2, the Rust port at commit
+`f8663b3cd05083f612964b87c47ca92e5efee8c6`, compiled from `src/` by rustc 1.100.1, and the Go port
+at commit `38c76318c35fb72f6809ef27416569ac4f908510`, built by Go 1.27.5. No port had uncommitted
+changes. Each two of the Python, the TypeScript and the Java compared:
 
 | Corpus | Patterns | Accepted | Refused | Inputs | Source questions |
 |---|---:|---:|---:|---:|---:|
@@ -414,7 +415,8 @@ uncommitted changes. Each two of the Python, the TypeScript and the Java compare
 | padcount | 53,551 | 34,664 | 18,887 | 633,544 | 1,902,280 |
 
 In the corpus, 113 of the refusals are of a length, and the options of 7 patterns more make no
-parser. The Rust compared with each of the three what its strings can hold:
+parser. The Rust and the Go hold no lone surrogate. Each was compared with the three on what its
+strings can hold, and with the other:
 
 | Corpus | Patterns | Accepted | Refused | Inputs | Source questions | Left out |
 |---|---:|---:|---:|---:|---:|---:|
@@ -423,17 +425,24 @@ parser. The Rust compared with each of the three what its strings can hold:
 | padded | 104,476 | 69,418 | 35,058 | 1,067,076 | 5,644,479 | 2,626 patterns, 203,046 inputs |
 | padcount | 52,236 | 34,664 | 17,572 | 532,379 | 1,610,664 | 1,315 patterns, 101,165 inputs |
 
+For the pairs with the Go, the questions are with repeats cut to one; the 532,379 inputs of padcount
+are left out too, so that its patterns alone are compared; and one pattern of the corpus states a
+`max_length` of 0.
+
 Under the allowances, the comparer judged by the code point each message names 210 match errors
 between the Python and the TypeScript (a value that is no string), 848 between the Java and each of
 those two (every bad answer the badsource family reaches), and 844 between the Rust and each other
-port (the same, but the four at an input the Rust cannot hold). The Python port answered the corpus
-identically with the recursion limit about 100 frames above its caller, and the Java port and the
-Rust port on a thread of 256 KB of stack.
+port (the same, but the four at an input the Rust cannot hold). Between the Go and the Python, or
+the TypeScript, it judged 245 so, which the Go's source cannot give, and 35 with the long answer
+cut. Between the Go and the Java, 844: those 245, and 599 where the Java names an `int`. The Python
+port answered the corpus identically with the recursion limit about 100 frames above its caller, and
+the Java port and the Rust port on a thread of 256 KB of stack.
 
 ### On other hosts
 
 An earlier full run was on more hosts. It was of the corpus before the lengths family joined it, and
-of the ports before they had the limit on a pattern's length, and the Rust was not in it:
+of the ports before they had the limit on a pattern's length, and the Rust and the Go were not in
+it:
 
 ```bash
 python3 conformance/differential/run.py --full \

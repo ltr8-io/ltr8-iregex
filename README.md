@@ -88,13 +88,14 @@ inputs, runs every port on it, and compares each pair's answers. Its
 [README](conformance/differential/README.md) says how to run it.
 
 Its full run found no disagreement between any two of the Java port, at commit `cb3df49`, the
-TypeScript port, at commit `da04429`, the Python port, at commit `e00c3aa`, and the Rust port, at
-commit `f8663b3`. Each two of the first three compared 498,696 patterns with 4,098,730 inputs, and
-976,794 patterns with 9,025,077 inputs counting the three corpora derived from them. The Rust
-compared with each of them what its strings can hold: 939,412 patterns and 7,602,822 inputs,
-counting the same corpora. In an earlier full run, before the limit on a pattern's length, the Java
-port answered alike on Java 21, 25, 26 and an early-access 28, and the Python port on Python 3.11,
-3.13, 3.14 and 3.15.
+TypeScript port, at commit `da04429`, the Python port, at commit `e00c3aa`, the Rust port, at commit
+`f8663b3`, and the Go port, at commit `38c7631`. Each two of the first three compared 498,696
+patterns with 4,098,730 inputs, and 976,794 patterns with 9,025,077 inputs counting the three
+corpora derived from them. The Rust and the Go were each compared with them, and with one another,
+on what their strings can hold: 939,412 patterns, counting the same corpora, with 7,602,822 inputs
+for the Rust and 7,070,443 for the Go. In an earlier full run, before the limit on a pattern's
+length, the Java port answered alike on Java 21, 25, 26 and an early-access 28, and the Python port
+on Python 3.11, 3.13, 3.14 and 3.15.
 
 The ports differ on purpose only where [`docs/differences.md`](docs/differences.md) says. None of
 those differences changes a refusal, nor a match judged by a source of categories that answers
