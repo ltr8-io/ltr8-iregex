@@ -49,9 +49,10 @@ a line feed:
 
 Within a line, `, ` separates the members of an object or an array, `: ` follows a key, and there
 is no other space outside a string. The keys of an object are in the order this README lists them:
-`family`, `about`, `cases`; `id`, `pattern`, `categories`, then `refused` or `accepted`;
-`description`, `position`, `message`; `matches`, `rejects`. A number is an integer of zero or more,
-written in decimal digits with no sign, no leading zero, no fraction and no exponent. In a string,
+`family`, `about`, `cases`; `id`, `pattern`, `categories`, `options`, then `refused` or `accepted`;
+`min_length`, `max_length`; `description`, `position`, `message`, or `constraint`, `description`,
+`message`; `matches`, `rejects`. A number is an integer, written in decimal digits with no leading
+zero, no fraction and no exponent, and with no sign but the `-` of a negative option. In a string,
 `"` and `\` are written `\"` and `\\`; backspace, form feed, line feed, carriage return and tab
 are written `\b`, `\f`, `\n`, `\r` and `\t`; every other character below U+0020 or above U+007E
 is written `\uXXXX`, in four lower-case hexadecimal digits, a supplementary character as the two
@@ -73,13 +74,23 @@ A case is a JSON object with these keys:
   none. `"shared"`, it is parsed with the suite's shared source ("The shared source", below). On a
   refused case, `"shared"` means the shared source is passed to the parse, which refuses the
   pattern without asking it.
+- `options`: absent, or an object of one or both of the keys `min_length` and `max_length`, each an
+  integer from -2^31 to 2^31 - 1. Absent, the pattern is parsed by the call a caller makes stating
+  no length. Present, it is parsed by the parser, or the call, made with these options and, where
+  `categories` is `"shared"`, the shared source, and with no other option ("The length of a
+  pattern", below).
 - Exactly one of `refused` and `accepted`:
-  - `refused`: an object with exactly the keys `description`, a string, `position`, an integer of
-    zero or more written as a JSON integer, with no fraction and no exponent, and `message`, a
-    string. Parsing the pattern must refuse it with the port's syntax error, whose description,
-    position and message are these. The checker holds every position so. A reader treats a number
-    that is no integer as a value of the wrong kind; it need not tell a negative position from a
-    failing case.
+  - `refused`: an object of one of three forms, told apart by its keys:
+    - exactly the keys `description`, a string, `position`, an integer of zero or more written as a
+      JSON integer, with no fraction and no exponent, and `message`, a string. Parsing the pattern
+      must refuse it with the port's syntax error, whose description, position and message are
+      these. The checker holds every position so. A reader treats a number that is no integer as a
+      value of the wrong kind; it need not tell a negative position from a failing case.
+    - exactly the keys `constraint`, the string `"MIN_LENGTH"` or `"MAX_LENGTH"`, `description`, a
+      string, and `message`, a string. Parsing the pattern must refuse it with the port's
+      constraint error, whose constraint, description and message are these. It has no position.
+    - exactly the key `options`, whose value is `true`. The case holds `options`, and they make no
+      parser.
   - `accepted`: an object with exactly the keys `matches` and `rejects`, each an array of text
     values, either possibly empty. Parsing the pattern must succeed; each text of `matches` must
     match the pattern and each text of `rejects` must not.
@@ -103,6 +114,64 @@ A port whose string type, or whose JSON parser, cannot hold a lone surrogate ski
 pattern or any of whose inputs is an array, and reports how many cases it skipped. Every other case
 it runs. No other case may be skipped. A port whose strings hold a lone surrogate skips nothing,
 and reports 0 skipped.
+
+## The length of a pattern
+
+RFC 9485 gives a pattern no greatest length. The limit is this library's, and these are its rules.
+
+| Option | Admits | Default |
+|---|---|---|
+| `min_length` | a pattern of at least this length, 0 or more | 0, which is every length |
+| `max_length` | a pattern of at most this length, 1 to 8,192 | 1,024 |
+
+The options make no parser where `min_length` is below 0, where `max_length` is below 1 or above
+8,192, or where `min_length` is above `max_length`, set or by default: a `min_length` of 1,025 takes
+a `max_length` too. No value says that there is no limit. The refusal of the options is a caller's
+error, raised before any pattern is read. A read with no option takes the defaults, so that a port
+has no read without a limit.
+
+A pattern is then judged in this order, and is refused for the first that refuses it:
+
+1. Its length against `min_length`, then against `max_length`, before any character of it is read. A
+   pattern of a refused length is refused for that whatever it holds: `)` under a `min_length` of 2,
+   and 1,025 of them by default, are refused for their length.
+2. The grammar, with the nesting limit of 1,000, from the left, as a syntax error.
+3. The limit of 200,000 instructions on what the pattern expands to, as a syntax error. It is the
+   same whatever the lengths, and no option raises it: `a{200000}` is nine characters, and refused.
+
+A length is the pattern's as the port is given it, in the unit its language counts a string in: code
+points in the Python, UTF-16 code units in the Java and the TypeScript. Nothing is counted or
+converted. A pattern beyond ASCII may so be within a limit in one port and past it in another. No
+case turns on that: the checker holds the pattern of every case to be within each limit, or not,
+both in code points and in octets of UTF-8, the fewest and the most any language counts. A position
+is in code points in every port.
+
+A pattern refused for its length is not malformed: the library declines it. Its error is the port's
+constraint error, which is neither a subclass nor a superclass of the syntax error, and carries:
+
+- `constraint`: `MIN_LENGTH` or `MAX_LENGTH`, the option that refused it;
+- `description`: `pattern is shorter than the minimum length of N`, or `pattern is longer than the
+  maximum length of N`, where `N` is the option's value, or its default, in decimal digits;
+- `message`: the description, then ` (in "`, the pattern as shown, and `")`. The pattern is shown as
+  in a syntax error's message, but from its start: whole when it is at most 64 code points long, and
+  otherwise its first 64 and `...` (The tools, below);
+- the pattern, exactly as passed.
+
+It has no position, since no character is at fault.
+
+An input has no limit: matching takes time linear in it, and it is the caller's. `matches` raises
+neither error.
+
+### A port that has no limit yet
+
+No port has the two options. A port gains them in the change that moves its `SUITE_PIN` to a commit
+that holds this section. Until then its reader reads the suite at the commit it names, which holds
+no `options`, and nothing here reaches it. A reader skips no case for want of them.
+
+From the hub, `run_ports.py` and the differential harness run each port as it stands, so a runner
+says that its port has no limit. Such a port reads every pattern, and is held to each case that
+states `options` and is not refused for them, the options left out. `run_ports.py` leaves out the
+other cases, those a length or the options refuse, and prints how many.
 
 ## The shared source
 
@@ -163,12 +232,17 @@ Java port's source answers a `Character.getType` constant:
 ## Judging a case
 
 To judge a case, a reader makes the pattern and each input from its text value, parses the pattern
-with the source the case names, and holds the outcome to the case:
+with the source and the options the case names, and holds the outcome to the case:
 
-- **Refused.** Parsing raises the port's syntax error, or a subclass of it, and nothing else. Its
-  description, its position and its message are each equal to the case's, compared exactly as
-  strings and as an integer. The description is the error's description alone. The position is a
-  code-point index into the pattern, a lone surrogate counting as one code point and a
+- **Refused, the options.** Making the parser, or the call where the port's options are its
+  arguments, raises the port's error for a wrong value, and not the constraint error nor the syntax
+  error. It is a verdict alone: what the error says is each port's.
+- **Refused, a length.** Parsing raises the port's constraint error, and nothing else. Its
+  constraint, its description and its message are each equal to the case's, compared exactly.
+- **Refused, as no I-Regexp.** Parsing raises the port's syntax error, or a subclass of it, and
+  nothing else. Its description, its position and its message are each equal to the case's, compared
+  exactly as strings and as an integer. The description is the error's description alone. The
+  position is a code-point index into the pattern, a lone surrogate counting as one code point and a
   supplementary character as one. The message is the whole text the error's message accessor gives
   (`str(error)` in Python, `error.message` in TypeScript, `getMessage()` in Java), with no
   exception type before it.
@@ -180,7 +254,7 @@ with the source the case names, and holds the outcome to the case:
 
 Raising is any abnormal end: an exception of any kind, a stack overflow among them, from the
 library or the source, in a parse that should succeed or in a match. It fails the case. On a
-refused case, only the port's syntax error, or a subclass of it, is right.
+refused case, only the error its form names, or a subclass of it, is right.
 
 A case passes when all of this holds, and fails otherwise. A case of the shared source is judged
 with a source that answers exactly as above.
@@ -194,10 +268,12 @@ describe. The faults are:
   case in any file;
 - in a file: a byte that is neither printable ASCII nor a line feed, or a byte order mark; a breach
   of strict JSON, where the reader's parser can tell; a `family` that is not the file's name;
-- a key this README does not name, in a file, a case, `refused` or `accepted`; a key it names that
-  is missing; a case holding both or neither of `refused` and `accepted`;
+- a key this README does not name, in a file, a case, `options`, `refused` or `accepted`; a key it
+  names that is missing; a case holding both or neither of `refused` and `accepted`; an `options`
+  holding no key; a `refused` of none of the three forms;
 - a value of the wrong kind, a number that is no integer among them; a `categories` other than
-  `"shared"`, `null` included; a string holding a lone surrogate, or an array holding none;
+  `"shared"`, `null` included; a `constraint` other than the two; a string holding a lone
+  surrogate, or an array holding none;
 - an id not of the form `FAMILY.NAME` of its file's family; an id that appears twice.
 
 Such a fault means the suite and the reader have diverged, and a reader that ignored it could pass
@@ -210,8 +286,8 @@ that file's well-formed cases is its own choice; it judges every other file. The
 A reader reports how many files it read, how many cases it ran, how many passed, how many it
 skipped by the rule for arrays (0 for a port whose strings hold a lone surrogate), each fault with
 its file, and, for each case that failed, its id and what differed: the expected and the actual
-description, position or message, or the input whose verdict was wrong. It passes only when no
-case failed and the suite held no fault.
+constraint, description, position or message, or the input whose verdict was wrong. It passes only
+when no case failed and the suite held no fault.
 
 ## A conformance claim
 
@@ -257,22 +333,27 @@ runs.
 |---|---:|---|
 | [`categories-default`](categories-default.json) | 176 | Category escapes by each port's default source, at stable code points |
 | [`categories-shared`](categories-shared.json) | 363 | All 36 category names and their complements, alone and in classes, by the shared source |
-| [`classes`](classes.json) | 92 | Ranges, negation, `-` and `^` at each place, escapes, many members |
+| [`classes`](classes.json) | 94 | Ranges, negation, `-` and `^` at each place, escapes, many members |
 | [`code-points`](code-points.json) | 48 | Supplementary characters, `.` and line terminators, lone surrogates |
 | [`corpus`](corpus.json) | 13,524 | The differential generator's families, frozen with the answers every port gives |
 | [`grammar`](grammar.json) | 154 | Each production of RFC 9485 section 3, accepted, with inputs |
-| [`limits`](limits.json) | 94 | 200,000 instructions and groups nested 1,000 deep, at each and one past |
+| [`lengths`](lengths.json) | 105 | The least and the greatest length of a pattern, at each edge and one past it, and the options that make no parser |
+| [`limits`](limits.json) | 105 | 200,000 instructions and groups nested 1,000 deep, at each and one past |
 | [`quantifiers`](quantifiers.json) | 92 | Every quantifier form, leading zeros, the ceiling 2,147,483,647, runs |
 | [`quamina`](quamina.json) | 997 | Quamina's sample patterns, from Michael Kay's XSLT regex-syntax tests, at a pinned commit |
-| [`refusals`](refusals.json) | 376 | Every description, in each place, with its position and exact message |
-| Total | 15,916 | |
+| [`refusals`](refusals.json) | 377 | Every description, in each place, with its position and exact message |
+| Total | 16,035 | |
 
 The hand-made families are written by `../tools/write_cases.py` from tables in it: the ports'
 tests, carried pattern by pattern and verdict by verdict, and cases written from RFC 9485 and from
 what the ports document. Every expectation there is stated by hand or computed from a rule this
 README states (the shared source, a category's members, a refusal's message), never taken from a
-port. Of their 1,395 cases, 473 carry the tables of the ports' tests and READMEs; the other 922 are
-written for the suite.
+port. Of their 1,514 cases, 487 carry the tables of the ports' tests and READMEs; the other 1,027
+are written for the suite.
+
+A case whose pattern is longer than 1,024 octets of UTF-8, and which asks something other than the
+limit, states a `max_length` of 8,192, the upper bound. A pattern longer than that, which a port's
+tests may have held before there was a limit, is here as one its length refuses.
 
 - **grammar.** The ports' list of patterns in the interoperable subset, each given inputs; the
   ports' match tests, row by row; empty branches and groups; the edges of RFC 9485's character
@@ -288,7 +369,8 @@ written for the suite.
 - **classes.** The ports' class tests; `-` first, last, both and escaped, and refused after a
   category escape; `^` first and elsewhere; ranges at their ends, adjacent, overlapping and astral;
   negation at U+0000 and U+10FFFF; metacharacters that are plain inside a class; a class of 1,000
-  members repeated 99,999 times, and one of 10,000 members (the ports' test holds a million).
+  members repeated 99,999 times, and one of 2,000 members (the ports' test holds a million, and
+  10,000 are refused for their length).
 - **quantifiers.** The ports' quantifier tests; every form with and without leading zeros; the
   ceiling, at it and past it, with 5,000 leading zeros; the expansion of an optional copy of an
   atom that compiles to nothing; the ports' runs of one character and optional tails about 32, 64,
@@ -296,8 +378,14 @@ written for the suite.
 - **limits.** The ports' expansion-limit tests: patterns at the limit, one past it, and crossing it
   at each kind of construct; optional atoms and alternations crossing at each instruction; the
   ports' nesting tests, nested to the limit with a quantifier, a branch or a sequence on every
-  level, and one past it; runs of 10,000 of one construct (the ports' tests hold 100,000, for the
-  stack they take, which is outside the suite).
+  level, and one past it; runs of one construct as long as a pattern may be, 8,192 characters, and
+  of 10,000, refused for their length (the ports' tests hold 100,000, for the stack they take, which
+  is outside the suite).
+- **lengths.** Patterns of 1,023, 1,024 and 1,025 characters by default; at each edge of a
+  `max_length` set higher, to 8,192, and lower, to 1; at each edge of a `min_length`, alone and
+  equal to the `max_length`; the empty pattern; a pattern wrong in another way too, at a limit and
+  one past it, in the grammar, in its nesting and in its expansion; an option beside the shared
+  source; patterns beyond ASCII; what a message shows of a pattern; options that make no parser.
 - **categories-shared.** Each of the 36 names, as `\p` and `\P`, alone, in a class, negated in a
   class and beside a literal, against two code points of each two-letter category, one of them above
   U+4234D; two escapes in one class, negated or not; a category beside an astral range.
@@ -381,14 +469,15 @@ python3 conformance/tools/mutants.py       # the suite against the harness's mut
 - `check.py` needs no port. It checks the directory, every file and every case against this
   README: regular files and at least one case, the bytes, strict JSON, the layout with its key
   order and escapes, every key and value, each family against its file's name, each id's form,
-  unique ids, the rule for text values, each message against the rule
-  below, the stable set for every case without `categories`, that the hand-made files are as
-  `write_cases.py` writes them, and that the table above gives each file's count and the total. With
-  `--python`, `--jdk` or `--node` it also checks the stable set on those hosts. It exits 1 on any
-  fault.
+  unique ids, the rule for text values, each message against the rule below, each case against "The
+  length of a pattern", whether it states a refusal for a length or none, that no case turns on what
+  a language counts, the stable set for every case without `categories`, that the hand-made files
+  are as `write_cases.py` writes them, and that the table above gives each file's count and the
+  total. With `--python`, `--jdk` or `--node` it also checks the stable set on those hosts. It
+  exits 1 on any fault.
 - `run_ports.py` turns each case into a line of the harness's corpus, its pattern, its matches then
-  its rejects, and the shared source or the port's default, runs the harness's runner for each
-  port on all of them, and holds every answer to its case. `--ports` chooses the ports,
+  its rejects, the shared source or the port's default, and the options, runs the harness's runner
+  for each port on all of them, and holds every answer to its case. `--ports` chooses the ports,
   `--also-python` and `--also-jdk` add interpreters and JDKs, and `--jobs 1` runs one process a
   port. It exits 1 if any port fails any case, naming each. It proves the suite true of every port
   from outside, before and beside each port's own reader.
@@ -405,24 +494,29 @@ python3 conformance/tools/mutants.py       # the suite against the harness's mut
 - `mutants.py` runs the suite on each mutant of the Python port that
   `../differential/mutation_check.py` makes.
 
-A refusal's message is the description, then ` (at position `, the position in decimal, ` in "`, the
-pattern as shown, and `")`. The pattern is shown whole when it is at most 64 code points long, and
-otherwise as the 64 code points from `max(0, min(position - 32, length - 64))`, with `...` before
-them when they do not begin the pattern and `...` after them when they do not end it. Each shown
-code point that is a control character (U+0000 to U+001F, U+007F to U+009F), U+2028, U+2029, a
-bidirectional control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) or a lone
-surrogate is written `\uXXXX`, in four upper-case hexadecimal digits; the same holds of a pattern's
-characters a description quotes. A reader compares messages and needs none of this; the checker
-holds every case's message to it.
+A syntax error's message is the description, then ` (at position `, the position in decimal,
+` in "`, the pattern as shown, and `")`. The pattern is shown whole when it is at most 64 code
+points long, and otherwise as the 64 code points from `max(0, min(position - 32, length - 64))`,
+with `...` before them when they do not begin the pattern and `...` after them when they do not end
+it. Each shown code point that is a control character (U+0000 to U+001F, U+007F to U+009F), U+2028,
+U+2029, a bidirectional control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) or a
+lone surrogate is written `\uXXXX`, in four upper-case hexadecimal digits; the same holds of a
+pattern's characters a description quotes. A constraint error's message is made as "The length of a
+pattern" says, the pattern shown in the same way. A reader compares messages and needs none of this;
+the checker holds every case's message to it.
 
 ## The result
 
-`run_ports.py` passed every case of the suite on the Python port at commit `361c8e5`, the
-TypeScript port at commit `fedbc93`, built from `src/`, and the Java port at commit `d261f98`,
-compiled from `src/main/java` for Java 21. The Python port passed it alike on Python 3.11.18,
-3.13.15, 3.14.10 and 3.15.2, and the Java port on Java 21.0.12, 25.0.2 and 26. One process a port
-on this hub's development machine, the whole suite took the Python port on Python 3.13 7.1 seconds,
-the TypeScript port on Node 24.3.0 0.9 seconds and the Java port on Java 25.0.2 0.7 seconds.
+The ports have no limit on a pattern's length, so each is held to 15,959 of the 16,035 cases, the
+options of those that state them left out, and the other 76 are asked of none.
+
+`run_ports.py` passed every case of the suite, as it was before those options, on the Python port at
+commit `361c8e5`, the TypeScript port at commit `fedbc93`, built from `src/`, and the Java port at
+commit `d261f98`, compiled from `src/main/java` for Java 21. The Python port passed it alike on
+Python 3.11.18, 3.13.15, 3.14.10 and 3.15.2, and the Java port on Java 21.0.12, 25.0.2 and 26. One
+process a port on this hub's development machine, the whole suite took the Python port on Python
+3.13 7.1 seconds, the TypeScript port on Node 24.3.0 0.9 seconds and the Java port on Java 25.0.2
+0.7 seconds.
 
 The differential harness's mutation check plants 24 defects in copies of the Python port. The suite
 alone catches 20 of them, and so does each half of it alone, the hand-made families and the corpus.

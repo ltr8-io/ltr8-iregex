@@ -7,12 +7,13 @@ The generator makes its full corpus, its host family drawn from the stable set
 (``stable-categories.json``) as ``stable_categories.py`` draws it. Of each family whose cases use
 the shared source or the default one, every K-th case is kept, K the family's stride below; the
 families of bad and throwing sources are left out, and the logging and counting sources are the
-harness's derived corpora, which this does not draw on. Each port's runner answers every case kept,
-and a case on which any two ports differ, or on which one crashes, stops the run before anything
-is written. An accepted case's inputs are split by verdict into matches and rejects; those holding
-a lone surrogate go to a second case, its id the first's with ``.s`` after it, so that a reader that
-cannot hold a lone surrogate skips only them. The same generator, stable set and strides make the
-same file, byte for byte. ``--check`` writes nothing, and exits 1 if the file differs.
+harness's derived corpora, which this does not draw on; the patterns about a length limit are the
+suite's own, in ``lengths.json``. Each port's runner answers every case kept, and a case on which
+any two ports differ, or on which one crashes, stops the run before anything is written. An accepted
+case's inputs are split by verdict into matches and rejects; those holding a lone surrogate go to a
+second case, its id the first's with ``.s`` after it, so that a reader that cannot hold a lone
+surrogate skips only them. The same generator, stable set and strides make the same file, byte for
+byte. ``--check`` writes nothing, and exits 1 if the file differs.
 """
 
 from __future__ import annotations
@@ -95,7 +96,7 @@ def draw(work: Path) -> Path:
 
 
 def same_answer(a: dict, b: dict) -> bool:
-    keys = ("r", "d", "pos", "msg", "m", "x")
+    keys = ("r", "c", "d", "pos", "msg", "m", "x")
     return all(a.get(k) == b.get(k) for k in keys)
 
 
@@ -126,9 +127,12 @@ def cases_of(corpus: Path, answers: dict[str, dict[int, dict]]) -> list[dict]:
 def to_cases(c: dict, answer: dict) -> list[dict]:
     cid = f"corpus.{c['f']}.{c['id']}"
     pattern = text(c["p"])
+    options = {"options": c["o"]} if "o" in c else {}
     if answer["r"] == "ref":
         refused = {"description": answer["d"], "position": answer["pos"], "message": answer["msg"]}
-        return [{"id": cid, "pattern": pattern, "refused": refused}]
+        return [{"id": cid, "pattern": pattern, **options, "refused": refused}]
+    if answer["r"] != "acc":
+        raise SystemExit(f"{cid}: refused for its length, which no family drawn on means to ask")
     shared = c.get("src") is None and has_category_escape(c["p"])
     plain: tuple[list, list] = ([], [])
     lone: tuple[list, list] = ([], [])
@@ -143,6 +147,7 @@ def to_cases(c: dict, answer: dict) -> list[dict]:
         case: dict = {"id": cid + suffix, "pattern": pattern}
         if shared:
             case["categories"] = "shared"
+        case.update(options)
         case["accepted"] = {"matches": m, "rejects": r}
         out.append(case)
     return out

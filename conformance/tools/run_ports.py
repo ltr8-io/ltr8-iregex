@@ -7,13 +7,15 @@ usage: run_ports.py [--ports PORT[,PORT]...] [--cases DIR] [--out DIR] [--jobs N
                     [--jdk DIR] [--also-jdk DIR]...
 
 Each case becomes one line of the harness's corpus (``../differential/README.md``, "The runner
-contract"): its pattern, its matches then its rejects as the inputs, and the shared source, or the
-port's default where the case names none. Every runner the harness has runs the whole corpus, and
-each answer is held to the case: a refusal's description, position and message exactly, an
-acceptance's verdict on each input. ``--ports`` chooses any of ``python``, ``typescript`` and
-``java`` (default all three); ``--also-python`` and ``--also-jdk`` run the Python port again on
-another interpreter and the Java port on another JDK, each held to the cases alike.
-``--python-src`` runs the Python port from another ``src`` directory, as the mutation check does.
+contract"): its pattern, its matches then its rejects as the inputs, the shared source, or the
+port's default where the case names none, and the lengths it states. Every runner the harness has
+runs the whole corpus, and each answer is held to the case: a refusal's description, position and
+message exactly, an acceptance's verdict on each input. A port that has no limit on a pattern's
+length is not held to a case a length or an option refuses: the cases so left out are counted, and
+no other is left out. ``--ports`` chooses any of ``python``, ``typescript`` and ``java`` (default
+all three); ``--also-python`` and ``--also-jdk`` run the Python port again on another interpreter
+and the Java port on another JDK, each held to the cases alike. ``--python-src`` runs the Python
+port from another ``src`` directory, as the mutation check does.
 The ports are found as the harness finds them. Exits 1 if any port fails any case, naming each.
 """
 
@@ -36,6 +38,14 @@ from suite import CASES, HERE, code_points, load_suite
 
 PORTS = ("python", "typescript", "java")
 
+HOW = {
+    "acc": "accepted",
+    "ref": "refused as no I-Regexp",
+    "con": "refused for its length",
+    "opt": "refused for its options",
+}
+"""What each of a runner's answers, but a crash, is."""
+
 
 def corpus_of(suite: list[tuple[Path, dict]], path: Path) -> list[dict]:
     """Writes the suite as a corpus for the runners, and returns its cases in corpus order."""
@@ -53,9 +63,28 @@ def corpus_of(suite: list[tuple[Path, dict]], path: Path) -> list[dict]:
                 }
                 if case.get("categories") != "shared":
                     line["src"] = "default"
+                if "options" in case or of_length(case):
+                    line["o"] = case.get("options", {})
                 out.write(json.dumps(line, separators=(",", ":")) + "\n")
                 cases.append(case)
     return cases
+
+
+def of_length(case: dict) -> bool:
+    """Whether the pattern's length, or the options that state one, refuse the case."""
+    return "refused" in case and "position" not in case["refused"]
+
+
+def left_out(case: dict, result: dict | None) -> bool:
+    """Whether the case asks a limit on a pattern's length of a port that has none. Such a port
+    reads every other case without the options it states, and is held to its answer."""
+    return of_length(case) and result is not None and result.get("lim") is False
+
+
+def differ(got: dict, want: dict) -> str | None:
+    """What of a refusal is not the case's."""
+    wrong = [k for k in want if got[k] != want[k]]
+    return "; ".join(f"{k} {got[k]!r}, not {want[k]!r}" for k in wrong) or None
 
 
 def judge(case: dict, result: dict | None) -> str | None:
@@ -66,17 +95,25 @@ def judge(case: dict, result: dict | None) -> str | None:
         return "the runner could not hold the pattern or an input"
     if result["r"] == "crash":
         return f"crashed: {result['x']}"
+    if left_out(case, result):
+        return None
+    if of_length(case):
+        want = case["refused"]
+        if "options" in want:
+            return None if result["r"] == "opt" else "a parser is made of options that make none"
+        if result["r"] != "con":
+            return f"{HOW[result['r']]}, where a length refuses the case"
+        got = {"constraint": result["c"], "description": result["d"], "message": result["msg"]}
+        return differ(got, want)
     if "refused" in case:
         want = case["refused"]
         if result["r"] != "ref":
-            return "accepted, where the case is refused"
+            return f"{HOW[result['r']]}, where the case is refused"
         got = {"description": result["d"], "position": result["pos"], "message": result["msg"]}
-        wrong = [k for k in ("description", "position", "message") if got[k] != want[k]]
-        if wrong:
-            return "; ".join(f"{k} {got[k]!r}, not {want[k]!r}" for k in wrong)
-        return None
+        return differ(got, want)
     if result["r"] != "acc":
-        return f"refused ({result['d']!r} at {result['pos']}), where the case is accepted"
+        why = result.get("d", "its options")
+        return f"{HOW[result['r']]} ({why!r}), where the case is accepted"
     want = case["accepted"]
     verdicts = [True] * len(want["matches"]) + [False] * len(want["rejects"])
     for i, (got, expected) in enumerate(zip(result["m"], verdicts, strict=True)):
@@ -137,7 +174,7 @@ def main() -> None:
     (out / "versions.json").write_text(json.dumps(versions, indent=1) + "\n")
     print(json.dumps(versions, indent=1))
 
-    failed = False
+    failed = lacking = False
     for tag, runner, env in hosts:
         results_path = out / f"suite.{tag}.jsonl"
         start = time.monotonic()
@@ -147,12 +184,17 @@ def main() -> None:
             results = {r["id"]: r for r in map(json.loads, f)}
         faults = [(case["id"], judge(case, results.get(i))) for i, case in enumerate(cases)]
         faults = [(cid, why) for cid, why in faults if why is not None]
-        print(f"\n## {tag}: {len(cases) - len(faults)} of {len(cases)} cases pass"
+        left = sum(left_out(case, results.get(i)) for i, case in enumerate(cases))
+        print(f"\n## {tag}: {len(cases) - left - len(faults)} of {len(cases)} cases pass"
               f" ({seconds:.1f} s, {args.jobs} jobs)")  # fmt: skip
+        if left:
+            print(f"{left} cases left out: the port has no limit on a pattern's length")
+            lacking = True
         for cid, why in faults:
             print(f"FAIL {cid}: {why[:400]}")
         failed |= bool(faults)
-    print("\nevery port passes every case" if not failed else "\nFAILURES: see above")
+    passed = "every port passes every case" + (" it is held to" if lacking else "")
+    print(f"\n{passed}" if not failed else "\nFAILURES: see above")
     sys.exit(1 if failed else 0)
 
 

@@ -20,7 +20,11 @@ from common import CATS29, PYTHON_SRC, hash_cat, to_str
 
 sys.path.insert(0, str(PYTHON_SRC))
 
+import ltr8.iregex
 from ltr8.iregex import IRegexSyntaxError, parse_iregex
+
+IRegexConstraintError = getattr(ltr8.iregex, "IRegexConstraintError", None)
+"""The refusal of a pattern's length, or None in a port that has no limit on one."""
 
 LOG: list[int] = []
 """The code points the logging and counting sources were asked about, for the current input."""
@@ -80,12 +84,24 @@ def run_case(case: dict) -> dict:
     pattern = to_str(case["p"])
     out: dict = {"id": case["id"]}
     src = case.get("src")
+    options = case.get("o") or {}
+    if "o" in case and IRegexConstraintError is None:
+        out["lim"] = False
+        options = {}
     try:
-        rx = parse_iregex(pattern, make_source(src))
+        rx = parse_iregex(pattern, make_source(src), **options)
     except IRegexSyntaxError as e:
         out.update(r="ref", d=e.description, pos=e.position, msg=str(e), po=e.pattern == pattern)
         return out
     except BaseException as e:
+        if IRegexConstraintError is not None and isinstance(e, IRegexConstraintError):
+            out.update(r="con", c=e.constraint, d=e.description, msg=str(e))
+            out["po"] = e.pattern == pattern
+            return out
+        # The port reads a pattern under no options it refuses, so this one is of the options.
+        if options and type(e) is ValueError:
+            out["r"] = "opt"
+            return out
         out.update(r="crash", x=f"{type(e).__name__}: {e}"[:500])
         return out
     logged = isinstance(src, dict) and src["kind"] in ("log", "count")

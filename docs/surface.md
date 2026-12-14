@@ -5,6 +5,9 @@ has, or one port has, under the name its column gives. A name a port adds or cha
 changed here in the same change. Where the ports differ in more than a name,
 [`differences.md`](differences.md) says how and why.
 
+The names of The length of a pattern, below, are proposed: no port holds them yet. Every other name
+here is held by the port its column names.
+
 ## What each port publishes
 
 | Port | Import | Public names |
@@ -43,6 +46,39 @@ Every refusal comes from parsing, never from a match.
 The description and the message are the same text in every port, and the conformance suite holds
 each refusal to them (`conformance/cases/README.md`, Judging a case).
 
+## The length of a pattern
+
+**Proposed, and held by no port yet.** A port takes these names in the change that gives it the
+limit, or changes them here in the same change. What the limit answers is in
+`conformance/cases/README.md`, The length of a pattern.
+
+A pattern is at most 1,024 long by default, and a caller may set that up to 8,192. Every read has
+the limit: the calls of Parsing and matching, above, take the defaults.
+
+| What | Java | TypeScript | Python |
+|---|---|---|---|
+| Parse a pattern with options | `IRegex.parser()`, its options, `.build()`, then `parser.parse(pattern)`, a `String` | `iregexParser({ … })`, then `parser.parse(pattern)` | `parse_iregex(pattern, …)`, the options by keyword |
+| A parser | `IRegexParser`, a final class, and its `IRegexParser.Builder` | `IRegexParser`, an interface of a plain object, and its options' type `IRegexParserOptions` | — |
+| The least length, 0 by default | `.minLength(int)` | `minLength` | `min_length` |
+| The greatest length, 1,024 by default and 8,192 at most | `.maxLength(int)` | `maxLength` | `max_length` |
+| The source of categories, as an option | `.generalCategory(source)` | `generalCategory` | `general_category`, the parameter it has |
+| Options that make no parser | `IllegalArgumentException`, from `build()` | `RangeError`, from `iregexParser` | `ValueError`, from `parse_iregex` |
+| The error of a refused length | `IRegexConstraintException`, an `IllegalArgumentException` | `IRegexConstraintError`, a `RangeError` | `IRegexConstraintError`, a `ValueError` |
+| The option that refused it | `e.constraint()`, of the enum `IRegexConstraintException.Constraint`: `MIN_LENGTH`, `MAX_LENGTH` | `error.constraint`, `'MIN_LENGTH'` or `'MAX_LENGTH'` | `error.constraint`, `'MIN_LENGTH'` or `'MAX_LENGTH'` |
+| Its description, the reason alone | `e.description()` | `error.description` | `error.description` |
+| Its message: the description and the pattern as shown | `e.getMessage()` | `error.message` | `str(error)` |
+| The pattern refused, exactly as passed | `e.pattern()` | `error.pattern` | `error.pattern` |
+
+A parser is made once, is immutable, and reads any number of patterns. It has `parse` and nothing
+else, which takes the pattern as the call beside it does, a `String` in the Java, and answers the
+same `IRegex`. What it was made with is no part of what it answers: two `IRegex` of one pattern and
+one source are equal whatever lengths they were read under.
+
+The error of a refused length and the syntax error are two classes, neither a subclass of the other,
+so that a caller tells a pattern the library declines from text that is no I-Regexp. Options that
+make no parser raise neither. They raise the port's exception for a wrong value, of which the
+constraint error is a subclass.
+
 ## The source of categories
 
 A source answers the General_Category of a code point a `\p{..}` or `\P{..}` is tested against,
@@ -65,3 +101,7 @@ table of `conformance/cases/README.md`, The shared source.
 | What | Java | TypeScript | Python |
 |---|---|---|---|
 | An argument of the wrong type, or none | `NullPointerException`, naming the argument | not checked at run time | `TypeError` |
+
+The options of The length of a pattern are checked in the TypeScript too: a length that is no number
+is a `TypeError`, and one that is no integer a `RangeError`, since a limit that is `NaN` would admit
+every pattern.

@@ -71,6 +71,12 @@ def load(path: str) -> dict[int, dict]:
         return {r["id"]: r for r in map(json.loads, f)}
 
 
+def has_no_limit(result: dict) -> bool:
+    """Whether the port has no limit on a pattern's length, and read a line that states one
+    without it: its answer stands for every line no length refuses."""
+    return result.get("lim") is False
+
+
 def is_logged(v) -> bool:
     return isinstance(v, list) and isinstance(v[0], bool)
 
@@ -190,6 +196,9 @@ def main() -> None:
             continue
         if a.get("encodingProblem") or b.get("encodingProblem"):
             kinds["encoding"].append(cid)
+        if (has_no_limit(a) or has_no_limit(b)) and {a["r"], b["r"]} & {"con", "opt"}:
+            stats["not compared: a port has no limit on a pattern's length"] += 1
+            continue
         stats[f"{family}:{a['r']}"] += 1
         if a["r"] != b["r"]:
             kinds[f"verdict {a['r']}/{b['r']}"].append(cid)
@@ -202,6 +211,15 @@ def main() -> None:
                     kinds[f"refusal field {field}"].append(cid)
             if not a["po"] or not b["po"]:
                 kinds["pattern does not round-trip"].append(cid)
+        elif a["r"] == "con":
+            stats["refusals of a length"] += 1
+            for field in ("c", "d", "msg", "po"):
+                if a[field] != b[field]:
+                    kinds[f"length refusal field {field}"].append(cid)
+            if not a["po"] or not b["po"]:
+                kinds["pattern does not round-trip"].append(cid)
+        elif a["r"] == "opt":
+            stats["options refused"] += 1
         else:
             stats["accepted"] += 1
             stats["inputs"] += len(a["m"])

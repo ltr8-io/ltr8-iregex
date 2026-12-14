@@ -7,7 +7,8 @@ import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
 const [libPath, corpus, outPath, shardArg, countArg] = process.argv.slice(2);
-const { parseIRegex, IRegexSyntaxError } = await import(pathToFileURL(libPath).href);
+// The last two are undefined in a port that has no limit on a pattern's length.
+const { parseIRegex, IRegexSyntaxError, iregexParser, IRegexConstraintError } = await import(pathToFileURL(libPath).href);
 const shard = Number(shardArg ?? 0);
 const count = Number(countArg ?? 1);
 
@@ -63,6 +64,28 @@ function makeSource(spec) {
   throw new Error(`no source ${spec.kind}`);
 }
 
+// The options of a corpus line, by the port's names.
+const OPTIONS = { min_length: 'minLength', max_length: 'maxLength' };
+
+// The pattern read as the line asks, or the result of one refused for its length or its options.
+function parse(pattern, src, o, r) {
+  const named = Object.entries(o ?? {}).map(([key, value]) => [OPTIONS[key], value]);
+  if (o !== undefined && iregexParser === undefined) r.lim = false;
+  if (named.length === 0 || iregexParser === undefined) {
+    return src === undefined ? parseIRegex(pattern) : parseIRegex(pattern, src);
+  }
+  if (src !== undefined) named.push(['generalCategory', src]);
+  let parser;
+  try {
+    parser = iregexParser(Object.fromEntries(named));
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
+    r.r = 'opt';
+    return undefined;
+  }
+  return parser.parse(pattern);
+}
+
 function same(a, b) {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
@@ -81,14 +104,19 @@ for await (const line of rl) {
   if (!same(toCps(pattern), c.p)) r.encodingProblem = true;
   let rx;
   try {
-    const src = makeSource(c.src);
-    rx = src === undefined ? parseIRegex(pattern) : parseIRegex(pattern, src);
+    rx = parse(pattern, makeSource(c.src), c.o, r);
   } catch (e) {
     if (e instanceof IRegexSyntaxError) {
       Object.assign(r, { r: 'ref', d: e.description, pos: e.position, msg: e.message, po: e.pattern === pattern });
+    } else if (IRegexConstraintError !== undefined && e instanceof IRegexConstraintError) {
+      Object.assign(r, { r: 'con', c: e.constraint, d: e.description, msg: e.message, po: e.pattern === pattern });
     } else {
       Object.assign(r, { r: 'crash', x: `${e?.name}: ${e?.message}`.slice(0, 500) });
     }
+    if (!out.write(JSON.stringify(r) + '\n')) await new Promise((res) => out.once('drain', res));
+    continue;
+  }
+  if (r.r === 'opt') {
     if (!out.write(JSON.stringify(r) + '\n')) await new Promise((res) => out.once('drain', res));
     continue;
   }
