@@ -2,9 +2,9 @@
 
 usage: derive.py CORPUS.jsonl OUTDIR
 
-- ``calllog.jsonl``: each case whose pattern names a category (bar the badsource, host and limits
-  families), judged by a source that logs each code point it is asked about, so that the runners
-  are compared on the questions they put to the source, in order, as well as on the verdict.
+- ``calllog.jsonl``: each case whose pattern names a category (bar the badsource, host, limits and
+  lengths families), judged by a source that logs each code point it is asked about, so that the
+  runners are compared on the questions they put to the source, in order, as well as on the verdict.
 - ``padded.jsonl``: a third of the grammar, mutated, shortcut-copy, shortcut-negclass and category
   cases, the pattern ``p`` rewritten ``(p)(|){600}``, whose program is too long for a bit-set
   matcher, so that every port's thread-list path judges them; with the logging source.
@@ -18,6 +18,8 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+
+from common import raised
 
 SUFFIX = [ord(c) for c in ")(|){600}"]
 PADDED = {"grammar", "mutated", "shortcut-copy", "shortcut-negclass", "category"}
@@ -37,7 +39,7 @@ def main() -> None:
             family, p = case["f"], case["p"]
             if (
                 family not in ("badsource", "host")
-                and not family.startswith("limits")
+                and not family.startswith(("limits", "lengths"))
                 and 0x7B in p
                 and (0x70 in p or 0x50 in p)
                 and 0x5C in p
@@ -47,6 +49,10 @@ def main() -> None:
                 counts["calllog"] += 1
             if family in PADDED and case["id"] % 3 == 0:
                 derived = dict(case, p=[ord("("), *p, *SUFFIX], src={"kind": "log"})
+                # Longer than the case it is drawn from, so perhaps past the default limit.
+                options = raised(derived["p"])
+                if options is not None:
+                    derived["o"] = options
                 derived["f"] = "padded-" + family
                 padded.write(json.dumps(derived, separators=(",", ":")) + "\n")
                 if counts["padded"] % 2 == 0:

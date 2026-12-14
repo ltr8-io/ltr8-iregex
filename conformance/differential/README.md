@@ -19,6 +19,8 @@ For each pattern, the harness compares:
 - whether the port accepts or refuses it;
 - for a refusal, the description, the position, the full message, and whether the error's pattern
   is the pattern passed;
+- for a refusal for the pattern's length, the constraint, the description, the full message, and the
+  error's pattern likewise; and whether options make a parser;
 - for an accepted pattern, the verdict on each input;
 - for an error a category source causes during a match, its class and its message;
 - with the logging and counting sources, every code point the source is asked about, in order.
@@ -86,7 +88,14 @@ Each family, with its size in the full corpus and what it aims at:
 - **host** (216): the ports' default sources, at code points whose category the hosts agree on.
   Which code points depends on the hosts in the run; nothing else in the corpus does.
 
-The full corpus is 498,434 patterns with 4,098,636 inputs. Three corpora are derived from it
+- **lengths** (130): patterns at a length limit, one either side of it and past it, by default and
+  set, some wrong in another way too, and options that make no parser. Its patterns beyond ASCII are
+  past the limit, or within it, in every unit a language counts.
+
+A pattern of another family longer than 1,024 octets of UTF-8 is read with a `max_length` of 8,192,
+so that it asks what its family asks.
+
+The full corpus is 498,564 patterns with 4,098,711 inputs. Three corpora are derived from it
 (`derive.py`):
 
 - **calllog**: the 317,445 cases whose pattern names a category, judged by a source that logs each
@@ -176,6 +185,10 @@ ended by a line feed, is one JSON object, whose keys may come in any order:
 - `src`: the category source. Absent, it is the shared source; `"default"`, the port's own
   default, which a runner gets by parsing without passing a source; otherwise an object with a
   `kind`, below.
+- `o`: the options of the pattern's length (`conformance/cases/README.md`, The length of a pattern),
+  an object of none, one or both of `min_length` and `max_length`, each an integer, perhaps
+  negative. Absent or empty, the pattern is parsed stating no length. The generator writes it empty
+  where the default limit is what the case asks.
 
 Every number in a corpus is an integer, and every string is a key or one of the words this section
 names. A reader of the corpus needs objects, arrays, integers and strings, and nothing else of
@@ -247,9 +260,19 @@ Python's `json` and joins the two files by `id`, and a case with no line is a di
   (`str(e)`, `e.message`, `getMessage()`, never with the exception's type before it), and `po`
   whether the error's pattern equals, as a string, the pattern passed. Every port documents its
   position as a code-point index; a runner reports it as it is, and does not convert it.
+- `"con"`: the pattern is refused with the port's constraint error. `c` is its constraint,
+  `MIN_LENGTH` or `MAX_LENGTH`, and `d`, `msg` and `po` are as of `"ref"`.
+- `"opt"`: the line's options make no parser.
 - `"acc"`: the pattern is accepted. `m` holds one entry an input, in order.
 - `"crash"`: parsing threw something else. `x` is its type name, `": "` and its message, cut to
   500 code points. A crash is reported whatever the other side did, so `x` is never compared.
+
+No port has a limit on a pattern's length yet. A runner asks its port whether it has one, by its
+public names. Where it has none, the runner reads the pattern stating no option, and puts
+`"lim": false` in the result of every line that holds `o`. The comparer leaves out a line where one
+side says so and either answers `"con"` or `"opt"`, and its report counts them; it compares every
+other line. When the last port has the limit, `"lim"` goes, from the runners, the comparer and
+`../tools/run_ports.py`.
 
 An entry of `m` is the verdict, `true` or `false`. With a `log` or `count` source, it is
 `[verdict, [code points asked, in order]]`. When the match throws, it is `["E", class, type,
@@ -322,7 +345,8 @@ corpus and 211 times in the derived ones. Every other defect is caught more than
 
 ## The result
 
-The full run found no disagreement between any two ports:
+The full run found no disagreement between any two ports. It was of the corpus before the lengths
+family, 130 patterns, joined it:
 
 ```bash
 python3 conformance/differential/run.py --full \

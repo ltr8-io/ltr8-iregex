@@ -21,9 +21,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "differential"))
 
-from common import CATS29, REGEX_CATEGORIES, hash_cat
+from common import CATS29, DEFAULT_MAX_LENGTH, LONGEST, REGEX_CATEGORIES, hash_cat, raised
 
-from suite import CASES, dump_family, load_stable, text
+from suite import CASES, UNBUILT, dump_family, load_stable, text
 
 # The rules the suite states, as functions.
 
@@ -54,6 +54,19 @@ def message(description: str, pattern: str, position: int) -> str:
         tail = "..." if stop < len(pattern) else ""
         shown = head + show(pattern[start:stop]) + tail
     return f'{description} (at position {position} in "{shown}")'
+
+
+def length_description(constraint: str, limit: int) -> str:
+    if constraint == "MIN_LENGTH":
+        return f"pattern is shorter than the minimum length of {limit}"
+    return f"pattern is longer than the maximum length of {limit}"
+
+
+def length_message(constraint: str, limit: int, pattern: str) -> str:
+    """The message of a refusal for a length: the description and the pattern, one longer than 64
+    code points shown as its first 64 and a mark. It has no position."""
+    shown = show(pattern[:64]) + ("..." if len(pattern) > 64 else "")
+    return f'{length_description(constraint, limit)} (in "{shown}")'
 
 
 def in_category(name: str, leaf: str) -> bool:
@@ -111,25 +124,46 @@ class Family:
         self.cases: list[dict] = []
         self.counts: dict[str, int] = {}
 
-    def _add(self, group: str, pattern: str, shared: bool, outcome: dict) -> None:
+    def _add(self, group: str, pattern: str, outcome: dict, shared=False, options=None) -> None:
+        """``shared`` and ``options`` are the keywords every method below passes on. ``options``
+        are the lengths the pattern is read under, ``{}`` the defaults; absent, the pattern is to
+        be read whatever its length, and is given what it needs."""
         self.counts[group] = self.counts.get(group, 0) + 1
         case: dict = {"id": f"{self.name}.{group}.{self.counts[group]}", "pattern": text(pattern)}
         if shared:
             case["categories"] = "shared"
+        if options is None:
+            options = raised([ord(c) for c in pattern])
+        if options:
+            case["options"] = options
         case.update(outcome)
         self.cases.append(case)
 
-    def acc(self, group, pattern, matches=(), rejects=(), shared=False) -> None:
+    def acc(self, group, pattern, matches=(), rejects=(), **how) -> None:
         accepted = {"matches": [text(s) for s in matches], "rejects": [text(s) for s in rejects]}
-        self._add(group, pattern, shared, {"accepted": accepted})
+        self._add(group, pattern, {"accepted": accepted}, **how)
 
-    def ref(self, group, pattern, description, position, shared=False) -> None:
+    def ref(self, group, pattern, description, position, **how) -> None:
         refused = {
             "description": description,
             "position": position,
             "message": message(description, pattern, position),
         }
-        self._add(group, pattern, shared, {"refused": refused})
+        self._add(group, pattern, {"refused": refused}, **how)
+
+    def length(self, group, pattern, constraint, options, **how) -> None:
+        """A pattern refused for its length, by the option's value or its default."""
+        limit = options.get(constraint.lower(), DEFAULT_MAX_LENGTH)
+        refused = {
+            "constraint": constraint,
+            "description": length_description(constraint, limit),
+            "message": length_message(constraint, limit, pattern),
+        }
+        self._add(group, pattern, {"refused": refused}, options=options, **how)
+
+    def past(self, group, pattern) -> None:
+        """A pattern longer than any port reads, refused under the greatest limit there is."""
+        self.length(group, pattern, "MAX_LENGTH", {"max_length": LONGEST})
 
     def table(self, group, rows) -> None:
         """Rows of ``(pattern, text, verdict)``, as the ports' match tests state them, gathered
@@ -435,19 +469,20 @@ def refusals() -> Family:
         c = chr(cp)
         f.ref("not-shown", f"{c}\\{c}", bad_escape(c), 1)
     # The ports' long patterns: a pattern longer than 64 code points is shown as the 64 about the
-    # position, a cut end marked. The ports' 1,000,000 code points before the escape are 100,000
-    # here, which the message shows alike.
+    # position, a cut end marked. The ports' 1,000,000 code points before the escape are as many as
+    # a pattern may hold, which the message shows alike, and 100,000 of them are past that.
     long_patterns = [
         ("a" * 62 + "\\d", 62),
         ("a" * 63 + "\\d", 63),
         ("\\d" + "b" * 100, 0),
         ("a" * 100 + "\\d" + "b" * 100, 100),
         (SMILE * 100 + "\\d", 100),
-        ("a" * 100_000 + "\\d", 100_000),
     ]
     for pattern, at in long_patterns:
         f.ref("long", pattern, bad_escape("d"), at)
+    f.past("long", "a" * 100_000 + "\\d")
     f.ref("long", "x" * 70 + "a{200000}", EXPANDS, 71)
+    f.ref("long", "a" * (LONGEST - 2) + "\\d", bad_escape("d"), LONGEST - 2)
     # Lengths about 64 and positions about the excerpt's centre and ends.
     filler = "abcdefghijklmnopqrstuvwxyz0123456789"
     for length in [63, 64, 65, 66, 96, 97, 128]:
@@ -646,10 +681,14 @@ def classes() -> Family:
     members = "".join(chr(0x20000 + i) for i in range(1000))
     f.acc("compiled-once", f"([{members}]?){{99999}}", [chr(0x20000) * 3 + chr(0x203E7), ""],
           [chr(0x203E8), "a"])  # fmt: skip
-    # The ports' class of a million members, at 10,000 members, every other code point from
-    # U+10000: the members and the code points between them, at the ends and the middle.
+    # The ports' class of a million members, at 10,000 members, which no port reads, and at 2,000,
+    # every other code point from U+10000: the members and the code points between them, at the
+    # ends and the middle.
     body = "".join(chr(0x10000 + 2 * i) for i in range(10_000))
-    probes = [0x10000, 0x10000 + 2 * 5_000, 0x10000 + 2 * 9_999]
+    f.past("many-members", f"[{body}]")
+    f.past("many-members", f"[^{body}]")
+    body = body[:2_000]
+    probes = [0x10000, 0x10000 + 2 * 1_000, 0x10000 + 2 * 1_999]
     f.acc("many-members", f"[{body}]", [chr(cp) for cp in probes],
           [chr(cp + 1) for cp in probes] + ["a", chr(0xFFFF)])  # fmt: skip
     f.acc("many-members", f"[^{body}]", [chr(cp + 1) for cp in probes] + ["a", chr(0xFFFF)],
@@ -777,7 +816,8 @@ def limits() -> Family:
                     "(()|){99999}"]:  # fmt: skip
         s = "x" if pattern.startswith("x") else ""
         f.acc("nothing-repeated", pattern, [s], ["a"])
-    f.acc("copy-cost", f"({'()' * 100_000}a){{199998}}", ["a" * 199_998], ["a" * 199_997])
+    f.past("copy-cost", f"({'()' * 100_000}a){{199998}}")
+    f.acc("copy-cost", f"({'()' * 4_000}a){{199998}}", ["a" * 199_998], ["a" * 199_997])
     f.acc("matched-at-limit", "a{1,100000}", ["a", "a" * 100_000], ["a" * 100_001, ""])
     # An optional atom whose copy crosses: the choice comes before the atom, so the atom crosses;
     # a quantifier with a minimum crosses after its atoms.
@@ -822,29 +862,138 @@ def limits() -> Family:
     for siblings in [1, 2, 3]:
         f.acc("open-groups", ("(" * d + "a" + ")" * d) * siblings, ["a" * siblings],
               ["a" * (siblings + 1)])  # fmt: skip
-    for depth in [d + 1, 100_000]:
-        f.ref("deep-nest", "(" * depth + "a" + ")" * depth, NESTED, d)
+    f.ref("deep-nest", "(" * (d + 1) + "a" + ")" * (d + 1), NESTED, d)
+    f.past("deep-nest", "(" * 100_000 + "a" + ")" * 100_000)
+    f.ref("deep-nest", "(" * 4_000 + "a" + ")" * 4_000, NESTED, d)
     # Depth counts open groups: closing some frees as many levels.
     f.acc("closed-groups", "(" * 500 + ")" * 500 + "(" * d + ")" * d, [""], ["a"])
     f.ref("closed-groups", "(" * 500 + ")" * 499 + "(" * d + ")" * (d + 1), NESTED, 999 + 999)
     # Many of one construct side by side, each within the expansion limit, and an input it
-    # matches. The ports' tests hold 100,000 of each, for the stack a port takes, which is outside
-    # the suite; 10,000 here keep the verdicts and keep the file small.
+    # matches: 10,000, which no port reads, and as many as a pattern may hold.
     n = 10_000
+    for pattern in ["|" * (n - 1), "a" * n, "(a)" * n, "()" * n, "a?" * (n - 1), "\\." * n,
+                    "\\p{L}" * n, "[" + "\\p{Nd}" * n + "a]", "[" + "b-c" * n + "a]"]:  # fmt: skip
+        f.past("long-run", pattern)
+    n = LONGEST
     runs = [
-        ("|" * (n - 1), ""),
+        ("|" * n, ""),
         ("a" * n, "a" * n),
-        ("(a)" * n, "a" * n),
-        ("()" * n, ""),
-        ("a?" * (n - 1), "a"),
-        ("\\." * n, "." * n),
-        ("\\p{L}" * n, "a" * n),
-        ("[" + "\\p{Nd}" * n + "a]", "a"),
-        ("[" + "b-c" * n + "a]", "a"),
+        ("(a)" * (n // 3), "a" * (n // 3)),
+        ("()" * (n // 2), ""),
+        ("a?" * (n // 2), "a"),
+        ("\\." * (n // 2), "." * (n // 2)),
+        ("\\p{L}" * (n // 5), "a" * (n // 5)),
+        ("[" + "\\p{Nd}" * ((n - 3) // 6) + "a]", "a"),
+        ("[" + "b-c" * ((n - 3) // 3) + "a]", "a"),
     ]
     for pattern, s in runs:
         f.acc("long-run", pattern, [s])
     return f
+
+
+def lengths() -> Family:
+    f = Family(
+        "lengths",
+        "The least and the greatest length of a pattern, by default and set, at each edge and one"
+        " past it, before anything else is asked of the pattern; and the options no parser is made"
+        " with.",
+    )
+    default, most = DEFAULT_MAX_LENGTH, LONGEST
+
+    def edges(group, limit, options) -> None:
+        for n in [limit - 1, limit]:
+            f.acc(group, "a" * n, ["a" * n], ["a" * (n + 1)], options=options)
+        f.length(group, "a" * (limit + 1), "MAX_LENGTH", options)
+
+    # The default, and how far past it makes no difference.
+    edges("default", default, {})
+    for n in [2 * default, most, most + 1]:
+        f.length("default", "a" * n, "MAX_LENGTH", {})
+    # Set higher, to the upper bound, and lower. The empty pattern is an I-Regexp, so a limit of 1
+    # admits two patterns of no test more than one.
+    for limit in [default + 1, 2 * default, most - 1, most, default - 1, 100, 2, 1]:
+        edges("set", limit, {"max_length": limit})
+    f.acc("set", "a" * default, ["a" * default], ["a"], options={"max_length": default})
+    # The least length. 0 is no limit, and the empty pattern is refused under any other.
+    f.acc("least", "", [""], ["a"], options={"min_length": 0})
+    f.length("least", "", "MIN_LENGTH", {"min_length": 1})
+    f.acc("least", "a", ["a"], [""], options={"min_length": 1})
+    for least in [2, 100, default]:
+        f.length("least", "a" * (least - 1), "MIN_LENGTH", {"min_length": least})
+        for n in sorted({least, min(least + 1, default)}):
+            f.acc("least", "a" * n, ["a" * n], ["a"], options={"min_length": least})
+    f.length("least", "a" * (default + 1), "MAX_LENGTH", {"min_length": default})
+    for n in [5, default + 1, most]:
+        exactly = {"min_length": n, "max_length": n}
+        f.length("exactly", "a" * (n - 1), "MIN_LENGTH", exactly)
+        f.acc("exactly", "a" * n, ["a" * n], ["a"], options=exactly)
+        f.length("exactly", "a" * (n + 1), "MAX_LENGTH", exactly)
+    # A pattern of a refused length is refused for that, whatever else is wrong with it: no
+    # I-Regexp, past the expansion limit, nested too deeply. At the limit it is refused for what is
+    # wrong.
+    faults = [
+        ("\\d", "", bad_escape("d"), 0),
+        ("", "\\d", bad_escape("d"), None),
+        ("", "(", OPEN, None),
+        ("a{200000}", "", EXPANDS, 1),
+        ("", "a{200000}", EXPANDS, None),
+        ("(" * 1001, "", NESTED, 1000),
+    ]
+    for before, after, description, at in faults:
+        n = default - len(before) - len(after)
+        # A fault at the end stands where its filler stops, and a quantifier one after its atom.
+        place = at if at is not None else n + (description == EXPANDS)
+        f.ref("judged-first", before + "a" * n + after, description, place, options={})
+        longer = before + "a" * (n + 1) + after
+        f.length("judged-first", longer, "MAX_LENGTH", {})
+    for pattern, description, at in [(")", CLOSE, 0), ("\\d", bad_escape("d"), 0), ("(", OPEN, 0)]:
+        n = len(pattern)
+        f.length("judged-first", pattern, "MIN_LENGTH", {"min_length": n + 1})
+        f.ref("judged-first", pattern, description, at, options={"min_length": n})
+    # The limit on what a pattern expands to is another, and is not raised with this one.
+    f.acc("expansion", "a{199999}", [], ["a"], options={"max_length": 9})
+    f.ref("expansion", "a{200000}", EXPANDS, 1, options={"max_length": most})
+    # An option beside a category source.
+    f.acc("categories", "\\p{Lu}", [chr(next_of("Lu"))], [chr(next_of("Ll"))], shared=True,
+          options={"max_length": 6})  # fmt: skip
+    f.length("categories", "\\p{Lu}", "MAX_LENGTH", {"max_length": 5}, shared=True)
+    f.length("categories", "\\p{Lu}", "MIN_LENGTH", {"min_length": 7}, shared=True)
+    # A pattern beyond ASCII is past a limit however a language counts it, or within it however.
+    f.acc("beyond-ascii", SMILE * (default // 4), [SMILE * (default // 4)], [SMILE], options={})
+    f.length("beyond-ascii", SMILE * (default + 1), "MAX_LENGTH", {})
+    f.length("beyond-ascii", SMILE * 2, "MIN_LENGTH", {"min_length": 9})
+    f.acc("beyond-ascii", SMILE * 9, [SMILE * 9], [SMILE], options={"min_length": 9})
+    # The message shows 64 code points at most, from the pattern's start, escaped as every message
+    # shows them.
+    for n in [63, 64, 65, 99]:
+        f.length("message", "a" * (n - 1) + "b", "MIN_LENGTH", {"min_length": 100})
+    starts = [
+        '"',
+        "\\",
+        "\n\u0085",
+        "\u2028\u202e",
+        "\ud800",
+        SMILE * 64 + "a",
+        "b" * 63 + "\u0000",
+    ]
+    for start in starts:
+        pattern = start + "a" * (default + 1 - len(start))
+        f.length("message", pattern, "MAX_LENGTH", {})
+    # Options that admit no pattern, or that state no length the library reads.
+    for least, limit in [
+        (None, 0), (None, -1), (None, most + 1), (None, 2**31 - 1), (None, -(2**31)),
+        (-1, None), (-(2**31), None), (default + 1, None), (2**31 - 1, None),
+        (2, 1), (most + 1, most), (most + 1, most + 1), (default + 1, default), (0, 0), (-1, -1),
+    ]:  # fmt: skip
+        options = {"min_length": least, "max_length": limit}
+        options = {key: value for key, value in options.items() if value is not None}
+        f._add("no-parser", "a", {"refused": dict(UNBUILT)}, options=options)
+    return f
+
+
+def next_of(leaf: str) -> int:
+    """The first code point the shared source gives the category ``leaf``."""
+    return next(cp for cp in range(0x110000) if hash_cat(cp) == leaf)
 
 
 def shared_samples() -> dict[str, list[int]]:
@@ -1045,7 +1194,7 @@ FROM_PORTS = {
 }  # fmt: skip
 """The groups carried from the ports' tests and READMEs, by family; the others are the suite's."""
 
-FAMILIES = [grammar, refusals, classes, quantifiers, limits, categories_shared,
+FAMILIES = [grammar, refusals, classes, quantifiers, limits, lengths, categories_shared,
             categories_default, code_points]  # fmt: skip
 
 

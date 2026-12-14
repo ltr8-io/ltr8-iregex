@@ -69,6 +69,29 @@ def hash_cat(cp: int) -> str:
     return CATS29[(cp * 7919 + cp // 13) % 29]
 
 
+DEFAULT_MAX_LENGTH = 1024
+"""The longest pattern a port reads where its caller names no other."""
+
+LONGEST = 8192
+"""The greatest ``max_length`` a caller may name."""
+
+
+def octets(cps: list[int]) -> int:
+    """The length of a text in UTF-8, a lone surrogate at three octets: the most any language
+    counts of it, as its code points are the least."""
+    return sum(1 if c < 0x80 else 2 if c < 0x800 else 3 if c < 0x10000 else 4 for c in cps)
+
+
+def raised(cps: list[int]) -> dict | None:
+    """The options under which every port reads a pattern whatever its language counts: none for
+    one the default admits, else the greatest ``max_length``. A pattern past that is refused by
+    every port, so a corpus that means to ask anything else of it is at fault."""
+    length = octets(cps)
+    if length > LONGEST:
+        raise ValueError(f"a pattern of {length} octets is past {LONGEST}, and no port reads it")
+    return {"max_length": LONGEST} if length > DEFAULT_MAX_LENGTH else None
+
+
 def is_high(c: int) -> bool:
     return 0xD800 <= c <= 0xDBFF
 

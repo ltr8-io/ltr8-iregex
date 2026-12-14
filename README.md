@@ -61,7 +61,7 @@ The conformance suite is kept here, under [`conformance/`](conformance/). Its ca
 every port must answer as stated: whether each pattern is refused, at which position and with which
 description and message, and which inputs it matches. They define conformance: a port at project
 version `X.Y.Z` passes every case as this repository holds them at the tag `vX.Y.Z`. Their
-[README](conformance/cases/README.md) says how a port reads and judges them. There are 15,916 cases:
+[README](conformance/cases/README.md) says how a port reads and judges them. There are 16,035 cases:
 written from the ports' tests and RFC 9485, drawn from the differential generator, and converted
 from the samples of [Quamina](https://github.com/timbray/quamina), another implementation of
 I-Regexp.

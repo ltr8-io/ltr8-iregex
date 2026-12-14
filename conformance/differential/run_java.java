@@ -19,6 +19,7 @@ import io.ltr8.iregex.IRegexSyntaxException;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Writer;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,6 +63,15 @@ final class RunJava {
     private static final List<String> BAD_TYPES =
             List.of("number", "null", "object", "bool", "undefined", "array");
 
+    /**
+     * The refusal of a pattern's length, or null in a port that has no limit on one. The parser of options and this
+     * are reached by reflection, so that the runner compiles against such a port.
+     */
+    private static final Class<?> CONSTRAINT = constraintException();
+
+    /** The options of a corpus line, by the port's names. */
+    private static final Map<String, String> OPTIONS = Map.of("min_length", "minLength", "max_length", "maxLength");
+
     /** The code points the logging and counting sources were asked about, for the current input. */
     private static final List<Integer> LOG = new ArrayList<>();
 
@@ -74,7 +84,61 @@ final class RunJava {
         }
     }
 
+    /** What a builder refuses: options no parser is made with. */
+    static final class NoParser extends Exception {
+        private static final long serialVersionUID = 1L;
+    }
+
     private RunJava() {
+    }
+
+    private static Class<?> constraintException() {
+        try {
+            return Class.forName("io.ltr8.iregex.IRegexConstraintException");
+        } catch (ClassNotFoundException e) {
+            return null;
+        }
+    }
+
+    /** Calls a public method, throwing what it throws. */
+    private static Object call(Object target, Class<?> type, String name, Class<?>[] types, Object... arguments)
+            throws Throwable {
+        try {
+            return type.getMethod(name, types).invoke(target, arguments);
+        } catch (InvocationTargetException e) {
+            throw e.getCause();
+        }
+    }
+
+    private static IRegex parse(String pattern, IntUnaryOperator source, Map<?, ?> options) throws Throwable {
+        if (CONSTRAINT == null || options == null || options.isEmpty()) {
+            return source == null ? IRegex.parse(pattern) : IRegex.parse(pattern, source);
+        }
+        Object parser;
+        try {
+            Object builder = call(null, IRegex.class, "parser", new Class<?>[0]);
+            Class<?> type = builder.getClass();
+            if (source != null) {
+                call(builder, type, "generalCategory", new Class<?>[] {IntUnaryOperator.class}, source);
+            }
+            for (Map.Entry<?, ?> option : options.entrySet()) {
+                int length = Math.toIntExact((Long) option.getValue());
+                call(builder, type, OPTIONS.get(option.getKey()), new Class<?>[] {int.class}, length);
+            }
+            parser = call(builder, type, "build", new Class<?>[0]);
+        } catch (IllegalArgumentException e) {
+            throw new NoParser();
+        }
+        return (IRegex) call(parser, parser.getClass(), "parse", new Class<?>[] {String.class}, pattern);
+    }
+
+    /** What a refusal of a length answers through one of its accessors. */
+    private static String said(Throwable refusal, String name) {
+        try {
+            return call(refusal, CONSTRAINT, name, new Class<?>[0]).toString();
+        } catch (Throwable e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     // In a long: cp * 7919 overflows an int above U+4234D.
@@ -179,11 +243,17 @@ final class RunJava {
         Object src = c.get("src");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", c.get("id"));
+        if (c.containsKey("o") && CONSTRAINT == null) {
+            out.put("lim", false);
+        }
         boolean encodingProblem = !readsBack(pattern, p);
         IRegex rx;
         try {
             IntUnaryOperator source = source(src);
-            rx = source == null ? IRegex.parse(pattern) : IRegex.parse(pattern, source);
+            rx = parse(pattern, source, (Map<?, ?>) c.get("o"));
+        } catch (NoParser e) {
+            out.put("r", "opt");
+            return finish(out, encodingProblem);
         } catch (IRegexSyntaxException e) {
             out.put("r", "ref");
             out.put("d", e.description());
@@ -192,6 +262,14 @@ final class RunJava {
             out.put("po", e.pattern().equals(pattern));
             return finish(out, encodingProblem);
         } catch (Throwable e) {
+            if (CONSTRAINT != null && CONSTRAINT.isInstance(e)) {
+                out.put("r", "con");
+                out.put("c", said(e, "constraint"));
+                out.put("d", said(e, "description"));
+                out.put("msg", e.getMessage());
+                out.put("po", said(e, "pattern").equals(pattern));
+                return finish(out, encodingProblem);
+            }
             out.put("r", "crash");
             out.put("x", cut(e.getClass().getSimpleName() + ": " + e.getMessage(), 500));
             return finish(out, encodingProblem);

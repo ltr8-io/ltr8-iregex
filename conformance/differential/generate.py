@@ -1,7 +1,8 @@
 """Generates a corpus: one case per line, patterns and inputs as arrays of code points.
 
-A case is ``{"id", "f": family, "p": [cp...], "in": [[cp...]...], "src": spec}``; a case without
-``src`` is judged by the shared source (``common.hash_cat``). README.md gives the format.
+A case is ``{"id", "f": family, "p": [cp...], "in": [[cp...]...], "src": spec, "o": options}``; a
+case without ``src`` is judged by the shared source (``common.hash_cat``), and ``o`` holds the
+lengths a pattern is read under. README.md gives the format.
 
 usage: generate.py OUT.jsonl [--scale S] [--fixed-stride K] [--stable STABLE.json]
 
@@ -18,7 +19,15 @@ import random
 import sys
 from pathlib import Path
 
-from common import CATS29, REGEX_CATEGORIES, hash_cat, sanitize
+from common import (
+    CATS29,
+    DEFAULT_MAX_LENGTH,
+    LONGEST,
+    REGEX_CATEGORIES,
+    hash_cat,
+    raised,
+    sanitize,
+)
 
 # fmt: off
 # The tables of code points and patterns below are kept dense on purpose: one per line, they
@@ -413,7 +422,11 @@ RANDOM_FAMILIES = {"grammar", "mutated", "truncated", "random"}
 FIXED_STRIDE = 1
 
 
-def emit(family: str, pattern: list[int], inputs: list[list[int]] = (), src=None) -> None:
+def emit(
+    family: str, pattern: list[int], inputs: list[list[int]] = (), src=None, options=None
+) -> None:
+    """Writes a case. ``options`` are the lengths its pattern is read under, ``{}`` the defaults;
+    absent, the pattern is to be read whatever its length, and is given what it needs."""
     global NEXT_ID
     SEEN[family] = SEEN.get(family, 0) + 1
     if family not in RANDOM_FAMILIES and (SEEN[family] - 1) % FIXED_STRIDE:
@@ -422,6 +435,10 @@ def emit(family: str, pattern: list[int], inputs: list[list[int]] = (), src=None
     rec = {"id": NEXT_ID, "f": family, "p": pattern, "in": [sanitize(s) for s in inputs]}
     if src is not None:
         rec["src"] = src
+    if options is None:
+        options = raised(pattern)
+    if options is not None:
+        rec["o"] = options
     OUT.write(json.dumps(rec, separators=(",", ":")) + "\n")
     NEXT_ID += 1
     COUNTS[family] = COUNTS.get(family, 0) + 1
@@ -863,6 +880,39 @@ def fam_optional_limits():
                     emit("limits-optional", s2c(w % (fmt % k)), [[], s2c("ab")])
 
 
+def fam_lengths():
+    """Patterns at a length limit and past it, by default and set, well formed and not, and
+    options no parser is made with. Each is refused or read alike whatever a port counts: one
+    beyond ASCII is past the limit in code points, or within it in UTF-8."""
+    low, high = DEFAULT_MAX_LENGTH, LONGEST
+    for options, edge in [({}, low), ({"max_length": 1}, 1), ({"max_length": 64}, 64),
+                          ({"max_length": high}, high)]:  # fmt: skip
+        for n in sorted({edge - 1, edge, edge + 1, 2 * edge}):
+            emit("lengths", s2c("a" * n), [s2c("a" * min(n, 600)), []], options=options)
+            emit("lengths", s2c(")" + "a" * (n - 1)), options=options)
+            if n > 9:
+                emit("lengths", s2c("a" * (n - 9) + "a{200000}"), options=options)
+                emit("lengths", s2c("(" * n), options=options)
+    for n, size in [(low // 4, 4), (low + 1, 4), (low // 3, 3), (low + 1, 3)]:
+        c = {3: 0x2028, 4: 0x1F600}[size]
+        emit("lengths", [c] * n, [[c] * n], options={})
+    emit("lengths", [0xD800] * (low + 1), options={})
+    for least in (0, 1, 2, 63, 64, 65, 100):
+        for n in sorted({0, 1, max(least - 1, 0), least, least + 1}):
+            emit("lengths", s2c("a" * n), [s2c("a" * n)], options={"min_length": least})
+            emit("lengths", s2c(("\\" + "d" * n)[:n]), options={"min_length": least})
+    emit("lengths", [0x1F600] * 3, options={"min_length": 13})
+    for least, most in [(None, 0), (None, -1), (None, high + 1), (-1, None), (low + 1, None),
+                        (2, 1), (high + 1, high), (low + 1, low + 1), (low, None), (1, 1),
+                        (high, high), (0, high)]:  # fmt: skip
+        options = {}
+        if least is not None:
+            options["min_length"] = least
+        if most is not None:
+            options["max_length"] = most
+        emit("lengths", s2c("a"), [s2c("a")], options=options)
+
+
 def main():
     global OUT, FIXED_STRIDE
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -891,6 +941,7 @@ def main():
         if stable:
             fam_host(stable)
         fam_optional_limits()
+        fam_lengths()
     json.dump(COUNTS, sys.stderr, indent=1)
     print(file=sys.stderr)
     print("total", NEXT_ID, file=sys.stderr)

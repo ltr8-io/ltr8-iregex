@@ -12,9 +12,10 @@ import random
 import sys
 import unicodedata
 
-from common import PYTHON_SRC, hash_cat
+from common import LONGEST, PYTHON_SRC, hash_cat
 
 sys.path.insert(0, str(PYTHON_SRC))
+import ltr8.iregex
 from ltr8.iregex import IRegexSyntaxError, parse_iregex
 
 HEAVY = "\\()[]{}|*+?.-^,pP0123456789aLuNdC}{"
@@ -38,6 +39,10 @@ def depth() -> int:
     return n
 
 
+# The longest a probe makes is 6,000 and 1,010 groups. A port that has no limit takes no option.
+LENGTHS = {"max_length": LONGEST} if hasattr(ltr8.iregex, "IRegexConstraintError") else {}
+
+
 def main() -> None:
     count, seed = int(sys.argv[1]), int(sys.argv[2])
     r = random.Random(seed)
@@ -45,17 +50,13 @@ def main() -> None:
     stats = {"patterns": 0, "accepted": 0, "refused": 0, "inputs": 0, "bad": 0}
     sources = [lambda ch: hash_cat(ord(ch)), unicodedata.category]
     for k in range(count):
-        n = (
-            r.choice([0, 1, 2, 3, 5, 8, 13, 21, 40])
-            if k % 1000
-            else r.choice([5000, 30000, 100000])
-        )
+        n = r.choice([0, 1, 2, 3, 5, 8, 13, 21, 40]) if k % 1000 else r.choice([1000, 3000, 6000])
         pattern = "".join(rand_char(r) for _ in range(n))
         if k % 1000 == 1:
             pattern = "(" * r.randint(990, 1010) + pattern + ")" * r.randint(990, 1010)
         stats["patterns"] += 1
         try:
-            rx = parse_iregex(pattern, sources[k % 2])
+            rx = parse_iregex(pattern, sources[k % 2], **LENGTHS)
         except IRegexSyntaxError:
             stats["refused"] += 1
             continue

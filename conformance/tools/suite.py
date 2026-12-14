@@ -18,9 +18,12 @@ DIFFERENTIAL = CONFORMANCE / "differential"
 STABLE = HERE / "stable-categories.json"
 
 # Each in the order the README lists the keys, which is the order a file writes them in.
-CASE_KEYS = ("id", "pattern", "categories", "refused", "accepted")
+CASE_KEYS = ("id", "pattern", "categories", "options", "refused", "accepted")
 FILE_KEYS = ("family", "about", "cases")
 REFUSED_KEYS = ("description", "position", "message")
+OPTION_KEYS = ("min_length", "max_length")
+UNBUILT = {"options": True}
+"""What ``refused`` is where the options make no parser."""
 ACCEPTED_KEYS = ("matches", "rejects")
 
 
