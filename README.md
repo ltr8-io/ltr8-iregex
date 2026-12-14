@@ -43,7 +43,8 @@ its ecosystem spells one, and claims no alignment with the other ports. A new po
 current project version, once it passes the suite. The conformance suite at project version
 `X.Y.Z` is this repository at the tag `vX.Y.Z`.
 
-The project version is 1.0.0, released by every port. The next is 1.0.1.
+The project version is 1.0.0, released by every port. The next has no number until the owner agrees
+that it is ready to be released.
 
 | Port | Released | On `main`, for the next version |
 |---|---|---|
