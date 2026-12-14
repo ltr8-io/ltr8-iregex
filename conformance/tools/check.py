@@ -11,8 +11,8 @@ name and each id is of the form ``FAMILY.NAME`` of that family; that ids are uni
 suite; that a text value is an array exactly when it holds a lone
 surrogate, and never a high surrogate directly before a low one; that each message is what the
 README's rule makes of its description, pattern and position; that a case is refused for a length
-exactly where the README's rule refuses it, with the rule's description and message, and turns on no
-one language's count of a length; that a case judged by a port's
+exactly where the README's rule refuses it, its length counted in bytes of UTF-8, with the rule's
+description and message; that a case judged by a port's
 default source depends on no code point outside the stable set (``stable-categories.json``); that
 the hand-made families are as ``write_cases.py`` writes them; and that the README's table of
 families gives each file's count. With hosts named, it also asks each for every code point's
@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "differential"))
 
-from common import DEFAULT_MAX_LENGTH, LONGEST, octets
+from common import DEFAULT_MAX_LENGTH, LONGEST, utf8_length
 
 import stable
 import write_cases
@@ -87,29 +87,21 @@ def text_fault(value) -> str | None:
     return None
 
 
-def length_refusal(pattern: list[int], options: dict) -> dict | str | None:
+def length_refusal(pattern: list[int], options: dict) -> dict | None:
     """What the README says the lengths do to a pattern: ``refused`` where one refuses it or no
-    parser is made, None where they admit it, and, where it turns on what a language counts, a
-    string saying so."""
+    parser is made, None where they admit it."""
     least, most = options.get("min_length", 0), options.get("max_length", DEFAULT_MAX_LENGTH)
     if least < 0 or not 1 <= most <= LONGEST or least > most:
         return UNBUILT
-    # Every count a language makes of a text is between these two.
-    fewest, greatest = len(pattern), octets(pattern)
-    shown = "".join(map(chr, pattern))
-    for constraint, limit, few, great in [
-        ("MIN_LENGTH", least, fewest < least, greatest < least),
-        ("MAX_LENGTH", most, fewest > most, greatest > most),
-    ]:
-        if few != great:
-            return f"whether its length is within {limit} turns on what a language counts"
-        if few:
-            return {
-                "constraint": constraint,
-                "description": write_cases.length_description(constraint, limit),
-                "message": write_cases.length_message(constraint, limit, shown),
-            }
-    return None
+    length = utf8_length(pattern)
+    if least <= length <= most:
+        return None
+    constraint, limit = ("MIN_LENGTH", least) if length < least else ("MAX_LENGTH", most)
+    return {
+        "constraint": constraint,
+        "description": write_cases.length_description(constraint, limit),
+        "message": write_cases.length_message(constraint, limit, "".join(map(chr, pattern))),
+    }
 
 
 def options_fault(options) -> str | None:
@@ -158,9 +150,6 @@ def check_case(case, family: str, stable_category, faults: list[str]) -> None:
     expected = length_refusal(pattern, case.get("options", {}))
     refused = case.get("refused")
     stated = refused if isinstance(refused, dict) and "position" not in refused else None
-    if isinstance(expected, str):
-        faults.append(f"{where}: {expected}")
-        return
     if stated != expected or (stated and list(stated) != [*expected]):
         faults.append(f"{where}: the lengths make it {expected}, in that order, not {stated}")
         return

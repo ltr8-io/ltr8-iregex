@@ -882,8 +882,8 @@ def fam_optional_limits():
 
 def fam_lengths():
     """Patterns at a length limit and past it, by default and set, well formed and not, and
-    options no parser is made with. Each is refused or read alike whatever a port counts: one
-    beyond ASCII is past the limit in code points, or within it in UTF-8."""
+    options no parser is made with. Those beyond ASCII stand at the limit's edges in bytes of
+    UTF-8, where a count of code points or of UTF-16 units admits more."""
     low, high = DEFAULT_MAX_LENGTH, LONGEST
     for options, edge in [({}, low), ({"max_length": 1}, 1), ({"max_length": 64}, 64),
                           ({"max_length": high}, high)]:  # fmt: skip
@@ -897,6 +897,15 @@ def fam_lengths():
         c = {3: 0x2028, 4: 0x1F600}[size]
         emit("lengths", [c] * n, [[c] * n], options={})
     emit("lengths", [0xD800] * (low + 1), options={})
+    for options, edge in [({}, low), ({"max_length": 64}, 64), ({"max_length": high}, high)]:
+        for c, size in [(0xE9, 2), (0x20AC, 3), (0x1F600, 4), (0xDC00, 3)]:
+            for k in (edge // size, edge // size - 1):
+                for n in (edge - 1, edge, edge + 1):
+                    pattern = [c] * k + [0x61] * (n - k * size)
+                    if n >= k * size:
+                        emit("lengths", pattern, [pattern[:600]], options=options)
+                        least = {"min_length": edge, "max_length": high}
+                        emit("lengths", pattern, [pattern[:600]], options=least)
     for least in (0, 1, 2, 63, 64, 65, 100):
         for n in sorted({0, 1, max(least - 1, 0), least, least + 1}):
             emit("lengths", s2c("a" * n), [s2c("a" * n)], options={"min_length": least})

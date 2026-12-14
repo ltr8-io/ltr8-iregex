@@ -9,8 +9,7 @@ comparer prints in each report, so that a run expects that difference, between t
 names, and nothing else. An entry and its allowance are added, changed or removed in one change.
 
 Every port refuses the same patterns at the same position, with the same description and message,
-and matches the same strings. Nothing below changes a refusal, but for a pattern beyond ASCII that
-is near the limit on its length (What a length counts, below), nor a match judged by a source the
+and matches the same strings. Nothing below changes a refusal, nor a match judged by a source the
 caller passes that answers well; where the caller passes none, a category is the host's, and its
 Unicode data is the one difference that changes a match (The host's Unicode data, below).
 
@@ -68,7 +67,7 @@ The comparer compares only the code point each message names, and checks the Jav
 against the `int` its runner answered (`common.java_bad_answer`). Between the Java and each other
 port.
 
-## Two the comparison keeps out
+## One the comparison keeps out
 
 ### The host's Unicode data
 
@@ -91,25 +90,6 @@ allowance admits it; the suite and the harness keep it out, each its own way:
 
 Every other case of either uses a source that answers by arithmetic, the same everywhere. A caller
 who needs two hosts to agree passes both the same source.
-
-### What a length counts
-
-The limit on a pattern's length counts the pattern as the port is given it, in the unit its
-language counts a string in: UTF-16 code units in the Java (`length()`) and the TypeScript
-(`.length`), code points in the Python (`len`). A caller checks a length with the same call, and no
-port counts through a pattern to judge it.
-
-This changes answers beyond ASCII. A supplementary character is two in the Java and the TypeScript
-and one in the Python, so 600 of them are 1,200 in those, past the default limit, and 600 in the
-Python, within it. Such a pattern is refused for its length in one port and read in another, or,
-under a `min_length`, the reverse. It is at most twice as long in one count as in another, and a
-pattern of ASCII, or of the Basic Multilingual Plane, is the same length in all three. A port in a
-language that counts octets would part sooner.
-
-No allowance admits it; the suite and the harness keep it out. Every pattern of either that a limit
-judges is within it, or past it, both in code points and in octets of UTF-8, and so in every count
-between (`conformance/tools/check.py`, `common.raised`). The same is so of the number a message
-names: it is the option's, and never the pattern's own length.
 
 ## Ones that change no answer
 
@@ -138,6 +118,10 @@ names: it is the option's, and never the pattern's own length.
   pattern, so its pickle carries what reads a pattern longer than the default again. Its `repr` is
   the call that reads the pattern under the defaults, and shows no option, as it shows no source.
   The Java and the TypeScript have neither.
+- **How a length is counted.** It is in bytes of UTF-8 in every port, and one answer. The Java's and
+  the TypeScript's strings are UTF-16 and the Python's are code points, so each has its own bounds
+  that spare it a count (`conformance/cases/README.md`, The length of a pattern), and no caller
+  finds a length with `length()`, `.length` or `len` but for a pattern of ASCII.
 - **The constraint error's class.** `IRegexConstraintException` extends `IllegalArgumentException`
   in the Java, `IRegexConstraintError` extends `RangeError` in the TypeScript, and is a `ValueError`
   in the Python: each the language's own for a value outside what is allowed. Its constraint,
@@ -157,7 +141,8 @@ names: it is the option's, and never the pattern's own length.
   `string`; the Python's a `str`. A Python `str` may hold a high surrogate followed by a low one as
   two code points, which a UTF-16 string cannot tell from the supplementary character they encode;
   the Python takes them as two lone surrogates, so such an input matches nothing and such a pattern
-  is refused, as each lone surrogate is in every port.
+  is refused, as each lone surrogate is in every port. They count six bytes of a pattern's length,
+  three each, where the character counts four.
 - **A caller's error.** The Java refuses a `null` argument with a `NullPointerException` naming the
   argument. The Python refuses a pattern or an input that is not a `str`, and a source that cannot
   be called, with a `TypeError`. The TypeScript checks no argument's type at run time: its

@@ -11,11 +11,11 @@ language's idiom.
 2. **What the port is written to.** RFC 9485, and the conformance suite: the cases of
    [`conformance/cases/`](../conformance/cases/) and the contract of their
    [README](../conformance/cases/README.md), which state what the RFC leaves to an implementation
-   and the project has settled: a pattern at most 1,024 long unless the caller says otherwise, the
-   expansion limit of 200,000 instructions, groups nested at most 1,000 deep, the position and the
-   wording of every refusal, `Cs` refused, an input holding a lone surrogate matching nothing. No
-   port is the reference. The existing ports are read for how each
-   answers in its idiom: their READMEs, their `CLAUDE.md` and their tests.
+   and the project has settled: a pattern of at most 1,024 bytes of UTF-8 unless the caller says
+   otherwise, the expansion limit of 200,000 instructions, groups nested at most 1,000 deep, the
+   position and the wording of every refusal, `Cs` refused, an input holding a lone surrogate
+   matching nothing. No port is the reference. The existing ports are read for how each answers in
+   its idiom: their READMEs, their `CLAUDE.md` and their tests.
 3. **What the host answers.** Whether the platform gives a code point's General_Category, from
    which Unicode version, and on which runtimes. The port answers `\p{..}` from its host unless the
    caller passes a source, and carries no table. The oldest runtime it admits, and its Unicode

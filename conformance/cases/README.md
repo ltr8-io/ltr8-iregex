@@ -118,11 +118,13 @@ and reports 0 skipped.
 ## The length of a pattern
 
 RFC 9485 gives a pattern no greatest length. The limit is this library's, and these are its rules.
+**A length is the pattern's in UTF-8, in bytes, in every language**, so that every port refuses the
+same patterns.
 
 | Option | Admits | Default |
 |---|---|---|
-| `min_length` | a pattern of at least this length, 0 or more | 0, which is every length |
-| `max_length` | a pattern of at most this length, 1 to 8,192 | 1,024 |
+| `min_length` | a pattern of at least this many bytes, 0 or more | 0, which is every length |
+| `max_length` | a pattern of at most this many bytes, 1 to 8,192 | 1,024 |
 
 The options make no parser where `min_length` is below 0, where `max_length` is below 1 or above
 8,192, or where `min_length` is above `max_length`, set or by default: a `min_length` of 1,025 takes
@@ -132,26 +134,31 @@ has no read without a limit.
 
 A pattern is then judged in this order, and is refused for the first that refuses it:
 
-1. Its length against `min_length`, then against `max_length`, before any character of it is read. A
-   pattern of a refused length is refused for that whatever it holds: `)` under a `min_length` of 2,
-   and 1,025 of them by default, are refused for their length.
+1. Its length against `min_length`, then against `max_length`, before any of it is parsed. A pattern
+   of a refused length is refused for that whatever it holds: `)` under a `min_length` of 2, and
+   1,025 of them by default, are refused for their length.
 2. The grammar, with the nesting limit of 1,000, from the left, as a syntax error.
 3. The limit of 200,000 instructions on what the pattern expands to, as a syntax error. It is the
    same whatever the lengths, and no option raises it: `a{200000}` is nine characters, and refused.
 
-A length is the pattern's as the port is given it, in the unit its language counts a string in: code
-points in the Python, UTF-16 code units in the Java and the TypeScript. Nothing is counted or
-converted. A pattern beyond ASCII may so be within a limit in one port and past it in another. No
-case turns on that: the checker holds the pattern of every case to be within each limit, or not,
-both in code points and in octets of UTF-8, the fewest and the most any language counts. A position
-is in code points in every port.
+A code point counts one byte to U+007F, two to U+07FF, three to U+FFFF and four after that. A lone
+surrogate, which has no UTF-8, counts three, and no character is replaced to be counted. 256 times
+U+1F600 is 1,024 bytes and within the default; with an `a` after it, it is past. A position is still
+in code points, in every port.
+
+A port whose strings are not UTF-8 counts only where it has to. `n` UTF-16 code units are from `n`
+to `3n` bytes, and `n` code points from `n` to `4n`. So one comparison admits a pattern whose
+greatest length is within `max_length` and whose least is not below `min_length`, and one refuses a
+pattern whose least is past `max_length`. Only a pattern between is counted, and no further than
+`max_length`.
 
 A pattern refused for its length is not malformed: the library declines it. Its error is the port's
 constraint error, which is neither a subclass nor a superclass of the syntax error, and carries:
 
 - `constraint`: `MIN_LENGTH` or `MAX_LENGTH`, the option that refused it;
-- `description`: `pattern is shorter than the minimum length of N`, or `pattern is longer than the
-  maximum length of N`, where `N` is the option's value, or its default, in decimal digits;
+- `description`: `pattern is shorter than the minimum length of N in UTF-8 bytes`, or `pattern is
+  longer than the maximum length of N in UTF-8 bytes`, where `N` is the option's value, or its
+  default, in decimal digits with no separator;
 - `message`: the description, then ` (in "`, the pattern as shown, and `")`. The pattern is shown as
   in a syntax error's message, but from its start: whole when it is at most 64 code points long, and
   otherwise its first 64 and `...` (The tools, below);
@@ -337,23 +344,23 @@ runs.
 | [`code-points`](code-points.json) | 48 | Supplementary characters, `.` and line terminators, lone surrogates |
 | [`corpus`](corpus.json) | 13,524 | The differential generator's families, frozen with the answers every port gives |
 | [`grammar`](grammar.json) | 154 | Each production of RFC 9485 section 3, accepted, with inputs |
-| [`lengths`](lengths.json) | 105 | The least and the greatest length of a pattern, at each edge and one past it, and the options that make no parser |
+| [`lengths`](lengths.json) | 204 | The least and the greatest length of a pattern, at each edge and one past it, and the options that make no parser |
 | [`limits`](limits.json) | 105 | 200,000 instructions and groups nested 1,000 deep, at each and one past |
 | [`quantifiers`](quantifiers.json) | 92 | Every quantifier form, leading zeros, the ceiling 2,147,483,647, runs |
 | [`quamina`](quamina.json) | 997 | Quamina's sample patterns, from Michael Kay's XSLT regex-syntax tests, at a pinned commit |
 | [`refusals`](refusals.json) | 377 | Every description, in each place, with its position and exact message |
-| Total | 16,035 | |
+| Total | 16,134 | |
 
 The hand-made families are written by `../tools/write_cases.py` from tables in it: the ports'
 tests, carried pattern by pattern and verdict by verdict, and cases written from RFC 9485 and from
 what the ports document. Every expectation there is stated by hand or computed from a rule this
 README states (the shared source, a category's members, a refusal's message), never taken from a
-port. Of their 1,514 cases, 487 carry the tables of the ports' tests and READMEs; the other 1,027
+port. Of their 1,613 cases, 487 carry the tables of the ports' tests and READMEs; the other 1,126
 are written for the suite.
 
-A case whose pattern is longer than 1,024 octets of UTF-8, and which asks something other than the
-limit, states a `max_length` of 8,192, the upper bound. A pattern longer than that, which a port's
-tests may have held before there was a limit, is here as one its length refuses.
+A case whose pattern is longer than 1,024 bytes, and which asks something other than the limit,
+states a `max_length` of 8,192, the upper bound. A pattern longer than that, which a port's tests
+may have held before there was a limit, is here as one its length refuses.
 
 - **grammar.** The ports' list of patterns in the interoperable subset, each given inputs; the
   ports' match tests, row by row; empty branches and groups; the edges of RFC 9485's character
@@ -385,7 +392,9 @@ tests may have held before there was a limit, is here as one its length refuses.
   `max_length` set higher, to 8,192, and lower, to 1; at each edge of a `min_length`, alone and
   equal to the `max_length`; the empty pattern; a pattern wrong in another way too, at a limit and
   one past it, in the grammar, in its nesting and in its expansion; an option beside the shared
-  source; patterns beyond ASCII; what a message shows of a pattern; options that make no parser.
+  source; what a message shows of a pattern; options that make no parser. Beyond ASCII, characters
+  of two, three and four bytes at each edge of the default, of 8,192 and of limits set lower, one
+  byte past it, and across it; the first and the last code point of each width; lone surrogates.
 - **categories-shared.** Each of the 36 names, as `\p` and `\P`, alone, in a class, negated in a
   class and beside a literal, against two code points of each two-letter category, one of them above
   U+4234D; two escapes in one class, negated or not; a category beside an astral range.
@@ -466,15 +475,14 @@ python3 conformance/tools/stable.py --check --python python3 --jdk "$JAVA_HOME" 
 python3 conformance/tools/mutants.py       # the suite against the harness's mutants
 ```
 
-- `check.py` needs no port. It checks the directory, every file and every case against this
-  README: regular files and at least one case, the bytes, strict JSON, the layout with its key
-  order and escapes, every key and value, each family against its file's name, each id's form,
-  unique ids, the rule for text values, each message against the rule below, each case against "The
-  length of a pattern", whether it states a refusal for a length or none, that no case turns on what
-  a language counts, the stable set for every case without `categories`, that the hand-made files
-  are as `write_cases.py` writes them, and that the table above gives each file's count and the
-  total. With `--python`, `--jdk` or `--node` it also checks the stable set on those hosts. It
-  exits 1 on any fault.
+- `check.py` needs no port. It checks the directory, every file and every case against this README:
+  regular files and at least one case, the bytes, strict JSON, the layout with its key order and
+  escapes, every key and value, each family against its file's name, each id's form, unique ids, the
+  rule for text values, each message against the rule below, each case against
+  "The length of a pattern", whether it states a refusal for a length or none, the stable set for
+  every case without `categories`, that the hand-made files are as `write_cases.py` writes them, and
+  that the table above gives each file's count and the total. With `--python`, `--jdk` or `--node`
+  it also checks the stable set on those hosts. It exits 1 on any fault.
 - `run_ports.py` turns each case into a line of the harness's corpus, its pattern, its matches then
   its rejects, the shared source or the port's default, and the options, runs the harness's runner
   for each port on all of them, and holds every answer to its case. `--ports` chooses the ports,
@@ -507,8 +515,8 @@ the checker holds every case's message to it.
 
 ## The result
 
-The ports have no limit on a pattern's length, so each is held to 15,959 of the 16,035 cases, the
-options of those that state them left out, and the other 76 are asked of none.
+The ports have no limit on a pattern's length, so each is held to 16,006 of the 16,134 cases, the
+options of those that state them left out, and the other 128 are asked of none.
 
 `run_ports.py` passed every case of the suite, as it was before those options, on the Python port at
 commit `361c8e5`, the TypeScript port at commit `fedbc93`, built from `src/`, and the Java port at
