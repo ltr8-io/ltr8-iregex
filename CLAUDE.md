@@ -27,6 +27,10 @@ one, with its own `CLAUDE.md`, build, history and release steps. Its issues are 
 | TypeScript | `../ltr8-iregex-typescript` | `ltr8-io/ltr8-iregex-typescript` | `@ltr8/iregex`, npm |
 | Python | `../ltr8-iregex-python` | `ltr8-io/ltr8-iregex-python` | `ltr8-iregex`, PyPI |
 
+Two more are being written, and join the table as `docs/adding-a-port.md` says: the Go, in
+`../ltr8-iregex-go` and `ltr8-io/ltr8-iregex-go`, and the Rust, in `../ltr8-iregex-rust` and
+`ltr8-io/ltr8-iregex-rust`.
+
 A new port's directory is `../ltr8-iregex-<language>` and its repository
 `ltr8-io/ltr8-iregex-<language>`.
 
@@ -93,6 +97,8 @@ them.
   | `port: java` | Affects the Java port |
   | `port: typescript` | Affects the TypeScript port |
   | `port: python` | Affects the Python port |
+  | `port: go` | Affects the Go port |
+  | `port: rust` | Affects the Rust port |
   | `all ports` | Affects every port |
   | `conformance` | The conformance suite or a disagreement between ports |
   | `hub` | The hub itself: its documents, its process |
@@ -217,8 +223,10 @@ JDKs on the development machine are SDKMAN's, one directory a version under
 - **One brief a piece of work.** The manager reads and designs, and writes the brief: the goal,
   the contract, the files to read, and what is ruled out. It passes the work to a subagent running
   the Opus model, which knows nothing but the brief.
-- **A library and its tests go to separate agents** working from one contract, so that the tests
-  are an independent reading of it.
+- **A new port has one writer and one reviewer who did not write it**, and the writer works from
+  this repository alone (`docs/adding-a-port.md`).
+- **A behaviour that is new in a port there is goes to two agents**, the library's and its tests',
+  working from one contract, so that the tests are an independent reading of it.
 - **What comes back from a worker is a claim.** Its diff is read line by line and its result
   verified by running it, before a pull request is opened or anything is reported to the owner.
 - **An independent check follows a port or a change of behaviour**: a differential run against
