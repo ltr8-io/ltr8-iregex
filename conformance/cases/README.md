@@ -136,8 +136,8 @@ A pattern is then judged in this order, and is refused for the first that refuse
 
 1. Its length against `min_length`, then against `max_length`, before any of it is parsed. A pattern
    of a refused length is refused for that whatever it holds: `)` under a `min_length` of 2, and
-   1,025 of them by default, are refused for their length. 2. The grammar, with the nesting limit of
-   1,000, from the left, as a syntax error.
+   1,025 of them by default, are refused for their length.
+2. The grammar, with the nesting limit of 1,000, from the left, as a syntax error.
 3. The limit of 200,000 instructions on what the pattern expands to, as a syntax error. It is the
    same whatever the lengths, and no option raises it: `a{200000}` is nine characters, and refused.
 
