@@ -14,19 +14,33 @@ language's idiom.
    and the project has settled: a pattern of at most 1,024 bytes of UTF-8 unless the caller says
    otherwise, the expansion limit of 200,000 instructions, groups nested at most 1,000 deep, the
    position and the wording of every refusal, `Cs` refused, an input holding a lone surrogate
-   matching nothing. No port is the reference. The existing ports are read for how each answers in
-   its idiom: their READMEs, their `CLAUDE.md` and their tests.
+   matching nothing. No port is the reference, and no answer is taken from another port's code. A
+   question that this repository does not answer is an issue here, and is answered here for every
+   port.
 3. **What the host answers.** Whether the platform gives a code point's General_Category, from
-   which Unicode version, and on which runtimes. The port answers `\p{..}` from its host unless the
-   caller passes a source, and carries no table. The oldest runtime it admits, and its Unicode
-   version, go in its `CLAUDE.md` and its README.
-4. **The names**, in the language's idiom, as a column of [`surface.md`](surface.md).
-5. **What will differ**, and why, as entries of [`differences.md`](differences.md): an answer
+   which Unicode version, and on which runtimes. Where the caller passes no source, the port answers
+   `\p{..}` from its host where the host has the data, and carries no table. Where the language's
+   standard library has none, the port carries a table of its own, made from the
+   `DerivedGeneralCategory.txt` that the hub of ltr8-unicode-identifier keeps under
+   [`ucd/`](https://github.com/ltr8-io/ltr8-unicode-identifier/tree/main/ucd), and its `NOTICE`
+   gives Unicode's terms. The Rust's is of Unicode 18.0, from `ucd/18.0.0/`. The oldest runtime the
+   port admits, and the Unicode version of its host or of its table, go in its `CLAUDE.md` and its
+   README.
+4. **What a string holds**: code points, UTF-16 or bytes, and whether it can hold a lone surrogate,
+   or be no UTF-8. `conformance/cases/README.md`, Text values, says what a port answers for each.
+5. **The names**, in the language's idiom, as a column of [`surface.md`](surface.md).
+6. **What will differ**, and why, as entries of [`differences.md`](differences.md): an answer
    that differs, such as the exception a bad category answer raises, needs an allowance in the
    comparer under the entry's name, in the same change.
-6. **The brief**: the public surface, what differs and why, the minimum runtime, the build. The
-   library and its tests are written by separate agents working from it, so that the tests are an
-   independent reading of it.
+7. **The brief**: the public surface, what differs and why, the minimum runtime, the build.
+
+## Who writes it, and who reviews it
+
+- **One writer** writes the library and its tests, from this repository alone. The writer does not
+  read another port's library or tests. What every port carries alike, such as
+  `scripts/fetch-suite.sh`, the `LICENSE` and the sections of the documents, is copied from one.
+- **One reviewer**, who did not write it, reads the port against this repository and RFC 9485.
+- **A third agent**, who did neither, makes the differential run (Joining the comparison, below).
 
 ## The library
 
@@ -47,8 +61,8 @@ language's idiom.
   Adding a port to the harness says, with the port's pairs in each allowance that holds for it.
 - **The suite from here.** With that runner, `conformance/tools/run_ports.py` runs every case
   against the port, and the hub's CI checks the port out beside the others and runs it.
-- **An independent differential run** against the existing ports, by an agent that wrote neither
-  the library nor its tests, with no disagreement but those `differences.md` lists.
+- **An independent differential run** against the other ports, by an agent that neither wrote the
+  port nor reviewed it, with no disagreement but those `differences.md` lists.
 
 ## The repository
 
@@ -71,9 +85,10 @@ with:
 - **an `.editorconfig`** as the hub's `CLAUDE.md`, Conventions, says, with the line length where no
   formatter's configuration states it.
 - **CI** (`.github/workflows/ci.yml`) on `ubuntu-26.04`, on the oldest runtime the package admits
-  and on the newest released line, each with its own Unicode data. It runs the port's whole build,
-  fetching the suite and running its reader. Each job is named by its matrix, `Python 3.11`,
-  `Node 24`, `Java 21`, and those names are the checks `main` requires.
+  and on the newest released line, each with its own Unicode data where the port answers from its
+  host. It runs the port's whole build, fetching the suite and running its reader. Each job is named
+  by its matrix, `Python 3.11`, `Node 24`, `Java 21`, and those names are the checks `main`
+  requires.
 - **a release** through a trusted publisher, with no token stored anywhere
   ([`releasing.md`](releasing.md)).
 

@@ -10,8 +10,9 @@ names, and nothing else. An entry and its allowance are added, changed or remove
 
 Every port refuses the same patterns at the same position, with the same description and message,
 and matches the same strings. Nothing below changes a refusal, nor a match judged by a source the
-caller passes that answers well; where the caller passes none, a category is the host's, and its
-Unicode data is the one difference that changes a match (The host's Unicode data, below).
+caller passes that answers well; where the caller passes none, a category is the host's, or a
+table's that the port carries, and its Unicode data is the one difference that changes a match (The
+host's Unicode data, below).
 
 ## Ones that change an answer
 
@@ -68,11 +69,17 @@ port.
 
 ### The host's Unicode data
 
-Where the caller passes no source, each port answers `\p{..}` from its host's own Unicode data: the
-Java from `Character.getType`, the TypeScript from the JavaScript engine's `\p{gc=..}`, the Python
-from `unicodedata.category`. RFC 9485 names no Unicode version, and no port carries a table of its
-own, so choosing a runtime chooses the version: Java 21 carries Unicode 15.0, Node 24.3.0 16.0 and
-Python 3.11 14.0, and a newer runtime a newer version.
+Where the caller passes no source, a port answers `\p{..}` from its host's own Unicode data, where
+the host has it: the Java from `Character.getType`, the TypeScript from the JavaScript engine's
+`\p{gc=..}`, the Python from `unicodedata.category`. RFC 9485 names no Unicode version, so choosing
+a runtime chooses the version: Java 21 carries Unicode 15.0, Node 24.3.0 16.0 and Python 3.11 14.0,
+and a newer runtime a newer version.
+
+Where the host has none, the port carries a table of its own. Rust's standard library gives no
+General_Category, so the Rust port, which is being written, carries a table of Unicode 18.0, from
+`ucd/18.0.0/DerivedGeneralCategory.txt` of the hub of ltr8-unicode-identifier. There, choosing the
+port's version chooses Unicode's, whatever the compiler. Such a table is a host to the suite and to
+the harness, as below.
 
 This changes answers: a code point a newer version assigns, or moves to another category, is
 judged otherwise by a host of an older one, between two ports or between two hosts of one port. No
@@ -140,6 +147,11 @@ who needs two hosts to agree passes both the same source.
   the Python takes them as two lone surrogates, so such an input matches nothing and such a pattern
   is refused, as each lone surrogate is in every port. They count six bytes of a pattern's length,
   three each, where the character counts four.
+- **A string that is no UTF-8.** A Go string is any bytes. In the Go port, which is being written,
+  an input that is no UTF-8 matches nothing, and a pattern that is none is a syntax error at the
+  first byte that is none, its description `pattern is not valid UTF-8`, each such byte shown in the
+  message as `\xNN` (`conformance/cases/README.md`, A string that is no UTF-8). No other port's
+  string can hold such a byte, so no two ports are asked the same text and answer otherwise.
 - **A caller's error.** The Java refuses a `null` argument with a `NullPointerException` naming the
   argument. The Python refuses a pattern or an input that is not a `str`, a source that cannot be
   called, and a length that is not an `int`, with a `TypeError`. The TypeScript checks no

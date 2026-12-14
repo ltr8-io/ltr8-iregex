@@ -28,8 +28,9 @@ the worker there before anything else.
 - **One worker a port at a time.** Two in one working tree overwrite each other. Several ports at
   once is one worker each, started together.
 - **The port's tree is clean and on `main`, up to date**, or the brief says what is there and why.
-- **The library and its tests from one contract, by separate workers**, where a behaviour is new:
-  the tests are then an independent reading of the contract.
+- **The library and its tests from one contract, by separate workers**, where a behaviour is new in
+  a port there is: the tests are then an independent reading of the contract. A new port has one
+  writer and one reviewer (`docs/adding-a-port.md`).
 
 ## 2. The brief
 

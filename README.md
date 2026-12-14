@@ -34,6 +34,12 @@ Each port's README says how to install and use it.
 | TypeScript | [ltr8-iregex-typescript](https://github.com/ltr8-io/ltr8-iregex-typescript) | `@ltr8/iregex` | Node 24 and later, and current browsers |
 | Python | [ltr8-iregex-python](https://github.com/ltr8-io/ltr8-iregex-python) | `ltr8-iregex` | Python 3.11 and later |
 
+Two more ports are being written, for Go in
+[ltr8-iregex-go](https://github.com/ltr8-io/ltr8-iregex-go) and for Rust in
+[ltr8-iregex-rust](https://github.com/ltr8-io/ltr8-iregex-rust). Neither has a release. What these
+pages say of every port is said of the ports in the table, which a port joins when it passes the
+suite.
+
 ## Versions
 
 There is one project version, `X.Y.Z`. The same version means the same behaviour in every language,
@@ -87,7 +93,7 @@ are now.
 
 The ports differ on purpose only where [`docs/differences.md`](docs/differences.md) says. None of
 those differences changes a refusal, nor a match judged by a source of categories that answers
-well, but for the Unicode data each port's host answers a category from, which the suite and the
+well, but for the Unicode data each port answers a category from by default, which the suite and the
 harness keep out. What a port raises when a caller's source answers badly is its language's own;
 the harness allows each such difference by the name of its entry.
 

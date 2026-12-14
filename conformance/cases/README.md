@@ -115,6 +115,29 @@ pattern or any of whose inputs is an array, and reports how many cases it skippe
 it runs. No other case may be skipped. A port whose strings hold a lone surrogate skips nothing,
 and reports 0 skipped.
 
+### A string that is no UTF-8
+
+A string of some languages, such as Go's, is any bytes, and may be no UTF-8. A text value is code
+points, so no case holds such a string. A port that can be given one answers as follows, and holds
+each answer by a test of its own.
+
+A string is read from its start. A byte at which no well-formed UTF-8 sequence begins is one that is
+no UTF-8, and reading goes on at the next byte. So each byte of an overlong form, of a sequence cut
+short, of an encoded surrogate and of a value past U+10FFFF is one on its own: `ED A0 80` is three.
+U+FFFD written as its own three bytes is an ordinary code point.
+
+- **An input** that holds such a byte matches nothing, as one that holds a lone surrogate does.
+- **A pattern** that holds one is refused with the syntax error, at the first such byte, whatever
+  else in it is no I-Regexp. Its description is `pattern is not valid UTF-8`, and its position
+  counts the code points before that byte. The pattern's length is judged first, as every pattern's
+  is, and is the number of its bytes.
+- **A message** shows each such byte as `\xNN`, in two upper-case hexadecimal digits, and counts it
+  as one code point where it cuts a long pattern. The bytes `61 C3 A9 FF 28` are refused with
+  `pattern is not valid UTF-8 (at position 2 in "aé\xFF(")`.
+
+A lone surrogate has no UTF-8, so the reader of a port whose strings are UTF-8 skips each case that
+holds an array.
+
 ## The length of a pattern
 
 RFC 9485 gives a pattern no greatest length. The limit is this library's, and these are its rules.
@@ -315,12 +338,14 @@ skipped.
 - Each language's own surface: equality and hashing of a parsed pattern, its text, pickling, thread
   safety, the error for an argument of the wrong type or a null, and the pattern an error carries.
 - The categories a default source gives outside the stable set ("Categories without a source").
+- A string that is no UTF-8 ("A string that is no UTF-8"), which few languages have.
 
 ## Categories without a source
 
 A case without `categories` whose answer depends on a code point's General_Category depends only on
 code points whose category is the same on every host the ports support: the Java from 21, Node from
-24 and Python from 3.11, through the newest released. The checker takes a case without
+24 and Python from 3.11, through the newest released. A table that a port carries of its own, where
+its language gives no category, is such a host. The checker takes a case without
 `categories` to depend on categories when it is accepted and its pattern holds `\p` or `\P`, and
 holds every code point of every input of such a case, but a surrogate, to the stable set.
 
@@ -328,7 +353,8 @@ The stable set is [`../tools/stable-categories.json`](../tools/stable-categories
 code points on which every host named in it gives one category, with that category. It was derived
 by `../tools/stable.py` from Python 3.11.18, 3.13.15, 3.14.10 and 3.15.2 (Unicode 14.0, 15.1, 16.0
 and 17.0), Java 21.0.12, 23.0.2, 24, 25.0.2 and 26, the early-access Java 28-ea+27, and Node
-24.3.0 (Unicode 16.0), and holds 1,083,951 code points in 4,005 runs. The checker holds every case
+24.3.0 (Unicode 16.0), and holds 1,083,951 code points in 4,005 runs. Unicode 18.0's
+`DerivedGeneralCategory.txt` gives each of them the same category. The checker holds every case
 to it with no host installed. `check.py` or `stable.py --check`, given hosts, asks each of them and
 fails if any gives a code point of the set another category; the hub's CI does so on the hosts it
 runs.
