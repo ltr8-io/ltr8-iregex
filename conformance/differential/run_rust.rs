@@ -66,7 +66,10 @@ fn source_of(case: &HashMap<String, Json>) -> Result<Option<Source>, String> {
         Some(_) => return Err("a source that is no object".into()),
     };
     let kind = spec.get("kind").and_then(Json::str).unwrap_or_default();
-    let at = spec.get("at").and_then(Json::int).and_then(|cp| u32::try_from(cp).ok());
+    let at = spec
+        .get("at")
+        .and_then(Json::int)
+        .and_then(|cp| u32::try_from(cp).ok());
     let asked = move |c: char| Some(u32::from(c)) == at;
     Ok(Some(match kind {
         "log" => Box::new(|c| {
@@ -139,8 +142,14 @@ fn run_case(line: &str) -> Result<String, String> {
     let Json::Object(case) = Reader::read(line)? else {
         return Err("a case that is no object".into());
     };
-    let id = case.get("id").and_then(Json::int).ok_or("a case of no id")?;
-    let code_points = case.get("p").and_then(Json::code_points).ok_or("a case of no pattern")?;
+    let id = case
+        .get("id")
+        .and_then(Json::int)
+        .ok_or("a case of no id")?;
+    let code_points = case
+        .get("p")
+        .and_then(Json::code_points)
+        .ok_or("a case of no pattern")?;
     let mut out = format!("{{\"id\": {id}, \"r\": ");
     let Some(pattern) = text(&code_points) else {
         return Ok(out + "\"unheld\"}");
@@ -256,18 +265,29 @@ enum Json {
 
 impl Json {
     fn int(&self) -> Option<i64> {
-        if let Self::Int(n) = self { Some(*n) } else { None }
+        if let Self::Int(n) = self {
+            Some(*n)
+        } else {
+            None
+        }
     }
 
     fn str(&self) -> Option<&str> {
-        if let Self::Str(s) = self { Some(s) } else { None }
+        if let Self::Str(s) = self {
+            Some(s)
+        } else {
+            None
+        }
     }
 
     fn code_points(&self) -> Option<Vec<u32>> {
         let Self::Array(items) = self else {
             return None;
         };
-        items.iter().map(|item| u32::try_from(item.int()?).ok()).collect()
+        items
+            .iter()
+            .map(|item| u32::try_from(item.int()?).ok())
+            .collect()
     }
 }
 
@@ -278,7 +298,10 @@ struct Reader<'a> {
 
 impl Reader<'_> {
     fn read(line: &str) -> Result<Json, String> {
-        let mut reader = Reader { bytes: line.as_bytes(), at: 0 };
+        let mut reader = Reader {
+            bytes: line.as_bytes(),
+            at: 0,
+        };
         let value = reader.value()?;
         if reader.peek().is_some() {
             return Err(format!("text after the value, at byte {}", reader.at));
@@ -341,7 +364,9 @@ impl Reader<'_> {
                     self.at += 1;
                 }
                 let digits = std::str::from_utf8(&self.bytes[start..self.at]).unwrap_or_default();
-                let number = digits.parse().map_err(|_| format!("no value at byte {start}"))?;
+                let number = digits
+                    .parse()
+                    .map_err(|_| format!("no value at byte {start}"))?;
                 Ok(Json::Int(number))
             }
         }
@@ -421,8 +446,13 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let work = move || run(&args).map_err(|e| e.to_string());
     let done = if std::env::var_os("IREGEX_SMALL_STACK").is_some() {
-        let thread = std::thread::Builder::new().stack_size(256 * 1024).spawn(work);
-        thread.expect("a thread").join().expect("the runner ran to its end")
+        let thread = std::thread::Builder::new()
+            .stack_size(256 * 1024)
+            .spawn(work);
+        thread
+            .expect("a thread")
+            .join()
+            .expect("the runner ran to its end")
     } else {
         work()
     };
