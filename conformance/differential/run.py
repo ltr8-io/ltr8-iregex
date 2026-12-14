@@ -1,19 +1,22 @@
 """Generates a corpus, runs the ports on it, and compares the answers of each pair of ports.
 
-usage: run.py [--full] [--ports PORT,PORT[,PORT]] [--out DIR] [--jobs N]
+usage: run.py [--full] [--ports PORT,PORT[,PORT]...] [--out DIR] [--jobs N]
               [--python PY] [--also-python PY]... [--low-recursion]
               [--node NODE] [--typescript-dist]
               [--jdk DIR] [--also-jdk DIR]... [--small-stack]
+              [--rustc RUSTC] [--go GO]
               [--scale S] [--fixed-stride K]
 
-``--ports`` chooses two or three of ``python``, ``typescript`` and ``java`` (default all three).
-Without ``--full`` the corpus is small (a few thousand patterns). ``--full`` is the full corpus,
-its derived corpora (calllog, padded, padcount), the Python run again with a low recursion limit
-and the Java run again on a small stack. ``--also-python`` runs the Python side of the corpus again
-on another interpreter, and ``--also-jdk`` the Java side on another JDK, which must answer exactly
-as the first does. ``--jdk`` names the JDK home that compiles and runs the Java side (default
-``JAVA_HOME``, else ``javac`` and ``java`` from the PATH). All output goes to ``--out`` (default
-``out/`` beside this script). Exits 1 if any comparison finds a disagreement.
+``--ports`` chooses two or more of ``python``, ``typescript``, ``java``, ``rust`` and ``go``
+(default all). Without ``--full`` the corpus is small (a few thousand patterns). ``--full`` is the
+full corpus, its derived corpora (calllog, padded, padcount), the Python run again with a low
+recursion limit and the Java and the Rust runs again on a small stack. ``--also-python`` runs the
+Python side of the corpus again on another interpreter, and ``--also-jdk`` the Java side on another
+JDK, which must answer exactly as the first does. ``--jdk`` names the JDK home that compiles and
+runs the Java side (default ``JAVA_HOME``, else ``javac`` and ``java`` from the PATH), ``--rustc``
+the compiler of the Rust side (default ``rustc`` from the PATH), and ``--go`` the go command of the
+Go side (default ``go`` from the PATH). All output goes to ``--out`` (default ``out/`` beside this
+script). Exits 1 if any comparison finds a disagreement.
 """
 
 from __future__ import annotations
@@ -27,10 +30,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-from common import HERE, JAVA, PYTHON_SRC, TYPESCRIPT
-from harness import compare, java_runner, python_runner, run_sharded, typescript_runner
-
-PORTS = ("python", "typescript", "java")
+from common import GO, HERE, JAVA, PORTS, PYTHON_SRC, RUST, TYPESCRIPT
+from harness import (
+    compare,
+    go_runner,
+    java_runner,
+    python_runner,
+    run_sharded,
+    rust_runner,
+    typescript_runner,
+)
 
 
 def git_state(repo: Path) -> dict:
@@ -94,6 +103,60 @@ def java_classes(out: Path, javac: str) -> Path:
     return classes
 
 
+def rust_binary(out: Path, rustc: str) -> Path:
+    """The Rust port's src/ and run_rust.rs, compiled fresh into the output directory. It is
+    optimized, as a release is, and its arithmetic is checked as a debug build's is, so that an
+    overflow is a crash the run reports and no number that has wrapped."""
+    build = out / "rust"
+    shutil.rmtree(build, ignore_errors=True)
+    build.mkdir(parents=True)
+    library = RUST / "src" / "lib.rs"
+    if not library.is_file():
+        raise SystemExit(f"no {library}: set IREGEX_RUST to the Rust port")
+    common = [rustc, "--edition", "2024", "-C", "opt-level=3", "-C", "debug-assertions=on"]
+    port, binary = build / "libltr8_iregex.rlib", build / "run_rust"
+    subprocess.run(
+        [*common, "--crate-type", "rlib", "--crate-name", "ltr8_iregex", "-o", str(port),
+         str(library)],
+        check=True,
+    )  # fmt: skip
+    subprocess.run(
+        [*common, "--extern", f"ltr8_iregex={port}", "-o", str(binary), str(HERE / "run_rust.rs")],
+        check=True,
+    )
+    return binary
+
+
+def go_binary(out: Path, go: str) -> Path:
+    """run_go.go built against the Go port's working tree, in a module made in the output directory.
+    The proxy is off, since neither has a dependency and nothing here may ask for the port's
+    module, whose first copy the proxy keeps for good."""
+    if not (GO / "go.mod").is_file():
+        raise SystemExit(f"no {GO / 'go.mod'}: set IREGEX_GO to the Go port")
+    build = out / "go"
+    shutil.rmtree(build, ignore_errors=True)
+    build.mkdir(parents=True)
+    module = "github.com/ltr8-io/ltr8-iregex-go"
+    version = next(
+        line for line in (GO / "go.mod").read_text().splitlines() if line.startswith("go ")
+    )
+    (build / "go.mod").write_text(
+        f"module run_go\n\n{version}\n\nrequire {module} v0.0.0\n\n"
+        f"replace {module} => {json.dumps(str(GO))}\n"
+    )
+    shutil.copy(HERE / "run_go.go", build / "main.go")
+    binary = build / "run_go"
+    env = {**os.environ, "GOPROXY": "off", "GOFLAGS": "-mod=mod", "GOWORK": "off"}
+    subprocess.run([go, "build", "-o", str(binary), "."], cwd=build, env=env, check=True)
+    return binary
+
+
+def go_version(go: str) -> str:
+    """The Go that builds the port, which its go.mod may make another than the one named."""
+    done = subprocess.run([go, "version"], cwd=GO, capture_output=True, text=True, check=False)
+    return (done.stdout + done.stderr).strip()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--full", action="store_true")
@@ -108,12 +171,14 @@ def main() -> None:
     parser.add_argument("--jdk", type=Path)
     parser.add_argument("--also-jdk", type=Path, action="append", default=[])
     parser.add_argument("--small-stack", action="store_true")
+    parser.add_argument("--rustc", default="rustc")
+    parser.add_argument("--go", default="go")
     parser.add_argument("--scale", type=float)
     parser.add_argument("--fixed-stride", type=int)
     args = parser.parse_args()
     ports = [p for p in PORTS if p in args.ports.split(",")]
     if len(ports) < 2 or len(ports) != len(args.ports.split(",")):
-        parser.error(f"--ports names two or three of {', '.join(PORTS)}")
+        parser.error(f"--ports names two or more of {', '.join(PORTS)}")
     scale = args.scale if args.scale is not None else 1.0 if args.full else 0.01
     stride = args.fixed_stride if args.fixed_stride is not None else 1 if args.full else 10
     out = args.out.resolve()
@@ -132,6 +197,12 @@ def main() -> None:
     if "java" in ports:
         versions["java port"] = git_state(JAVA)
         versions["java"] = [version_of(j).split("\n")[0] for j in [java, *also_java]]
+    if "rust" in ports:
+        versions["rust port"] = git_state(RUST)
+        versions["rust"] = version_of(args.rustc)
+    if "go" in ports:
+        versions["go port"] = git_state(GO)
+        versions["go"] = go_version(args.go)
     (out / "versions.json").write_text(json.dumps(versions, indent=1) + "\n")
     print(json.dumps(versions, indent=1))
 
@@ -152,6 +223,14 @@ def main() -> None:
         stable_args += [arg for py in [args.python, *args.also_python] for arg in ("--python", py)]
     if "typescript" in ports:
         stable_args += ["--node", args.node]
+    if "rust" in ports:
+        binary = rust_binary(out, args.rustc)
+        runners["rust"] = rust_runner(binary)
+        stable_args += ["--rust", str(binary)]
+    if "go" in ports:
+        binary = go_binary(out, args.go)
+        runners["go"] = go_runner(binary)
+        stable_args += ["--go", str(binary)]
 
     stable = out / "stable.json"
     subprocess.run(
@@ -190,10 +269,11 @@ def main() -> None:
     if "java" in ports:
         reruns += [("java", java_runner(j, classes), f"java-{i}", j, None)
                    for i, j in enumerate(also_java, 1)]  # fmt: skip
-        if args.full or args.small_stack:
-            env = {"IREGEX_SMALL_STACK": "1"}
-            reruns.append(("java", runners["java"], "java-small-stack", java, env))
-    first = {"python": args.python, "java": java}
+    if args.full or args.small_stack:
+        env = {"IREGEX_SMALL_STACK": "1"}
+        reruns += [(port, runners[port], f"{port}-small-stack", runners[port][0], env)
+                   for port in ("java", "rust") if port in ports]  # fmt: skip
+    first = {port: runners[port][0] for port in ports}
     for port, runner, tag, program, env in reruns:
         rerun = results / f"corpus.{tag}.jsonl"
         run_sharded(runner, corpus, rerun, args.jobs, env)

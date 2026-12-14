@@ -33,12 +33,11 @@ Each port's README says how to install and use it.
 | Java | [ltr8-iregex-java](https://github.com/ltr8-io/ltr8-iregex-java) | `io.ltr8:ltr8-iregex` | Java 21 and later |
 | TypeScript | [ltr8-iregex-typescript](https://github.com/ltr8-io/ltr8-iregex-typescript) | `@ltr8/iregex` | Node 24 and later, and current browsers |
 | Python | [ltr8-iregex-python](https://github.com/ltr8-io/ltr8-iregex-python) | `ltr8-iregex` | Python 3.11 and later |
+| Rust | [ltr8-iregex-rust](https://github.com/ltr8-io/ltr8-iregex-rust) | `ltr8-iregex`, not yet released | Rust 1.85 and later, with `alloc` and no standard library |
+| Go | [ltr8-iregex-go](https://github.com/ltr8-io/ltr8-iregex-go) | `github.com/ltr8-io/ltr8-iregex-go`, not yet released | Go 1.26 and later |
 
-Two more ports are being written, for Go in
-[ltr8-iregex-go](https://github.com/ltr8-io/ltr8-iregex-go) and for Rust in
-[ltr8-iregex-rust](https://github.com/ltr8-io/ltr8-iregex-rust). Neither has a release. What these
-pages say of every port is said of the ports in the table, which a port joins when it passes the
-suite.
+What these pages say of every port is said of the ports in the table, which a port joins when it
+passes the suite.
 
 ## Versions
 
@@ -49,14 +48,17 @@ its ecosystem spells one, and claims no alignment with the other ports. A new po
 current project version, once it passes the suite. The conformance suite at project version
 `X.Y.Z` is this repository at the tag `vX.Y.Z`.
 
-The project version is 1.0.0, released by every port. The next has no number until the owner agrees
-that it is ready to be released.
+The project version is 1.0.0, released by the Java, the TypeScript and the Python. The Rust and the
+Go have released nothing. The next version has no number until the owner agrees that it is ready to
+be released.
 
 | Port | Released | On `main`, for the next version |
 |---|---|---|
 | Java | [`io.ltr8:ltr8-iregex:1.0.0`](https://central.sonatype.com/artifact/io.ltr8/ltr8-iregex), on Maven Central | the limit on a pattern's length; the tests read the conformance suite |
 | TypeScript | [`@ltr8/iregex@1.0.0`](https://www.npmjs.com/package/@ltr8/iregex), on npm | the limit on a pattern's length; the tests read the conformance suite |
 | Python | [`ltr8-iregex==1.0.0`](https://pypi.org/project/ltr8-iregex/), on PyPI | the limit on a pattern's length; the tests read the conformance suite |
+| Rust | nothing | the whole library |
+| Go | nothing | the whole library |
 
 This table is the record of what is released, and is changed with each release.
 
@@ -72,24 +74,27 @@ written from the ports' tests and RFC 9485, drawn from the differential generato
 from the samples of [Quamina](https://github.com/timbray/quamina), another implementation of
 I-Regexp.
 Each port's tests read the cases at the commit of this repository its file `SUITE_PIN` names, and
-every port passes every case at commit `5fcd021`: the Java port at commit `f569ed8`, the TypeScript
-port at commit `48143ed` and the Python port at commit `a1577bc`.
-[`conformance/tools/run_ports.py`](conformance/tools/run_ports.py) runs every case against the
-three ports from here.
+every port passes every case there that its strings can hold: at commit `5fcd021`, the Java port at
+commit `f569ed8`, the TypeScript port at commit `48143ed`, the Python port at commit `a1577bc` and
+the Rust port at commit `f8663b3`; at commit `69afcc9`, the Go port at commit `38c7631`. A string of
+Rust or of Go holds no lone surrogate, so those two skip the cases that have one, as the suite lets
+such a port do: 3,317 of the 16,515.
+[`conformance/tools/run_ports.py`](conformance/tools/run_ports.py) runs every case against
+every port from here.
 
 The suite also holds a differential harness,
 [`conformance/differential/`](conformance/differential/), which generates a corpus of patterns and
 inputs, runs every port on it, and compares each pair's answers. Its
 [README](conformance/differential/README.md) says how to run it.
 
-Its full run found no disagreement between any two of the Java port, at commit `d261f98`, the
-TypeScript port, at commit `fedbc93`, and the Python port, at commit `361c8e5`. Each pair compared
-498,434 patterns with 4,098,636 inputs, and 976,532 patterns with 9,024,983 inputs counting the
-three corpora derived from them. The Java port answered alike on Java 21, 25, 26 and an early-access
-28, and the Python port on Python 3.11, 3.13, 3.14 and 3.15. Each port has since gained the limit on
-a pattern's length. The code that reads a pattern's grammar, compiles it and matches is as in that
-run. The harness's small run, of 7,173 patterns, finds no disagreement between the ports as they
-are now.
+Its full run found no disagreement between any two of the Java port, at commit `cb3df49`, the
+TypeScript port, at commit `da04429`, the Python port, at commit `e00c3aa`, and the Rust port, at
+commit `f8663b3`. Each two of the first three compared 498,696 patterns with 4,098,730 inputs, and
+976,794 patterns with 9,025,077 inputs counting the three corpora derived from them. The Rust
+compared with each of them what its strings can hold: 939,412 patterns and 7,602,822 inputs,
+counting the same corpora. In an earlier full run, before the limit on a pattern's length, the Java
+port answered alike on Java 21, 25, 26 and an early-access 28, and the Python port on Python 3.11,
+3.13, 3.14 and 3.15.
 
 The ports differ on purpose only where [`docs/differences.md`](docs/differences.md) says. None of
 those differences changes a refusal, nor a match judged by a source of categories that answers

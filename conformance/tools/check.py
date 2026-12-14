@@ -2,6 +2,7 @@
 gives it, and that the README's counts are the files'.
 
 usage: check.py [--cases DIR] [--python PY]... [--jdk HOME]... [--node NODE]
+                [--rustc RUSTC] [--go GO]
 
 It checks that every entry named ``*.json`` is a regular file and that the suite holds a case; that
 each file is ASCII alone, printable but for its line feeds, strict JSON, and laid out as the README
@@ -276,6 +277,8 @@ def main() -> None:
     parser.add_argument("--python", action="append", default=[])
     parser.add_argument("--jdk", action="append", default=[])
     parser.add_argument("--node")
+    parser.add_argument("--rustc")
+    parser.add_argument("--go")
     args = parser.parse_args()
     faults: list[str] = []
     _, runs = load_stable()
@@ -290,8 +293,9 @@ def main() -> None:
         faults.append(f"no case in any file of {args.cases}")
     check_readme(args.cases, counts, faults)
     check_written(args.cases, faults)
-    if args.python or args.jdk or args.node:
-        faults += stable.check(stable.ask_hosts(args.python, args.jdk, args.node))
+    hosts = args.python, args.jdk, args.node, args.rustc, args.go
+    if any(hosts):
+        faults += stable.check(stable.ask_hosts(*hosts))
     for fault in faults[:200]:
         print(fault)
     if len(faults) > 200:

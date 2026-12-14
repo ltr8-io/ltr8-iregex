@@ -19,6 +19,8 @@ body:
         - Java (io.ltr8:ltr8-iregex)
         - TypeScript (@ltr8/iregex)
         - Python (ltr8-iregex)
+        - Rust (ltr8-iregex)
+        - Go (github.com/ltr8-io/ltr8-iregex-go)
     validations:
       required: true
   - type: textarea
@@ -27,8 +29,9 @@ body:
       label: Versions
       description: >-
         The version of each port you tried, and of the runtime it ran on. Where the pattern holds
-        `\p{..}` or `\P{..}`, the runtime matters most: each port answers a category from its
-        runtime's own Unicode data.
+        `\p{..}` or `\P{..}`, the runtime matters most: each port but the Rust answers a category
+        from its runtime's own Unicode data, and the Rust from a table of its own. For a port with no
+        release, give the commit.
       placeholder: |
         Java: io.ltr8:ltr8-iregex 1.0.0 on Java 21
         TypeScript: @ltr8/iregex 1.0.0 on Node 24

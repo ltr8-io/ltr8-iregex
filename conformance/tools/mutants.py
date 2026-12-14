@@ -35,7 +35,7 @@ def failures(args, src: Path, suite: tuple[Path, list[dict]], out: Path) -> list
     run_sharded(python_runner(args.python), corpus, out, args.jobs, env)
     with out.open() as f:
         results = {r["id"]: r for r in map(json.loads, f)}
-    return [case["id"] for i, case in enumerate(cases) if judge(case, results.get(i)) is not None]
+    return [case["id"] for i, case in enumerate(cases) if judge(case, results.get(i), "python")]
 
 
 def main() -> None:

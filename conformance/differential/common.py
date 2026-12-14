@@ -5,6 +5,8 @@ A port's location comes from an environment variable, else the hub's sibling dir
 - ``IREGEX_PYTHON_SRC``: the Python port's ``src`` (default ``<hub>/../ltr8-iregex-python/src``).
 - ``IREGEX_TYPESCRIPT``: the TypeScript port (default ``<hub>/../ltr8-iregex-typescript``).
 - ``IREGEX_JAVA``: the Java port (default ``<hub>/../ltr8-iregex-java``).
+- ``IREGEX_RUST``: the Rust port (default ``<hub>/../ltr8-iregex-rust``).
+- ``IREGEX_GO``: the Go port (default ``<hub>/../ltr8-iregex-go``).
 """
 
 from __future__ import annotations
@@ -23,6 +25,24 @@ def port_path(variable: str, sibling: str) -> Path:
 PYTHON_SRC = port_path("IREGEX_PYTHON_SRC", "ltr8-iregex-python/src")
 TYPESCRIPT = port_path("IREGEX_TYPESCRIPT", "ltr8-iregex-typescript")
 JAVA = port_path("IREGEX_JAVA", "ltr8-iregex-java")
+RUST = port_path("IREGEX_RUST", "ltr8-iregex-rust")
+GO = port_path("IREGEX_GO", "ltr8-iregex-go")
+
+PORTS = ("python", "typescript", "java", "rust", "go")
+
+HOLDS_NO_SURROGATE = frozenset({"rust", "go"})
+"""The ports whose strings hold no lone surrogate, so that a pattern or an input with one cannot be
+put to them."""
+
+READS_ZERO_AS_UNSET = frozenset({"go"})
+"""The ports that read a ``max_length`` of 0 as one not set, where every other makes no parser."""
+
+ASKS_ONCE_A_PLACE = frozenset({"go"})
+"""The ports that ask a source once at a place of the input, where every other asks at each
+instruction that a category decides."""
+
+CUTS_LONG_ANSWER = frozenset({"go"})
+"""The ports whose message for a bad answer shows no more than its first 64 code points."""
 
 CATS29 = [
     "Lu", "Ll", "Lt", "Lm", "Lo", "Mn", "Mc", "Me", "Nd", "Nl", "No",
@@ -112,3 +132,18 @@ def sanitize(cps: list[int]) -> list[int]:
 
 def to_str(cps: list[int]) -> str:
     return "".join(map(chr, cps))
+
+
+def holds_surrogate(code_points: list[int]) -> bool:
+    return any(0xD800 <= cp <= 0xDFFF for cp in code_points)
+
+
+def cannot_answer(port: str, src) -> bool:
+    """Whether the port's source has no way to give the bad answer ``src`` asks of it. The Rust's
+    answers a type of the 29 categories alone, and the Go's a string, which holds no lone
+    surrogate."""
+    if not isinstance(src, dict) or src["kind"] not in ("badstr", "badtype"):
+        return False
+    if port == "go":
+        return src["kind"] == "badtype" or holds_surrogate(src["ans"])
+    return port == "rust"

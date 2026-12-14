@@ -62,6 +62,11 @@ version:
 | Java | Maven Central | `ltr8-iregex-java/CLAUDE.md`, Releasing |
 | TypeScript | npm | `ltr8-iregex-typescript/CLAUDE.md`, Releasing |
 | Python | PyPI | `ltr8-iregex-python/CLAUDE.md`, Releasing |
+| Rust | crates.io | not written yet; nothing of it is released |
+| Go | none: the tag is the release | not written yet; nothing of it is released |
+
+A Go tag `vX.Y.Z` is itself the release, and the module proxy keeps the first copy it is asked for.
+So the Go is tagged only when every port of the project is ready.
 
 ## After
 

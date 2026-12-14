@@ -17,17 +17,18 @@ language's idiom.
    lone surrogate matching nothing. No port is the reference, and no answer is taken from another
    port's code. A question that this repository does not answer is an issue here, and is answered
    here for every port.
-3. **What the host answers.** Whether the platform gives a code point's General_Category, from
-   which Unicode version, and on which runtimes. Where the caller passes no source, the port answers
+3. **What the host answers.** Whether the platform gives a code point's General_Category, from which
+   Unicode version, and on which runtimes. Where the caller passes no source, the port answers
    `\p{..}` from its host where the host has the data, and carries no table. Where the language's
    standard library has none, the port carries a table of its own, made from the
    `DerivedGeneralCategory.txt` that the hub of ltr8-unicode-identifier keeps under
    [`ucd/`](https://github.com/ltr8-io/ltr8-unicode-identifier/tree/main/ucd), and its `NOTICE`
-   gives Unicode's terms. The Rust's is of Unicode 18.0, from `ucd/18.0.0/`. The oldest runtime the
-   port admits, and the Unicode version of its host or of its table, go in its `CLAUDE.md` and its
-   README.
+   gives Unicode's terms. The Rust's is one, of Unicode 18.0, from `ucd/18.0.0/`. The oldest runtime
+   the port admits, and the Unicode version of its host or of its table, go in its `CLAUDE.md` and
+   its README.
 4. **What a string holds**: code points, UTF-16 or bytes, and whether it can hold a lone surrogate,
-   or be no UTF-8. `conformance/cases/README.md`, Text values, says what a port answers for each.
+   or be no UTF-8. `conformance/cases/README.md`, Text values, says what a port answers for each,
+   and which cases a reader skips.
 5. **The names**, in the language's idiom, as a column of [`surface.md`](surface.md).
 6. **What will differ**, and why, as entries of [`differences.md`](differences.md): an answer
    that differs, such as the exception a bad category answer raises, needs an allowance in the

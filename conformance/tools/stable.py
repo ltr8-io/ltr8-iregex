@@ -2,13 +2,16 @@
 which a case judged by a port's default source may depend on (``cases/README.md``).
 
 usage: stable.py (--write | --check) [--python PY]... [--jdk HOME]... [--node NODE]
+                 [--rustc RUSTC] [--go GO]
 
 Each ``--python`` is asked for every code point's category through ``unicodedata``, each ``--jdk``
-through the Java port's default source, and ``--node`` through its own ``\\p{gc=..}``. ``--write``
-writes ``stable-categories.json``: the hosts and the runs of code points on which all of them agree,
-each with its category. ``--check`` asks the hosts named, which need not be the ones the file was
-written from, and exits 1 if any gives a code point of the set another category than the file
-records: a newer host has moved a category the suite may depend on.
+through the Java port's default source, and ``--node`` through its own ``\\p{gc=..}``. ``--rustc``
+compiles the Rust port and asks for its own table, whatever the compiler, and ``--go`` builds the Go
+port and asks for the tables of that Go. ``--write`` writes ``stable-categories.json``: the hosts
+and the runs of code points on which all of them agree, each with its category. ``--check`` asks the
+hosts named, which need not be the ones the file was written from, and exits 1 if any gives a code
+point of the set another category than the file records: a newer host has moved a category the suite
+may depend on.
 """
 
 from __future__ import annotations
@@ -23,8 +26,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "differential"))
 
-from harness import java_runner
-from run import java_classes
+from harness import go_runner, java_runner, rust_runner
+from run import go_binary, java_classes, rust_binary
 from stable_categories import DUMP
 
 from suite import HERE, STABLE, load_stable
@@ -62,12 +65,26 @@ def node_categories(node: str, tmp: Path) -> tuple[str, list[str | None]]:
     return done.stderr.strip(), json.loads(path.read_text())
 
 
-def ask_hosts(pythons, jdks, node) -> list[tuple[str, list[str | None]]]:
+def runner_categories(runner: list[str], tmp: Path) -> tuple[str, list[str | None]]:
+    path = tmp / "runner.json"
+    done = subprocess.run(
+        [*runner, "--categories", str(path)],
+        check=True, stderr=subprocess.PIPE, text=True,
+    )  # fmt: skip
+    return done.stderr.strip(), json.loads(path.read_text())
+
+
+def ask_hosts(pythons, jdks, node, rustc, go) -> list[tuple[str, list[str | None]]]:
     with tempfile.TemporaryDirectory() as tmp:
         hosts = [python_categories(py, Path(tmp)) for py in pythons]
         hosts += [java_categories(Path(home), Path(tmp)) for home in jdks]
         if node:
             hosts.append(node_categories(node, Path(tmp)))
+        if rustc:
+            runner = rust_runner(rust_binary(Path(tmp), rustc))
+            hosts.append(runner_categories(runner, Path(tmp)))
+        if go:
+            hosts.append(runner_categories(go_runner(go_binary(Path(tmp), go)), Path(tmp)))
     for name, _ in hosts:
         print(name, file=sys.stderr)
     return hosts
@@ -123,8 +140,10 @@ def main() -> None:
     parser.add_argument("--python", action="append", default=[])
     parser.add_argument("--jdk", action="append", default=[])
     parser.add_argument("--node")
+    parser.add_argument("--rustc")
+    parser.add_argument("--go")
     args = parser.parse_args()
-    hosts = ask_hosts(args.python, args.jdk, args.node)
+    hosts = ask_hosts(args.python, args.jdk, args.node, args.rustc, args.go)
     if not hosts:
         parser.error("name at least one host")
     if args.write:

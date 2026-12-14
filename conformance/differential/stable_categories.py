@@ -2,14 +2,16 @@
 which judges ``\\p{..}`` by each port's default source rather than the shared one.
 
 usage: stable_categories.py OUT.json [--python PY]... [--java JAVA]... [--java-classes DIR]
-                            [--node NODE]
+                            [--rust BINARY] [--go BINARY] [--node NODE]
 
 Every host that takes part in the run is named, and only those. Each ``--python`` interpreter is
 asked for every code point's category through ``unicodedata``, and each ``--java`` through the Java
 port's default source (``run_java.java --categories``, whose classes are in ``--java-classes``).
-The code points on which all agree are sampled, 150 a category, and ``--node``, if given, keeps
-those whose category its own ``\\p{gc=..}`` confirms. With neither ``--python`` nor ``--java``,
-the interpreter running this is asked.
+``--rust`` is run_rust.rs compiled, which is asked for the port's own table, and ``--go`` run_go.go
+built, which is asked for its Go's (``--categories``). The code points on which all agree are
+sampled, 150 a category, and ``--node``, if given, keeps those whose category its own ``\\p{gc=..}``
+confirms. With none of ``--python``, ``--java``, ``--rust`` and ``--go``, the interpreter running
+this is asked.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from harness import java_runner
+from harness import go_runner, java_runner, rust_runner
 
 HERE = Path(__file__).resolve().parent
 
@@ -40,9 +42,12 @@ def main() -> None:
     parser.add_argument("--python", action="append", dest="pythons", default=[])
     parser.add_argument("--java", action="append", dest="javas", default=[])
     parser.add_argument("--java-classes", type=Path)
+    parser.add_argument("--rust", type=Path)
+    parser.add_argument("--go", type=Path)
     parser.add_argument("--node")
     args = parser.parse_args()
-    pythons = args.pythons or ([] if args.javas else [sys.executable])
+    others = args.javas or args.rust or args.go
+    pythons = args.pythons or ([] if others else [sys.executable])
     if args.javas and args.java_classes is None:
         parser.error("--java needs --java-classes")
     with tempfile.TemporaryDirectory() as tmp:
@@ -52,10 +57,13 @@ def main() -> None:
             subprocess.run([python, "-c", DUMP, str(path)], check=True)
             with path.open("rb") as f:
                 dumps.append(pickle.load(f))
-        for i, java in enumerate(args.javas):
-            path = Path(tmp) / f"java{i}.json"
+        dumpers = [java_runner(java, args.java_classes) for java in args.javas]
+        dumpers += [rust_runner(args.rust)] if args.rust else []
+        dumpers += [go_runner(args.go)] if args.go else []
+        for i, runner in enumerate(dumpers):
+            path = Path(tmp) / f"runner{i}.json"
             done = subprocess.run(
-                [*java_runner(java, args.java_classes), "--categories", str(path)],
+                [*runner, "--categories", str(path)],
                 check=True, stderr=subprocess.PIPE, text=True,
             )  # fmt: skip
             dumps.append((done.stderr.strip(), json.loads(path.read_text())))

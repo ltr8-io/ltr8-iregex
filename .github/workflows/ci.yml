@@ -11,12 +11,13 @@ permissions:
 
 jobs:
   conformance:
+    # `main` requires the jobs by these names, which do not say the Rust and the Go each runs.
     name: Python ${{ matrix.python }}, Node ${{ matrix.node }}, Java ${{ matrix.java }}
     # Named by its release, so that the image under the build moves only by a change here.
     runs-on: ubuntu-26.04
     strategy:
-      # Each host answers `\p{..}` by default from its own Unicode data, so one failing says nothing
-      # of the other.
+      # Each host but the Rust answers `\p{..}` by default from its own Unicode data, so one failing
+      # says nothing of the other.
       fail-fast: false
       matrix:
         # The oldest runtime each port admits, and the newest released lines, which move with each
@@ -25,9 +26,16 @@ jobs:
           - python: '3.11'
             node: '24'
             java: '21'
+            rust: '1.85'
+            go: '1.26.0'
           - python: '3.15'
             node: '26'
             java: '27'
+            rust: stable
+            go: '1.27'
+    env:
+      # The Go that builds is the one installed, and never one that Go fetches for itself.
+      GOTOOLCHAIN: local
     steps:
       # The hub and each port side by side, so that the tools find the ports at their default
       # sibling paths.
@@ -53,6 +61,18 @@ jobs:
           ref: main
           path: ltr8-iregex-java
 
+      - uses: actions/checkout@v7
+        with:
+          repository: ltr8-io/ltr8-iregex-rust
+          ref: main
+          path: ltr8-iregex-rust
+
+      - uses: actions/checkout@v7
+        with:
+          repository: ltr8-io/ltr8-iregex-go
+          ref: main
+          path: ltr8-iregex-go
+
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
@@ -69,6 +89,19 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
 
+      # The harness compiles the Rust port from its src/ with rustc alone.
+      - name: Set up Rust ${{ matrix.rust }}
+        run: |
+          rustup toolchain install ${{ matrix.rust }} --profile minimal
+          rustup default ${{ matrix.rust }}
+
+      # There is no go.sum to key a cache by, since the port has no dependency.
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go }}
+          check-latest: true
+          cache: false
+
       # The harness builds the TypeScript port from its src/ with the port's own esbuild.
       - name: Install the TypeScript port's dependencies
         working-directory: ltr8-iregex-typescript
@@ -77,9 +110,11 @@ jobs:
       # With these hosts named, the checker also holds the stable set to their Unicode data.
       - name: Check the suite
         working-directory: ltr8-iregex
-        run: python conformance/tools/check.py --python python --jdk "$JAVA_HOME" --node node
+        run: >-
+          python conformance/tools/check.py
+          --python python --jdk "$JAVA_HOME" --node node --rustc rustc --go go
 
-      - name: Run the suite against the three ports
+      - name: Run the suite against every port
         working-directory: ltr8-iregex
         run: python conformance/tools/run_ports.py
 

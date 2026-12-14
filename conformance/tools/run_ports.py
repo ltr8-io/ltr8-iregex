@@ -4,39 +4,69 @@ every port's answer against every case's expectation.
 usage: run_ports.py [--ports PORT[,PORT]...] [--cases DIR] [--out DIR] [--jobs N]
                     [--python PY] [--also-python PY]... [--python-src DIR]
                     [--node NODE] [--typescript-dist]
-                    [--jdk DIR] [--also-jdk DIR]...
+                    [--jdk DIR] [--also-jdk DIR]... [--rustc RUSTC] [--go GO]
 
 Each case becomes one line of the harness's corpus (``../differential/README.md``, "The runner
 contract"): its pattern, its matches then its rejects as the inputs, the shared source, or the
 port's default where the case names none, and the lengths it states. Every runner the harness has
 runs the whole corpus, and each answer is held to the case: a refusal's description, position and
 message exactly, an acceptance's verdict on each input. A port that has no limit on a pattern's
-length is not held to a case a length or an option refuses: the cases so left out are counted, and
-no other is left out. ``--ports`` chooses any of ``python``, ``typescript`` and ``java`` (default
-all three); ``--also-python`` and ``--also-jdk`` run the Python port again on another interpreter
+length is not held to a case a length or an option refuses, and one whose strings hold no lone
+surrogate is not held to the texts with one: the cases so left out are counted, and no other is left
+out. A port that reads a ``max_length`` of 0 as one not set is held to the default on the cases that
+state one. ``--ports`` chooses any of ``python``, ``typescript``, ``java``, ``rust`` and ``go``
+(default all); ``--also-python`` and ``--also-jdk`` run the Python port again on another interpreter
 and the Java port on another JDK, each held to the cases alike. ``--python-src`` runs the Python
-port from another ``src`` directory, as the mutation check does.
-The ports are found as the harness finds them. Exits 1 if any port fails any case, naming each.
+port from another ``src`` directory, as the mutation check does, ``--rustc`` names the compiler of
+the Rust port (default ``rustc`` from the PATH), and ``--go`` the go command that builds the Go port
+(default ``go`` from the PATH). The ports are found as the harness finds them. Exits 1 if any port
+fails any case, naming each.
 """
 
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import os
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "differential"))
 
-from common import JAVA, PYTHON_SRC, TYPESCRIPT
-from harness import java_runner, python_runner, run_sharded, typescript_runner
-from run import git_state, java_classes, jdk_tool, typescript_library, version_of
+from common import (
+    GO,
+    HOLDS_NO_SURROGATE,
+    JAVA,
+    PORTS,
+    PYTHON_SRC,
+    READS_ZERO_AS_UNSET,
+    RUST,
+    TYPESCRIPT,
+    holds_surrogate,
+)
+from harness import (
+    go_runner,
+    java_runner,
+    python_runner,
+    run_sharded,
+    rust_runner,
+    typescript_runner,
+)
+from run import (
+    git_state,
+    go_binary,
+    go_version,
+    java_classes,
+    jdk_tool,
+    rust_binary,
+    typescript_library,
+    version_of,
+)
 
 from suite import CASES, HERE, code_points, load_suite
-
-PORTS = ("python", "typescript", "java")
 
 HOW = {
     "acc": "accepted",
@@ -48,18 +78,19 @@ HOW = {
 
 
 def corpus_of(suite: list[tuple[Path, dict]], path: Path) -> list[dict]:
-    """Writes the suite as a corpus for the runners, and returns its cases in corpus order."""
+    """Writes the suite as a corpus for the runners, and returns its cases in corpus order. After
+    them it writes two lines for each case that states a ``max_length`` of 0: its options with a
+    pattern of 1,024 bytes, and with one of 1,025 (``unset_fault``)."""
     cases = []
     with path.open("w", encoding="ascii") as out:
         for _, family in suite:
             for case in family["cases"]:
-                expected = case.get("accepted") or {}
-                inputs = expected.get("matches", []) + expected.get("rejects", [])
+                pattern, *inputs = texts(case)
                 line: dict = {
                     "id": len(cases),
                     "f": family["family"],
-                    "p": code_points(case["pattern"]),
-                    "in": [code_points(s) for s in inputs],
+                    "p": pattern,
+                    "in": inputs,
                 }
                 if case.get("categories") != "shared":
                     line["src"] = "default"
@@ -67,7 +98,28 @@ def corpus_of(suite: list[tuple[Path, dict]], path: Path) -> list[dict]:
                     line["o"] = case.get("options", {})
                 out.write(json.dumps(line, separators=(",", ":")) + "\n")
                 cases.append(case)
+        about_default = ["a" * 1024, "a" * 1025]
+        asked = [(case, p) for case in cases if states_zero(case) for p in about_default]
+        for i, (case, pattern) in enumerate(asked, len(cases)):
+            line = {"id": i, "f": "lengths", "p": code_points(pattern), "in": []}
+            out.write(json.dumps(line | {"o": case["options"]}, separators=(",", ":")) + "\n")
     return cases
+
+
+def states_zero(case: dict) -> bool:
+    return case.get("options", {}).get("max_length") == 0
+
+
+def unset_fault(within: dict | None, past: dict | None) -> str | None:
+    """What is wrong with a port's answers to a pattern of 1,024 bytes and to one of 1,025, where a
+    ``max_length`` of 0 is to it one not set: the first is accepted and the second refused."""
+    if within is None or past is None:
+        return "no answer to a pattern about the default limit"
+    if within["r"] != "acc":
+        return f"1,024 bytes: answered {within['r']!r} under a max_length that is not set"
+    if past["r"] != "con" or past["c"] != "MAX_LENGTH" or " 1024 " not in past["d"]:
+        return f"1,025 bytes: answered {past['r']!r}, and not refused for the default max_length"
+    return None
 
 
 def of_length(case: dict) -> bool:
@@ -75,10 +127,26 @@ def of_length(case: dict) -> bool:
     return "refused" in case and "position" not in case["refused"]
 
 
-def left_out(case: dict, result: dict | None) -> bool:
-    """Whether the case asks a limit on a pattern's length of a port that has none. Such a port
-    reads every other case without the options it states, and is held to its answer."""
-    return of_length(case) and result is not None and result.get("lim") is False
+NO_LIMIT = "the port has no limit on a pattern's length"
+NO_SURROGATE = "the port's strings hold no lone surrogate"
+
+
+def left_out(case: dict, result: dict | None, port: str) -> str | None:
+    """Why the case is left out for the port, or None. A port that has no limit on a pattern's
+    length reads every other case without the options it states, and is held to its answer. One
+    whose strings hold no lone surrogate is held to its answers on the case's other texts."""
+    if of_length(case) and result is not None and result.get("lim") is False:
+        return NO_LIMIT
+    if port in HOLDS_NO_SURROGATE and any(map(holds_surrogate, texts(case))):
+        return NO_SURROGATE
+    return None
+
+
+def texts(case: dict) -> list[list[int]]:
+    """The pattern, then the inputs as the corpus orders them."""
+    expected = case.get("accepted") or {}
+    inputs = expected.get("matches", []) + expected.get("rejects", [])
+    return [code_points(s) for s in [case["pattern"], *inputs]]
 
 
 def differ(got: dict, want: dict) -> str | None:
@@ -87,7 +155,7 @@ def differ(got: dict, want: dict) -> str | None:
     return "; ".join(f"{k} {got[k]!r}, not {want[k]!r}" for k in wrong) or None
 
 
-def judge(case: dict, result: dict | None) -> str | None:
+def judge(case: dict, result: dict | None, port: str) -> str | None:
     """What is wrong with one port's answer to one case, or None if it is the case's."""
     if result is None:
         return "no answer"
@@ -95,8 +163,12 @@ def judge(case: dict, result: dict | None) -> str | None:
         return "the runner could not hold the pattern or an input"
     if result["r"] == "crash":
         return f"crashed: {result['x']}"
-    if left_out(case, result):
+    why_out = left_out(case, result, port)
+    if why_out == NO_LIMIT:
         return None
+    lone = [why_out == NO_SURROGATE and holds_surrogate(text) for text in texts(case)]
+    if result["r"] == "unheld":
+        return None if lone[0] else "a pattern not held, which has no lone surrogate"
     if of_length(case):
         want = case["refused"]
         if "options" in want:
@@ -117,7 +189,7 @@ def judge(case: dict, result: dict | None) -> str | None:
     want = case["accepted"]
     verdicts = [True] * len(want["matches"]) + [False] * len(want["rejects"])
     for i, (got, expected) in enumerate(zip(result["m"], verdicts, strict=True)):
-        if got is not expected:
+        if got is not expected and not (got is None and lone[i + 1]):
             kind = "matches" if expected else "rejects"
             index = i if expected else i - len(want["matches"])
             return f"{kind}[{index}]: answered {json.dumps(got)}"
@@ -137,6 +209,8 @@ def main() -> None:
     parser.add_argument("--typescript-dist", action="store_true")
     parser.add_argument("--jdk", type=Path)
     parser.add_argument("--also-jdk", type=Path, action="append", default=[])
+    parser.add_argument("--rustc", default="rustc")
+    parser.add_argument("--go", default="go")
     args = parser.parse_args()
     ports = [p for p in PORTS if p in args.ports.split(",")]
     if not ports or len(ports) != len(args.ports.split(",")):
@@ -171,6 +245,14 @@ def main() -> None:
             tag = "java" if i == 0 else f"java-{i}"
             versions[tag] = version_of(java).split("\n")[0]
             hosts.append((tag, java_runner(java, classes), None))
+    if "rust" in ports:
+        versions["rust port"] = git_state(RUST)
+        versions["rust"] = version_of(args.rustc)
+        hosts.append(("rust", rust_runner(rust_binary(out, args.rustc)), None))
+    if "go" in ports:
+        versions["go port"] = git_state(GO)
+        versions["go"] = go_version(args.go)
+        hosts.append(("go", go_runner(go_binary(out, args.go)), None))
     (out / "versions.json").write_text(json.dumps(versions, indent=1) + "\n")
     print(json.dumps(versions, indent=1))
 
@@ -182,13 +264,26 @@ def main() -> None:
         seconds = time.monotonic() - start
         with results_path.open() as f:
             results = {r["id"]: r for r in map(json.loads, f)}
-        faults = [(case["id"], judge(case, results.get(i))) for i, case in enumerate(cases)]
-        faults = [(cid, why) for cid, why in faults if why is not None]
-        left = sum(left_out(case, results.get(i)) for i, case in enumerate(cases))
-        print(f"\n## {tag}: {len(cases) - left - len(faults)} of {len(cases)} cases pass"
+        port = tag.split("-")[0]
+        answers = [(case, results.get(i)) for i, case in enumerate(cases)]
+        about_default = itertools.count(len(cases))
+        faults = []
+        left: Counter[str] = Counter()
+        for case, result in answers:
+            if states_zero(case):
+                within, past = (results.get(next(about_default)) for _ in range(2))
+            if port in READS_ZERO_AS_UNSET and states_zero(case):
+                fault = unset_fault(within, past)
+            else:
+                fault = judge(case, result, port)
+            if fault:
+                faults.append((case["id"], fault))
+            elif why := left_out(case, result, port):
+                left[why] += 1
+        print(f"\n## {tag}: {len(cases) - left.total() - len(faults)} of {len(cases)} cases pass"
               f" ({seconds:.1f} s, {args.jobs} jobs)")  # fmt: skip
-        if left:
-            print(f"{left} cases left out: the port has no limit on a pattern's length")
+        for why, count in left.items():
+            print(f"{count} cases left out: {why}")
             lacking = True
         for cid, why in faults:
             print(f"FAIL {cid}: {why[:400]}")
