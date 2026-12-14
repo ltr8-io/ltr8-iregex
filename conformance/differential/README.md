@@ -87,15 +87,14 @@ Each family, with its size in the full corpus and what it aims at:
 - **random** (60,000): strings from an alphabet heavy in metacharacters.
 - **host** (216): the ports' default sources, at code points whose category the hosts agree on.
   Which code points depends on the hosts in the run; nothing else in the corpus does.
+- **lengths** (262): patterns at a length limit, one either side of it and past it, by default and
+  set, some wrong in another way too, and options that make no parser. Beyond ASCII, characters of
+  two, three and four bytes of UTF-8 at each edge, where code points and UTF-16 units are fewer.
 
-- **lengths** (130): patterns at a length limit, one either side of it and past it, by default and
-  set, some wrong in another way too, and options that make no parser. Its patterns beyond ASCII are
-  past the limit, or within it, in every unit a language counts.
-
-A pattern of another family longer than 1,024 octets of UTF-8 is read with a `max_length` of 8,192,
+A pattern of another family longer than 1,024 bytes of UTF-8 is read with a `max_length` of 8,192,
 so that it asks what its family asks.
 
-The full corpus is 498,564 patterns with 4,098,711 inputs. Three corpora are derived from it
+The full corpus is 498,696 patterns, and holds 6,025,772 inputs. Three corpora are derived from it
 (`derive.py`):
 
 - **calllog**: the 317,445 cases whose pattern names a category, judged by a source that logs each
@@ -346,7 +345,7 @@ corpus and 211 times in the derived ones. Every other defect is caught more than
 ## The result
 
 The full run found no disagreement between any two ports. It was of the corpus before the lengths
-family, 130 patterns, joined it:
+family joined it:
 
 ```bash
 python3 conformance/differential/run.py --full \

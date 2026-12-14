@@ -52,15 +52,16 @@ each refusal to them (`conformance/cases/README.md`, Judging a case).
 limit, or changes them here in the same change. What the limit answers is in
 `conformance/cases/README.md`, The length of a pattern.
 
-A pattern is at most 1,024 long by default, and a caller may set that up to 8,192. Every read has
-the limit: the calls of Parsing and matching, above, take the defaults.
+A pattern is at most 1,024 bytes of UTF-8 by default, and a caller may set that up to 8,192. The
+count is the same in every port, and is of no unit a port's strings have. Every read has the limit:
+the calls of Parsing and matching, above, take the defaults.
 
 | What | Java | TypeScript | Python |
 |---|---|---|---|
 | Parse a pattern with options | `IRegex.parser()`, its options, `.build()`, then `parser.parse(pattern)`, a `String` | `iregexParser({ … })`, then `parser.parse(pattern)` | `parse_iregex(pattern, …)`, the options by keyword |
 | A parser | `IRegexParser`, a final class, and its `IRegexParser.Builder` | `IRegexParser`, an interface of a plain object, and its options' type `IRegexParserOptions` | — |
-| The least length, 0 by default | `.minLength(int)` | `minLength` | `min_length` |
-| The greatest length, 1,024 by default and 8,192 at most | `.maxLength(int)` | `maxLength` | `max_length` |
+| The least length in UTF-8 bytes, 0 by default | `.minLength(int)` | `minLength` | `min_length` |
+| The greatest, 1,024 by default and 8,192 at most | `.maxLength(int)` | `maxLength` | `max_length` |
 | The source of categories, as an option | `.generalCategory(source)` | `generalCategory` | `general_category`, the parameter it has |
 | Options that make no parser | `IllegalArgumentException`, from `build()` | `RangeError`, from `iregexParser` | `ValueError`, from `parse_iregex` |
 | The error of a refused length | `IRegexConstraintException`, an `IllegalArgumentException` | `IRegexConstraintError`, a `RangeError` | `IRegexConstraintError`, a `ValueError` |

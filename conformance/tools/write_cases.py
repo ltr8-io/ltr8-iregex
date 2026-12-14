@@ -58,8 +58,8 @@ def message(description: str, pattern: str, position: int) -> str:
 
 def length_description(constraint: str, limit: int) -> str:
     if constraint == "MIN_LENGTH":
-        return f"pattern is shorter than the minimum length of {limit}"
-    return f"pattern is longer than the maximum length of {limit}"
+        return f"pattern is shorter than the minimum length of {limit} in UTF-8 bytes"
+    return f"pattern is longer than the maximum length of {limit} in UTF-8 bytes"
 
 
 def length_message(constraint: str, limit: int, pattern: str) -> str:
@@ -177,6 +177,8 @@ class Family:
 
 
 SMILE = "\U0001f600"
+WIDTHS = [("\u00e9", 2), ("\u20ac", 3), (SMILE, 4)]
+"""Characters of more than one byte of UTF-8, each with how many."""
 SAMPLES = {
     "Lu": 0x0041, "Ll": 0x0061, "Lt": 0x01C5, "Lm": 0x02B0, "Lo": 0x05D0,
     "Mn": 0x0300, "Mc": 0x0903, "Me": 0x20DD,
@@ -958,7 +960,7 @@ def lengths() -> Family:
           options={"max_length": 6})  # fmt: skip
     f.length("categories", "\\p{Lu}", "MAX_LENGTH", {"max_length": 5}, shared=True)
     f.length("categories", "\\p{Lu}", "MIN_LENGTH", {"min_length": 7}, shared=True)
-    # A pattern beyond ASCII is past a limit however a language counts it, or within it however.
+    # Patterns beyond ASCII past a limit, or within it, however they are counted.
     f.acc("beyond-ascii", SMILE * (default // 4), [SMILE * (default // 4)], [SMILE], options={})
     f.length("beyond-ascii", SMILE * (default + 1), "MAX_LENGTH", {})
     f.length("beyond-ascii", SMILE * 2, "MIN_LENGTH", {"min_length": 9})
@@ -988,6 +990,51 @@ def lengths() -> Family:
         options = {"min_length": least, "max_length": limit}
         options = {key: value for key, value in options.items() if value is not None}
         f._add("no-parser", "a", {"refused": dict(UNBUILT)}, options=options)
+    # The length is in bytes of UTF-8. At each edge of a limit and one byte past it, patterns of
+    # characters of two, three and four bytes, whose code points and UTF-16 units are fewer: filled
+    # out with letters of ASCII, and alone, where the last character crosses the limit.
+    for limit, options in [(default, {}), (most, {"max_length": most}), (100, {"max_length": 100})]:
+        for c, size in WIDTHS:
+            for n in [limit - 1, limit]:
+                pattern = c * (n // size) + "a" * (n % size)
+                f.acc("utf-8", pattern, [pattern], [c], options=options)
+            pattern = c * (limit // size) + "a" * (limit % size + 1)
+            f.length("utf-8", pattern, "MAX_LENGTH", options)
+            f.length("utf-8", c * (limit // size + 1), "MAX_LENGTH", options)
+    for least in [9, 100]:
+        for c, size in WIDTHS:
+            f.length("utf-8", c * ((least - 1) // size), "MIN_LENGTH", {"min_length": least})
+            pattern = c * ((least - 1) // size) + "a" * ((least - 1) % size)
+            f.length("utf-8", pattern, "MIN_LENGTH", {"min_length": least})
+            for enough in [pattern + "a", c * -(-least // size)]:
+                f.acc("utf-8", enough, [enough], ["a"], options={"min_length": least})
+    # One character of each width under the least limits that admit and refuse it.
+    for c, size in WIDTHS:
+        f.acc("utf-8", c, [c], ["a"], options={"min_length": size, "max_length": size})
+        f.length("utf-8", c, "MAX_LENGTH", {"max_length": size - 1})
+        f.length("utf-8", c, "MIN_LENGTH", {"min_length": size + 1})
+    # The first and the last code point of each width.
+    widest = [(0x00, 0x7F), (0x80, 0x7FF), (0x800, 0xFFFF), (0x10000, 0x10FFFF)]
+    for size, ends in enumerate(widest, 1):
+        for c in map(chr, ends):
+            f.length("utf-8", c * 10, "MAX_LENGTH", {"max_length": 10 * size - 1})
+            f.ref("utf-8", c * 10 + ")", CLOSE, 10, options={"max_length": 10 * size + 1})
+    # A lone surrogate has no UTF-8, and counts three. One within the limit is refused as no
+    # character of a pattern.
+    for c in ["\ud800", "\udfff"]:
+        pattern = c * (default // 3)
+        f.ref("utf-8", pattern + "a", unexpected(c), 0, options={})
+        f.length("utf-8", pattern + "aa", "MAX_LENGTH", {})
+        f.length("utf-8", c, "MAX_LENGTH", {"max_length": 2})
+        f.ref("utf-8", c, unexpected(c), 0, options={"min_length": 3, "max_length": 3})
+        f.length("utf-8", c, "MIN_LENGTH", {"min_length": 4})
+    # Characters of every width together.
+    mixed = "a\u00e9\u20ac" + SMILE
+    f.acc("utf-8", mixed * 100 + "a" * 24, [mixed * 100 + "a" * 24], [mixed], options={})
+    f.length("utf-8", mixed * 100 + "a" * 25, "MAX_LENGTH", {})
+    # What is wrong with a pattern past the limit is not reached, in UTF-8 as in ASCII.
+    f.ref("utf-8", "\u00e9" * 511 + "\\d", bad_escape("d"), 511, options={})
+    f.length("utf-8", "\u00e9" * 512 + "\\d", "MAX_LENGTH", {})
     return f
 
 
