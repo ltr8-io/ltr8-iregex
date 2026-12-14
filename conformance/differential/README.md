@@ -301,10 +301,10 @@ each difference, an entry of `docs/differences.md`, is judged in `match_key` or 
 the pair is added to its allowance in `compare.ALLOWANCES`, which only names it in the report.
 
 The questions a source is asked are compared whole, in order, between the ports here, which ask
-alike. A port may ask fewer times, or visit the instructions of one place in another order
-(`docs/differences.md`, How often a source is asked). Between a pair with such a port, the logs of
-calllog and padded are compared with each run of one code point cut to one, and padcount is left
-out, since its source answers by how many questions came before.
+alike. A port may ask fewer times, as the Go does, which is being written (`docs/differences.md`,
+How often a source is asked). Between a pair with such a port, the logs of calllog and padded are
+compared with each run of one code point cut to one, and padcount is left out, since its source
+answers by how many questions came before.
 
 ## The mutation check
 

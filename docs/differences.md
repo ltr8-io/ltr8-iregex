@@ -117,12 +117,11 @@ who needs two hosts to agree passes both the same source.
   the default with nothing between. The harness's Java runner answers each question in the Java's
   vocabulary (`conformance/differential/README.md`, The Java's sources).
 - **How often a source is asked.** A port asks about the character at one place of the input, at an
-  instruction that only its category decides. The Java, the TypeScript and the Python ask at each
-  such instruction, with the same questions in the same order. The Go and the Rust ports are being
-  written. The Rust asks as often, about the same characters, but visits the instructions of one
-  place in another order. The Go asks once a place, and keeps the answer until the next. With the
-  repeats at a place removed, every port asks the same questions. A source that answers one
-  character alike each time, the only kind a port's contract admits, gives the same match in each.
+  instruction that only its category decides. The Java, the TypeScript, the Python and the Rust ask
+  at each such instruction, with the same questions in the same order. The Go port, which is being
+  written, asks once a place, and keeps the answer until the next. With the repeats at a place
+  removed, it asks the same questions as the others. A source that answers one character alike each
+  time, the only kind a port's contract admits, gives the same match in each.
 - **The default source's own layer.** The TypeScript asks the host about a code point once and
   keeps the answer, a byte for each code point of each block of 256 an input has reached, for the
   life of the module: a JavaScript host answers a category only through a regular expression, one
