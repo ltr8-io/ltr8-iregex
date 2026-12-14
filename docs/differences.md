@@ -16,11 +16,11 @@ host's Unicode data, below).
 
 ## Ones that change an answer
 
-All three are about a category source that answers badly: what `matches` raises when the source a
-caller passed answers something that is not a category. A source the caller writes is outside RFC
-9485, and each port reports the fault in its own language's terms. The conformance suite uses no
-such source (`conformance/cases/README.md`, What the suite does not cover); the harness's badsource
-family does.
+The first three are about a category source that answers badly: what `matches` raises when the
+source a caller passed answers something that is not a category. A source the caller writes is
+outside RFC 9485, and each port reports the fault in its own language's terms. The conformance suite
+uses no such source (`conformance/cases/README.md`, What the suite does not cover); the harness's
+badsource family does. The fourth is about an option.
 
 ### `bad-answer-exception-type`
 
@@ -65,6 +65,18 @@ The comparer compares only the code point each message names, and checks the Jav
 against the `int` its runner answered (`common.java_bad_answer`). Between the Java and each other
 port.
 
+### A `MaxLength` of 0 in the Go
+
+The Go port, which is being written, reads a `MaxLength` of 0 as one not set, and so makes a parser
+of the default, 1,024 bytes. The other ports refuse to make one. A Go program states its options in
+a struct, whose fields are 0 until they are set, and Go's own packages read a 0 there as the
+default. The port cannot tell a 0 that was written from one that was not. A negative length is
+refused, as in every port.
+
+Two cases of the suite state a `max_length` of 0 and refuse it. The Go is held on them to the
+default instead, and runs both, by the rule in `conformance/cases/README.md`, The length of a
+pattern. The comparer has no allowance for this yet, since the harness does not run the Go.
+
 ## One the comparison keeps out
 
 ### The host's Unicode data
@@ -103,8 +115,13 @@ who needs two hosts to agree passes both the same source.
   the two-letter alias (`'Lu'`), JavaScript having no such constants. The Python's takes a
   one-character `str` and answers the alias: `unicodedata.category`'s own signature, so that it is
   the default with nothing between. The harness's Java runner answers each question in the Java's
-  vocabulary (`conformance/differential/README.md`, The Java's sources), and every port asks the
-  same questions.
+  vocabulary (`conformance/differential/README.md`, The Java's sources).
+- **How often a source is asked.** A port asks about the character at one place of the input, at an
+  instruction that only its category decides. The Java, the TypeScript, the Python and the Rust ask
+  at each such instruction, with the same questions in the same order. The Go port, which is being
+  written, asks once a place, and keeps the answer until the next. With the repeats at a place
+  removed, it asks the same questions as the others. A source that answers one character alike each
+  time, the only kind a port's contract admits, gives the same match in each.
 - **The default source's own layer.** The TypeScript asks the host about a code point once and
   keeps the answer, a byte for each code point of each block of 256 an input has reached, for the
   life of the module: a JavaScript host answers a category only through a regular expression, one
@@ -161,7 +178,7 @@ who needs two hosts to agree passes both the same source.
   propagates from `matches` in every port.
 - **How a match is held.** Every port matches a program of at most 256 stopping instructions and
   1,024 in all by sets of bits, its closures taken when built, and a larger one by thread lists,
-  and every port asks its source the same questions at each step. The sets are words of 64 bits in
+  and asks its source the same questions either way. The sets are words of 64 bits in
   the Java and of 32 bits in the TypeScript, a JavaScript bitwise operation working on 32, each
   with another path past one word, and one arbitrary-precision `int` in the Python. So a match
   allocates nothing in the Java for a pattern of at most 63 character tests, needs no array in the

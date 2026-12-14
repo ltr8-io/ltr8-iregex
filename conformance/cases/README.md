@@ -155,6 +155,12 @@ a `max_length` too. No value says that there is no limit. The refusal of the opt
 error, raised before any pattern is read. A read with no option takes the defaults, so that a port
 has no read without a limit.
 
+A port whose entry in [`docs/differences.md`](../../docs/differences.md) says that a `max_length` of
+0 is one not set makes a parser of the default from it. Two cases state that option and refuse it,
+`lengths.no-parser.1` and `lengths.no-parser.14`. On each, such a port is held to this in place of
+the refusal: the parser is made, and it refuses a pattern of 1,025 bytes for `max_length` and not
+one of 1,024. The two are run and not skipped.
+
 A pattern is then judged in this order, and is refused for the first that refuses it:
 
 1. Its length against `min_length`, then against `max_length`, before any of it is parsed. A pattern
@@ -297,6 +303,9 @@ harness compares that; the suite does not require a reader to enforce it. A read
 shared source refuse a question asked outside a match, about a surrogate, or about anything that
 is no single code point. Such a refusal fails the case.
 
+A port may ask about the character at one place of the input once or many times, and no case can
+tell.
+
 A port whose source answers in another vocabulary gives the same category in its own terms. The
 Java port's source answers a `Character.getType` constant:
 
@@ -331,6 +340,19 @@ Java port's source answers a `Character.getType` constant:
 | `Cf` | Format | `FORMAT` (16) |
 | `Cn` | Unassigned | `UNASSIGNED` (0) |
 | `Co` | Private_Use | `PRIVATE_USE` (18) |
+
+## The work of a match
+
+Matching is linear in the input, and a character of it costs at most a visit to each instruction of
+the pattern. **The work of one instruction does not grow with the categories its class names.** The
+port reads them once, as one set, when it reads the pattern, and an instruction asks the source at
+most one question. The characters and ranges of a class are searched and not walked, so the work
+grows at most as the logarithm of their number.
+
+So `([^\p{Cn}]?){99999}` takes as long for each character of its input when its class names `\p{Cn}`
+165 times. That pattern is 1,003 bytes, and is read by default. A port that tries a class's members
+one by one lets such a pattern cost a hundred times the work or more. No case holds this, since no
+case states a time. A port holds it by a test of its own, which compares the two.
 
 ## Judging a case
 

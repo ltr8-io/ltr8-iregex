@@ -300,6 +300,12 @@ candidates, as Node gives it. Where it differs from another port in an answer th
 each difference, an entry of `docs/differences.md`, is judged in `match_key` or `check_error`, and
 the pair is added to its allowance in `compare.ALLOWANCES`, which only names it in the report.
 
+The questions a source is asked are compared whole, in order, between the ports here, which ask
+alike. A port may ask fewer times, as the Go does, which is being written (`docs/differences.md`,
+How often a source is asked). Between a pair with such a port, the logs of calllog and padded are
+compared with each run of one code point cut to one, and padcount is left out, since its source
+answers by how many questions came before.
+
 ## The mutation check
 
 `mutation_check.py` makes 24 copies of the Python port, each with one deliberate defect, and runs
