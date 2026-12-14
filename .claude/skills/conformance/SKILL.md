@@ -24,19 +24,21 @@ python3 conformance/differential/run.py --full   # the full corpus and the deriv
 ```
 
 Both runners build each port **as it stands in its directory**, the sibling
-`../ltr8-iregex-<language>` or the one `IREGEX_PYTHON_SRC`, `IREGEX_TYPESCRIPT` or `IREGEX_JAVA`
-names. Say which commit each was at and whether its tree was clean: `run.py` writes both to
-`out/versions.json`. To run a port
-at a commit other than its working tree's, export that commit (`git -C <port> archive <commit>`)
-into a directory of its own and name it; the TypeScript needs its `node_modules`.
+`../ltr8-iregex-<language>` or the one `IREGEX_PYTHON_SRC`, `IREGEX_TYPESCRIPT`, `IREGEX_JAVA`,
+`IREGEX_RUST` or `IREGEX_GO` names. Say which commit each was at and whether its tree was clean:
+`run.py` writes both to `out/versions.json`. To run a port at a commit other than its working
+tree's, export that commit (`git -C <port> archive <commit>`) into a directory of its own and name
+it; the TypeScript needs its `node_modules`.
 
 `--also-python` and `--also-jdk` run a port again on another runtime, which must answer exactly as
-the first. A category's default answer is the host's, so name the runtimes in the report.
+the first. A category's default answer is the host's, but in the Rust the port's own, so name the
+runtimes in the report.
 
 Each port's own reader runs the suite at its `SUITE_PIN` in its CI: the Java's
 `ConformanceSuiteTest`, the TypeScript's `test/conformance.test.ts`, the Python's
-`tests/test_conformance_suite.py` with `tests/suite_reader.py`. `run_ports.py` holds the same cases
-to the ports from here, through the harness's runners.
+`tests/test_conformance_suite.py` with `tests/suite_reader.py`, the Rust's `tests/conformance`, the
+Go's `TestHub`. `run_ports.py` holds the same cases to the ports from here, through the harness's
+runners.
 
 Exit `0` from each is agreement; `1` is a failing case or a disagreement, named in the output. A
 run that did not finish is never reported as agreement. Report the runtimes, the counts each

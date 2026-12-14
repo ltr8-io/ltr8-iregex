@@ -1,5 +1,5 @@
 """Writes ``cases/corpus.json``: cases drawn from the differential harness's generator with its
-fixed seed, each with the answers on which all three ports agree.
+fixed seed, each with the answers on which the Java, the TypeScript and the Python agree.
 
 usage: freeze.py [--check] [--out DIR] [--jobs N] [--python PY] [--node NODE] [--jdk DIR]
 

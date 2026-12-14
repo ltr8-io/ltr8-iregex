@@ -26,10 +26,8 @@ one, with its own `CLAUDE.md`, build, history and release steps. Its issues are 
 | Java | `../ltr8-iregex-java` | `ltr8-io/ltr8-iregex-java` | `io.ltr8:ltr8-iregex`, Maven Central |
 | TypeScript | `../ltr8-iregex-typescript` | `ltr8-io/ltr8-iregex-typescript` | `@ltr8/iregex`, npm |
 | Python | `../ltr8-iregex-python` | `ltr8-io/ltr8-iregex-python` | `ltr8-iregex`, PyPI |
-
-Two more are being written, and join the table as `docs/adding-a-port.md` says: the Go, in
-`../ltr8-iregex-go` and `ltr8-io/ltr8-iregex-go`, and the Rust, in `../ltr8-iregex-rust` and
-`ltr8-io/ltr8-iregex-rust`.
+| Rust | `../ltr8-iregex-rust` | `ltr8-io/ltr8-iregex-rust` | `ltr8-iregex`, for crates.io; nothing is released |
+| Go | `../ltr8-iregex-go` | `ltr8-io/ltr8-iregex-go` | the module `github.com/ltr8-io/ltr8-iregex-go`; nothing is released |
 
 A new port's directory is `../ltr8-iregex-<language>` and its repository
 `ltr8-io/ltr8-iregex-<language>`.
@@ -75,7 +73,9 @@ them.
   names the matrix gives the jobs, and move when the matrix does: here
   `Python 3.11, Node 24, Java 21` and `Python 3.15, Node 26, Java 27`; `Java 21` and `Java 27` in
   the Java; `Node 24` and `Node 26` in the TypeScript; `Python 3.11` and `Python 3.15` in the
-  Python.
+  Python; `Rust 1.85` and `Rust stable` in the Rust; `Go 1.26` and `Go 1.27` in the Go. The
+  hub's two run the Rust and the Go as well, the oldest and the newest of each, which their names do
+  not say.
 - **A release waits for the owner's word**: its tag, and its publishing, which is the owner's own
   act (a Central deployment published, an npm stage approved, a PyPI deployment approved). No
   agent publishes. So does a change of a repository's settings, and a new repository. Nothing
@@ -177,11 +177,12 @@ test -n "$(git branch --merged origin/main --list "$B")" && git branch -d "$B"
   at its `main`.
 - Moving a port's pin is a change like any other: an issue here, and a pull request in the port.
   Every port moves to the same commit.
-- Where things stand is `README.md`'s tables: the project version is 1.0.0, released by every port.
-  The next has no number until the owner agrees that it is ready to be released. The manifests on
-  `main` still read 1.0.1-SNAPSHOT in the Java, 1.0.1-rc.0 in the TypeScript and 1.0.1.dev0 in the
-  Python, from before that rule, and they settle nothing. Every port's `SUITE_PIN` names the hub
-  commit `5fcd021`.
+- Where things stand is `README.md`'s tables: the project version is 1.0.0, released by the Java,
+  the TypeScript and the Python. The Rust and the Go have released nothing. The next has no number
+  until the owner agrees that it is ready to be released. The manifests on `main` still read
+  1.0.1-SNAPSHOT in the Java, 1.0.1-rc.0 in the TypeScript and 1.0.1.dev0 in the Python, from before
+  that rule, and they settle nothing. The `SUITE_PIN` of those three, the Rust's and the Go's name
+  the hub commit `69afcc9`.
 
 ## Contributions
 
@@ -193,7 +194,7 @@ and GitHub's setting that restricts pull-request creation to collaborators enfor
 
 ```bash
 python3 conformance/tools/check.py              # the suite: shape, ids, stable set, counts
-python3 conformance/tools/run_ports.py          # every case against the three ports
+python3 conformance/tools/run_ports.py          # every case against every port
 python3 conformance/tools/write_cases.py --check
 python3 conformance/tools/freeze.py --check
 python3 conformance/tools/quamina.py --check
@@ -203,14 +204,14 @@ gh issue list --milestone X.Y.Z                 # what a project version waits o
 ```
 
 The suite's tools and the harness find the ports as their working trees stand, at the sibling
-directories, or where `IREGEX_PYTHON_SRC`, `IREGEX_TYPESCRIPT` and `IREGEX_JAVA` say
-(`conformance/differential/README.md`, Running it). `conformance/cases/README.md`, The tools, and
-the harness's README give every option.
+directories, or where `IREGEX_PYTHON_SRC`, `IREGEX_TYPESCRIPT`, `IREGEX_JAVA`, `IREGEX_RUST` and
+`IREGEX_GO` say (`conformance/differential/README.md`, Running it). `conformance/cases/README.md`,
+The tools, and the harness's README give every option.
 
-The hub's CI (`.github/workflows/ci.yml`) checks out the three ports at their `main` beside the
-hub and runs `check.py` with the hosts named, `run_ports.py`, the three `--check`s and the
-harness's small run, on the oldest runtimes the ports admit and on the newest released lines, on
-every pull request and on `main`.
+The hub's CI (`.github/workflows/ci.yml`) checks out every port at its `main` beside the hub and
+runs `check.py` with the hosts named, `run_ports.py`, the three `--check`s and the harness's small
+run, on the oldest runtimes the ports admit and on the newest released lines, on every pull request
+and on `main`.
 
 JDKs on the development machine are SDKMAN's, one directory a version under
 `~/.sdkman/candidates/java/`; `--also-jdk` and `--jdk` take one of them.

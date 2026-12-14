@@ -161,6 +161,11 @@ A port whose entry in [`docs/differences.md`](../../docs/differences.md) says th
 the refusal: the parser is made, and it refuses a pattern of 1,025 bytes for `max_length` and not
 one of 1,024. The two are run and not skipped.
 
+A port whose options are of an unsigned type cannot be given a negative one. Five cases state one,
+and say that the options make no parser: `lengths.no-parser.2`, `.5`, `.6`, `.7` and `.15`. There
+the type has refused them, and the port's reader counts each of the five, and no other case, as run
+and passed without asking the port.
+
 A pattern is then judged in this order, and is refused for the first that refuses it:
 
 1. Its length against `min_length`, then against `max_length`, before any of it is parsed. A pattern
@@ -369,7 +374,8 @@ with the source and the options the case names, and holds the outcome to the cas
   exactly as strings and as an integer. The description is the error's description alone. The
   position is a code-point index into the pattern, a lone surrogate counting as one code point and a
   supplementary character as one. The message is the whole text the error's message accessor gives
-  (`str(error)` in Python, `error.message` in TypeScript, `getMessage()` in Java), with no
+  (`str(error)` in Python, `error.message` in TypeScript, `getMessage()` in Java,
+  `error.to_string()` in Rust, `err.Error()` in Go), with no
   exception type before it.
 - **Accepted.** Parsing returns without raising. Each text of `matches` matches the pattern, and
   each text of `rejects` does not, where a text matches when the whole text is in the pattern's
@@ -440,10 +446,11 @@ skipped.
 
 A case without `categories` whose answer depends on a code point's General_Category depends only on
 code points whose category is the same on every host the ports support: the Java from 21, Node from
-24 and Python from 3.11, through the newest released. A table that a port carries of its own, where
-its language gives no category, is such a host. The checker takes a case without
-`categories` to depend on categories when it is accepted and its pattern holds `\p` or `\P`, and
-holds every code point of every input of such a case, but a surrogate, to the stable set.
+24, Python from 3.11 and Go from 1.26, through the newest released. A table that a port carries of
+its own, where its language gives no category, is such a host, as the Rust's is, of Unicode 18.0.
+The checker takes a case without `categories` to depend on categories when it is accepted and its
+pattern holds `\p` or `\P`, and holds every code point of every input of such a case, but a
+surrogate, to the stable set.
 
 The stable set is [`../tools/stable-categories.json`](../tools/stable-categories.json): the runs of
 code points on which every host named in it gives one category, with that category. It was derived
@@ -536,11 +543,11 @@ may have held before there was a limit, is here as one its length refuses.
   truncated (93rd), random (30th), prefix (6th), excerpt (12th), shortcut-parse (4th), category
   (4th), limits and limits-optional (10th), nesting (10th), bitset (64th), shortcut-copy and host
   (2nd), shortcut-negclass and shortcut-accept (all). Those 11,426 patterns are answered by the
-  three ports, and are written only if all three agree on every one. An accepted pattern's inputs
-  holding a lone surrogate are a case of their own, its id ending `.s`. The id
-  `corpus.FAMILY.N` names the family and the case's index in the generator's corpus. The families of
-  bad and throwing sources are left out, and the logging and counting sources are the harness's
-  alone.
+  Java, the TypeScript and the Python, and are written only if the three agree on every one. An
+  accepted pattern's inputs holding a lone surrogate are a case of their own, its id ending `.s`.
+  The id `corpus.FAMILY.N` names the family and the case's index in the generator's corpus. The
+  families of bad and throwing sources are left out, and the logging and counting sources are the
+  harness's alone.
 
 The corpus is kept under 5 MB. The generator gives each pattern many inputs, about 400 bytes of
 text a pattern, so the strides above keep 11,426 patterns.
@@ -560,10 +567,10 @@ attributes them. Each sample is one case, made as follows.
   XSLT test reads its own: at 16 Quamina's file writes XSD's escaped backslash as `~~`, its own
   escaped tilde, and at one, which Quamina marks invalid, it reads XSD's two tildes as one.
 - **What is the project's.** The description, position and message of each of the 762 refusals:
-  Quamina says only that a pattern is invalid, so these are the answer on which all three ports
-  agree. The tool writes nothing if they do not agree, if a port accepts a pattern Quamina marks
-  invalid or refuses one it marks valid, or if a port answers any string otherwise than the case
-  states.
+  Quamina says only that a pattern is invalid, so these are the answer on which the Java, the
+  TypeScript and the Python agree. The tool writes nothing if they do not agree, if a port accepts a
+  pattern Quamina marks invalid or refuses one it marks valid, or if a port answers any string
+  otherwise than the case states.
 - **The corrections.** The 235 accepted cases hold 679 strings, and 61 of them are corrected.
   Where the XSLT test a sample is drawn from gives an empty list of strings, Quamina's file gives a
   list of the empty string, on the side the empty list was; of those 127, 61 are wrong. 41 say the
@@ -593,11 +600,12 @@ differential harness does (`../differential/README.md`, "Running it").
 
 ```bash
 python3 conformance/tools/check.py         # the suite's shape, ids, text values, stable set, counts
-python3 conformance/tools/run_ports.py     # the whole suite against the three ports
+python3 conformance/tools/run_ports.py     # the whole suite against every port
 python3 conformance/tools/write_cases.py   # writes the hand-made families; --check compares
 python3 conformance/tools/freeze.py        # writes corpus.json; --check compares
 python3 conformance/tools/quamina.py --fetch  # writes quamina.json; --check compares
-python3 conformance/tools/stable.py --check --python python3 --jdk "$JAVA_HOME" --node node
+python3 conformance/tools/stable.py --check --python python3 --jdk "$JAVA_HOME" --node node \
+    --rustc rustc --go go
 python3 conformance/tools/mutants.py       # the suite against the harness's mutants
 ```
 
@@ -607,23 +615,26 @@ python3 conformance/tools/mutants.py       # the suite against the harness's mut
   rule for text values, each message against the rule below, each case against
   "The length of a pattern", whether it states a refusal for a length or none, the stable set for
   every case without `categories`, that the hand-made files are as `write_cases.py` writes them, and
-  that the table above gives each file's count and the total. With `--python`, `--jdk` or `--node`
-  it also checks the stable set on those hosts. It exits 1 on any fault.
+  that the table above gives each file's count and the total. With `--python`, `--jdk`, `--node`,
+  `--rustc` or `--go` it also checks the stable set on those hosts. It exits 1 on any fault.
 - `run_ports.py` turns each case into a line of the harness's corpus, its pattern, its matches then
   its rejects, the shared source or the port's default, and the options, runs the harness's runner
   for each port on all of them, and holds every answer to its case. `--ports` chooses the ports,
   `--also-python` and `--also-jdk` add interpreters and JDKs, and `--jobs 1` runs one process a
-  port. It exits 1 if any port fails any case, naming each. It proves the suite true of every port
-  from outside, before and beside each port's own reader.
+  port. A case that holds a lone surrogate is left out for the Rust and the Go, whose strings hold
+  none, and counted; its other texts are judged. The Go is held to the default on the two cases that
+  state a `max_length` of 0, with a pattern of 1,024 bytes and one of 1,025. It exits 1 if any port
+  fails any case, naming each. It proves the suite true of every port from outside, before and
+  beside each port's own reader.
 - `write_cases.py` and `freeze.py` write the families; each, given `--check`, writes nothing and
   exits 1 if a file differs from what it would write. `freeze.py` refuses to write a case on which
   the ports disagree.
 - `quamina.py` writes `quamina.json` from Quamina's two files at the pinned commit, read from a
-  checkout (`--source DIR`) or from GitHub (`--fetch`), each held to its SHA-256; it runs the three
-  ports for the refusals' wording and refuses to write a case any port answers otherwise. Given
-  `--check` and a source, it writes nothing and exits 1 if the file differs from what it would
-  write. Given `--check` alone, it needs neither Quamina nor a port: it holds every verdict on the
-  empty string in `quamina.json`, and every correction, to Python's `re`.
+  checkout (`--source DIR`) or from GitHub (`--fetch`), each held to its SHA-256; it runs the Java,
+  the TypeScript and the Python for the refusals' wording and refuses to write a case any port
+  answers otherwise. Given `--check` and a source, it writes nothing and exits 1 if the file differs
+  from what it would write. Given `--check` alone, it needs neither Quamina nor a port: it holds
+  every verdict on the empty string in `quamina.json`, and every correction, to Python's `re`.
 - `stable.py --write` derives the stable set from the hosts named; `--check` holds hosts to it.
 - `mutants.py` runs the suite on each mutant of the Python port that
   `../differential/mutation_check.py` makes.
@@ -641,16 +652,20 @@ the checker holds every case's message to it.
 
 ## The result
 
-Every port has the limit on a pattern's length, and is held to all 16,515 cases.
+Every port has the limit on a pattern's length. The Java, the TypeScript and the Python are held to
+all 16,515 cases. The Rust and the Go, whose strings hold no lone surrogate, are each held to 13,198
+and skip 3,317.
 
-`run_ports.py` passed every case, none left out, on the Python port at commit `e00c3aa`, the
-TypeScript port at commit `da04429`, built from `src/`, and the Java port at commit `cb3df49`,
-compiled from `src/main/java` for Java 21. The Python port ran on Python 3.13.15, the TypeScript
-port on Node 24.23.0 and 26.14.0, and the Java port on Java 21.0.12, 25.0.2 and 26. One process a
-port on this hub's development machine, the whole suite took the Python port on Python 3.13 33.1
-seconds, the TypeScript port on Node 24.23.0 1.2 seconds and the Java port on Java 25.0.2 1.0
-seconds. Most of the Python's time is in the patterns accepted at the limit, each a program of
-200,000 instructions.
+`run_ports.py` passed every case each is held to on the Python port at commit `e00c3aa`, the
+TypeScript port at commit `da04429`, built from `src/`, the Java port at commit `cb3df49`, compiled
+from `src/main/java` for Java 21, the Rust port at commit `f8663b3`, compiled from `src/`, and the
+Go port at commit `38c7631`. The Python port ran on Python 3.13.15, the TypeScript port on Node
+24.23.0 and 26.14.0, the Java port on Java 21.0.12, 25.0.2 and 26, the Rust port was compiled by
+rustc 1.85 and 1.100.1, and the Go port was built by Go 1.26.0 and 1.27.5. One process a port on
+this hub's development machine, the whole suite took the Python port on Python 3.13 33.1 seconds,
+the TypeScript port on Node 24.23.0 1.2 seconds, the Java port on Java 25.0.2 1.0 seconds and the
+Rust port 0.8 seconds. Most of the Python's time is in the patterns accepted at the limit, each a
+program of 200,000 instructions.
 
 The differential harness's mutation check plants 24 defects in copies of the Python port. The suite
 alone catches 20 of them, and so does each half of it alone, the hand-made families and the corpus.

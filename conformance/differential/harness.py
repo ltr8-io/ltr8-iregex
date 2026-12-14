@@ -42,6 +42,16 @@ def java_runner(java: str, classes: Path) -> list[str]:
     return [java, "-cp", classpath, "RunJava"]
 
 
+def rust_runner(binary: Path) -> list[str]:
+    """``binary`` is run_rust.rs compiled against the port."""
+    return [str(binary)]
+
+
+def go_runner(binary: Path) -> list[str]:
+    """``binary`` is run_go.go built against the port."""
+    return [str(binary)]
+
+
 def compare(
     corpus: Path, a: Path, b: Path, report: Path, ports: tuple[str, str] | None
 ) -> tuple[bool, str]:

@@ -31,8 +31,9 @@ For a wrong answer or a disagreement, the issue form asks for each of these:
 - **What each port you tried did**: whether it refused the pattern, and the position, description
   and message if it did; whether it matched the input.
 - **The versions**: of each port, and of the runtime it ran on. Where the pattern holds `\p{..}` or
-  `\P{..}`, the runtime matters most, since each port answers a category from its runtime's own
-  Unicode data.
+  `\P{..}`, the runtime matters most, since each port but the Rust answers a category from its
+  runtime's own Unicode data. The Rust has a table of its own, so there the port's version matters.
+  For a port with no release, give the commit.
 
 A smaller case is better than a larger one: the shortest pattern and input that still show it.
 

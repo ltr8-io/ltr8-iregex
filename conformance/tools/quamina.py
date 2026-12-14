@@ -12,10 +12,11 @@ from GitHub with ``--fetch``.
 
 Each sample becomes one case. Quamina writes the escape as ``~``, which is rewritten as ``\\``. A
 pattern Quamina marks invalid is refused with the description, position and message on which the
-three ports agree, since those are the project's wording; a pattern it marks valid is accepted
-with its strings, each corrected where ``quamina-corrections.json`` lists it. The run stops before
-writing anything if any port accepts a pattern Quamina marks invalid, refuses one it marks valid,
-or answers a string otherwise than the case states, or if the ports word a refusal differently.
+Java, the TypeScript and the Python agree, since those are the project's wording; a pattern it marks
+valid is accepted with its strings, each corrected where ``quamina-corrections.json`` lists it. The
+run stops before writing anything if any port accepts a pattern Quamina marks invalid, refuses one
+it marks valid, or answers a string otherwise than the case states, or if the ports word a refusal
+differently.
 
 Every correction is of the empty string, on which the samples are wrong for patterns whose
 nullability they misstate. The corrections file is held to an independent answer: Python's ``re``,
