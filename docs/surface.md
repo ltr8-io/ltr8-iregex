@@ -5,16 +5,13 @@ has, or one port has, under the name its column gives. A name a port adds or cha
 changed here in the same change. Where the ports differ in more than a name,
 [`differences.md`](differences.md) says how and why.
 
-The names of The length of a pattern, below, are proposed: no port holds them yet. Every other name
-here is held by the port its column names.
-
 ## What each port publishes
 
 | Port | Import | Public names |
 |---|---|---|
-| Java | the module and package `io.ltr8.iregex` | `IRegex`, `IRegexSyntaxException` |
-| TypeScript | `@ltr8/iregex`, ESM and CommonJS | `parseIRegex`, `IRegexSyntaxError`, and the types `IRegex` and `GeneralCategorySource` |
-| Python | `ltr8.iregex` | `__all__`: `GeneralCategorySource`, `IRegex`, `IRegexSyntaxError`, `parse_iregex` |
+| Java | the module and package `io.ltr8.iregex` | `IRegex`, `IRegexParser` and its `Builder`, `IRegexSyntaxException`, `IRegexConstraintException` and its `Constraint` |
+| TypeScript | `@ltr8/iregex`, ESM and CommonJS | `parseIRegex`, `iregexParser`, `IRegexSyntaxError`, `IRegexConstraintError`, and the types `IRegex`, `IRegexParser`, `IRegexParserOptions` and `GeneralCategorySource` |
+| Python | `ltr8.iregex` | `__all__`: `GeneralCategorySource`, `IRegex`, `IRegexConstraintError`, `IRegexSyntaxError`, `parse_iregex` |
 
 The syntax tree, the compiled automaton and the category vocabulary are published by none.
 
@@ -48,9 +45,7 @@ each refusal to them (`conformance/cases/README.md`, Judging a case).
 
 ## The length of a pattern
 
-**Proposed, and held by no port yet.** A port takes these names in the change that gives it the
-limit, or changes them here in the same change. What the limit answers is in
-`conformance/cases/README.md`, The length of a pattern.
+What the limit answers is in `conformance/cases/README.md`, The length of a pattern.
 
 A pattern is at most 1,024 bytes of UTF-8 by default, and a caller may set that up to 8,192. The
 count is the same in every port, and is of no unit a port's strings have. Every read has the limit:

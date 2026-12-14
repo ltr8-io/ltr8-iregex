@@ -169,16 +169,15 @@ It has no position, since no character is at fault.
 An input has no limit: matching takes time linear in it, and it is the caller's. `matches` raises
 neither error.
 
-### A port that has no limit yet
+### A port that has no limit
 
-No port has the two options. A port gains them in the change that moves its `SUITE_PIN` to a commit
-that holds this section. Until then its reader reads the suite at the commit it names, which holds
-no `options`, and nothing here reaches it. A reader skips no case for want of them.
+Every port has the two options, and a new one has them from its first release. A reader skips no
+case for want of them.
 
-From the hub, `run_ports.py` and the differential harness run each port as it stands, so a runner
-says that its port has no limit. Such a port reads every pattern, and is held to each case that
-states `options` and is not refused for them, the options left out. `run_ports.py` leaves out the
-other cases, those a length or the options refuse, and prints how many.
+`run_ports.py` and the differential harness can still run a port as it was at 1.0.0, before it had
+the limit. Its runner says that it has none. Such a port reads every pattern, and is held to each
+case that states `options` and is not refused for them, the options left out. `run_ports.py` leaves
+out the other cases, those a length or the options refuse, and prints how many.
 
 ## The shared source
 
@@ -515,15 +514,15 @@ the checker holds every case's message to it.
 
 ## The result
 
-The ports have no limit on a pattern's length, so each is held to 16,006 of the 16,134 cases, the
-options of those that state them left out, and the other 128 are asked of none.
+Every port has the limit on a pattern's length, and is held to all 16,134 cases.
 
-`run_ports.py` passed every case of the suite, as it was before those options, on the Python port at
-commit `361c8e5`, the TypeScript port at commit `fedbc93`, built from `src/`, and the Java port at
-commit `d261f98`, compiled from `src/main/java` for Java 21. The Python port passed it alike on
-Python 3.11.18, 3.13.15, 3.14.10 and 3.15.2, and the Java port on Java 21.0.12, 25.0.2 and 26. One
+`run_ports.py` passed every case, none left out, on the Python port at commit `a1577bc`, the
+TypeScript port at commit `48143ed`, built from `src/`, and the Java port at commit `f569ed8`,
+compiled from `src/main/java` for Java 21. The Python port ran on Python 3.13.15, the TypeScript
+port on Node 24.23.0 and 26.14.0, and the Java port on Java 21.0.12, 25.0.2 and 26. Each port's own
+CI passed every case at its commit, the Python's on 3.11 and 3.15 and the Java's on 21 and 27. One
 process a port on this hub's development machine, the whole suite took the Python port on Python
-3.13 7.1 seconds, the TypeScript port on Node 24.3.0 0.9 seconds and the Java port on Java 25.0.2
+3.13 7.1 seconds, the TypeScript port on Node 24.23.0 0.9 seconds and the Java port on Java 25.0.2
 0.7 seconds.
 
 The differential harness's mutation check plants 24 defects in copies of the Python port. The suite

@@ -266,12 +266,12 @@ Python's `json` and joins the two files by `id`, and a case with no line is a di
 - `"crash"`: parsing threw something else. `x` is its type name, `": "` and its message, cut to
   500 code points. A crash is reported whatever the other side did, so `x` is never compared.
 
-No port has a limit on a pattern's length yet. A runner asks its port whether it has one, by its
-public names. Where it has none, the runner reads the pattern stating no option, and puts
-`"lim": false` in the result of every line that holds `o`. The comparer leaves out a line where one
-side says so and either answers `"con"` or `"opt"`, and its report counts them; it compares every
-other line. When the last port has the limit, `"lim"` goes, from the runners, the comparer and
-`../tools/run_ports.py`.
+Every port has the limit on a pattern's length. A runner still asks its port whether it has one, by
+its public names, so that a port can be run as it was at 1.0.0, before it had the limit. Where it
+has none, the runner reads the pattern stating no option, and puts `"lim": false` in the result of
+every line that holds `o`. The comparer leaves out a line where one side says so and either answers
+`"con"` or `"opt"`, and its report counts them; it compares every other line. No port needs this
+now, and `"lim"` is to go from the runners, the comparer and `../tools/run_ports.py`.
 
 An entry of `m` is the verdict, `true` or `false`. With a `log` or `count` source, it is
 `[verdict, [code points asked, in order]]`. When the match throws, it is `["E", class, type,
@@ -345,7 +345,7 @@ corpus and 211 times in the derived ones. Every other defect is caught more than
 ## The result
 
 The full run found no disagreement between any two ports. It was of the corpus before the lengths
-family joined it:
+family joined it, and of the ports before they had the limit on a pattern's length:
 
 ```bash
 python3 conformance/differential/run.py --full \
