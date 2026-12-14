@@ -571,6 +571,31 @@ def refusals() -> Family:
         ("a{200000}(", OPEN, 9),
         ("a{200000})", CLOSE, 9),
         ("\\p{Foo", RBRACE, 0),
+        # The end of a range is a character, so a category escape there is no escape, whatever
+        # follows its letter.
+        ("[a-\\p{L}]", bad_escape("p"), 3),
+        ("[a-\\P{L}]", bad_escape("P"), 3),
+        ("[^a-\\p{L}]", bad_escape("p"), 4),
+        ("[a-\\p{Foo}]", bad_escape("p"), 3),
+        ("[a-\\p", bad_escape("p"), 3),
+        ("[\\n-\\p{L}]", bad_escape("p"), 4),
+        # A quantifier's bounds are compared as soon as the second is read, before its '}'.
+        ("a{4,0", out_of_order_quantifier(4, 0), 1),
+        ("a{4,0x}", out_of_order_quantifier(4, 0), 1),
+        ("a{4,03", out_of_order_quantifier(4, 3), 1),
+        ("a{0010,009", out_of_order_quantifier(10, 9), 1),
+        ("a{2147483647,1", out_of_order_quantifier(2147483647, 1), 1),
+        ("a{4,4", RBRACE, 1),
+        # A quantity past the ceiling is refused before anything after it is read.
+        ("a{2147483648", TOO_LARGE, 1),
+        ("a{2147483648x}", TOO_LARGE, 1),
+        ("a{2147483648,0", TOO_LARGE, 1),
+        ("a{1,2147483648x}", TOO_LARGE, 1),
+        ("a{4294967296}", TOO_LARGE, 1),
+        ("a{18446744073709551617,0}", TOO_LARGE, 1),
+        ("a{2147483647", RBRACE, 1),
+        ("a{2147483647x}", RBRACE, 1),
+        ("a{2147483647,", DECIMAL, 1),
     ]
     for pattern, description, at in precedence:
         f.ref("precedence", pattern, description, at)
@@ -890,6 +915,96 @@ def limits() -> Family:
     ]
     for pattern, s in runs:
         f.acc("long-run", pattern, [s])
+    # What each construct costs, and in what order. Each row is a construct and its instructions in
+    # the order they are counted, each as the index in the construct of what it is charged to. With
+    # a{n} before it, the construct fits the limit exactly, and then crosses it at each of its
+    # instructions in turn, the last first.
+    programs: list[tuple[str, list[int]]] = [
+        ("\\n", [0]), ("\\p{Lu}", [0]), ("[^b\\-\\p{Lu}]", [0]),
+        ("((()))", []), ("((b))", [2]), ("(bc)", [1, 2]),
+        # A quantifier on one character.
+        ("b{0}", []), ("b{0,0}", []), ("b{1}", [0]), ("b{1,1}", [0]), ("b{3}", [0, 1, 1]),
+        ("b?", [1, 0]), ("b{0,1}", [1, 0]), ("b{0,3}", [1, 0, 1, 1, 1, 1]),
+        ("b{1,2}", [0, 1, 1]), ("b{2,4}", [0, 1, 1, 1, 1, 1]),
+        ("b*", [1, 0, 1]), ("b{0,}", [1, 0, 1]),
+        ("b+", [0, 1, 1, 1]), ("b{1,}", [0, 1, 1, 1]), ("b{2,}", [0, 1, 1, 1, 1]),
+        # On an atom that costs nothing.
+        ("(){3}", []), ("()?", [2]), ("(){0,3}", [2, 2, 2]), ("(){2,4}", [2, 2]),
+        ("()*", [2, 2]), ("()+", [2, 2]), ("(){3,}", [2, 2]),
+        ("(b{0})*", [6, 6]), ("((b{9}c){0}){0,2}", [12, 12]), ("((b|c){0,0}){7}", []),
+        # An alternation: a choice before each branch but the last, and a jump after it.
+        ("(|)", [1, 1]), ("(||)", [1, 1, 2, 2]), ("(|b)", [1, 1, 2]), ("(b|)", [2, 1, 2]),
+        ("(b|c)", [2, 1, 2, 3]), ("(b|b)", [2, 1, 2, 3]),
+        ("([b-d]|\\.|\\p{L}|.)", [6, 1, 6, 9, 7, 9, 15, 10, 15, 16]),
+        ("((b|c)|d)", [6, 3, 2, 3, 4, 6, 7]), ("(b|(c|d))", [2, 1, 2, 5, 4, 5, 6]),
+        ("(b{0}|c)", [5, 5, 6]), ("(b?|c+)", [3, 2, 1, 3, 4, 5, 5, 5]),
+        # A quantifier on an alternation, and on a quantifier.
+        ("(b|c){2}", [2, 1, 2, 3, 5, 5, 5, 5]), ("(b|c)?", [5, 2, 1, 2, 3]),
+        ("(b|c)*", [5, 2, 1, 2, 3, 5]), ("(b|c)+", [2, 1, 2, 3, 5, 5, 5, 5, 5, 5]),
+        ("(b|c){1,2}", [2, 1, 2, 3, 5, 5, 5, 5, 5]), ("(|){2,3}", [1, 1, 3, 3, 3, 3, 3]),
+        ("(b?)?", [4, 2, 1]), ("((b?)?)?", [7, 5, 3, 2]), ("(b?){2}", [2, 1, 4, 4]),
+        ("(b?){0,2}", [4, 2, 1, 4, 4, 4]), ("(b*)*", [4, 2, 1, 2, 4]),
+        ("(b*)+", [2, 1, 2, 4, 4, 4, 4, 4]), ("(b+)*", [4, 1, 2, 2, 2, 4]),
+        ("(b+)+", [1, 2, 2, 2, 4, 4, 4, 4, 4, 4]), ("(b{2}){2,3}", [1, 2, 6, 6, 6, 6, 6]),
+        ("((b?){2}|c)*", [11, 8, 3, 2, 5, 5, 8, 9, 11]),
+        ("((b|c)?d)?", [9, 6, 3, 2, 3, 4, 7]),
+    ]  # fmt: skip
+    for construct, charged in programs:
+        f.acc("program", f"a{{{199_999 - len(charged)}}}{construct}", [], ["a"])
+        for before, at in reversed(list(enumerate(charged))):
+            f.ref("program", f"a{{{199_999 - before}}}{construct}", EXPANDS, 9 + at)
+    # The same in branches of the whole pattern, the long one first, in the middle and last.
+    for pattern, n, crossings in [
+        ("a{#}||", 199_995, [10, 10, 9, 1]),
+        ("b|a{#}|c", 199_993, [12, 11, 3]),
+        ("b?|c*|a{#}", 199_990, [7]),
+    ]:
+        f.acc("program", pattern.replace("#", str(n)), [], ["x"])
+        for past, at in enumerate(crossings, 1):
+            f.ref("program", pattern.replace("#", str(n + past)), EXPANDS, at)
+    # Constructs repeated, and quantifiers nested, to the greatest count that fits and one more.
+    # The comment is what the pattern costs, the accepting instruction left out: 199,999 fits.
+    repeated: list[tuple[str, int, int, list[str]]] = [
+        ("(b?){#}", 99_999, 4, [""]),  # 2n
+        ("(b*){#}", 66_666, 4, [""]),  # 3n
+        ("(b+){#}", 49_999, 4, []),  # 4n
+        ("(b|c){#}", 49_999, 5, []),  # 4n
+        ("(|){#}", 99_999, 3, [""]),  # 2n
+        ("(b|c|d){0,#}", 24_999, 7, [""]),  # 8n
+        ("(b?){0,#}", 66_666, 4, [""]),  # 3n
+        ("(b*){0,#}", 49_999, 4, [""]),  # 4n
+        ("(b|c){2,#}", 40_000, 5, ["bc"]),  # 4 * 2 + 5(n - 2)
+        ("(b|c){#,}", 49_998, 5, []),  # 4n + 4 + 2
+        ("(b?){#,}", 99_997, 4, [""]),  # 2n + 2 + 2
+        ("(b{2,4}){#}", 33_333, 8, []),  # 6n
+        ("((b|c){3,5}){#}", 9_090, 12, []),  # 22n
+        ("((b{2}){3}){#}", 33_333, 11, []),  # 6n
+        ("(((b|c)*)+){#}", 14_285, 11, [""]),  # 14n
+        ("((b?)?){#}", 66_666, 7, [""]),  # 3n
+        ("((b?){3}|c){#}", 22_222, 11, [""]),  # 9n
+        ("((){0,3}){#}", 66_666, 9, [""]),  # 3n
+        ("(b{#}){0,2}", 99_998, 10, [""]),  # 2(n + 1)
+        ("(b{#})+", 99_998, 10, []),  # n + n + 2
+        ("(b{#}){2,}", 66_665, 10, []),  # 2n + n + 2
+        ("(b{#}){2,3}", 66_666, 10, []),  # 2n + n + 1
+        ("(b{0,#}){2}", 49_999, 12, [""]),  # 4n
+        ("(b{#,}){2}", 99_996, 11, []),  # 2(n + 1 + 2)
+    ]
+    for pattern, n, at, matches in repeated:
+        f.acc("repeated", pattern.replace("#", str(n)), matches, ["x"])
+        f.ref("repeated", pattern.replace("#", str(n + 1)), EXPANDS, at)
+    # Costs that 32 bits, signed or not, or 64 cannot hold: several wrap round to 0 or to a few.
+    for pattern, at in [
+        ("(a{2}){2147483647}", 6),  # 2^32 - 2
+        ("(a{65536}){65536}", 10),  # 2^32
+        ("(a{0,65536}){32768}", 12),  # 2^32
+        ("(a{4}){1073741825}", 6),  # 2^32 + 4
+        ("(a?){2147483647,}", 4),  # 2^32 + 2
+        ("(a?){0,1431655766}", 4),  # 2^32 + 2
+        ("(((a{4}){1073741824}){1073741824}){4}", 8),  # 2^64
+    ]:
+        f.ref("product", pattern, EXPANDS, at)
+    f.acc("product", "((a{65536}){65536}){0}b", ["b"], ["", "ab"])
     return f
 
 

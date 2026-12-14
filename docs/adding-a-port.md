@@ -12,11 +12,11 @@ language's idiom.
    [`conformance/cases/`](../conformance/cases/) and the contract of their
    [README](../conformance/cases/README.md), which state what the RFC leaves to an implementation
    and the project has settled: a pattern of at most 1,024 bytes of UTF-8 unless the caller says
-   otherwise, the expansion limit of 200,000 instructions, groups nested at most 1,000 deep, the
-   position and the wording of every refusal, `Cs` refused, an input holding a lone surrogate
-   matching nothing. No port is the reference, and no answer is taken from another port's code. A
-   question that this repository does not answer is an issue here, and is answered here for every
-   port.
+   otherwise, the expansion limit of 200,000 instructions and how they are counted, groups nested at
+   most 1,000 deep, the position and the wording of every refusal, `Cs` refused, an input holding a
+   lone surrogate matching nothing. No port is the reference, and no answer is taken from another
+   port's code. A question that this repository does not answer is an issue here, and is answered
+   here for every port.
 3. **What the host answers.** Whether the platform gives a code point's General_Category, from
    which Unicode version, and on which runtimes. Where the caller passes no source, the port answers
    `\p{..}` from its host where the host has the data, and carries no table. Where the language's
