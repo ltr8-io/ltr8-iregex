@@ -48,7 +48,10 @@ language's idiom.
 - No runtime dependency, and never the host's own regular expressions to match a pattern: they are
   a laxer superset and backtrack.
 - Its tests include its reader of the suite, written to `conformance/cases/README.md`, which runs
-  every case and skips only what that README allows.
+  every case and skips only what that README allows. It asserts the number of files and, by family,
+  the number of cases run and of cases skipped, as they are at the commit `SUITE_PIN` names, and it
+  counts a case where it judges it. So a case taken from the suite, a file of no case, a file
+  removed and a reader that passes over some cases each fail. The counts move with the pin.
 - A file `SUITE_PIN` naming the hub commit whose `conformance/cases/` it passes, the commit every
   other port pins, and `scripts/fetch-suite.sh`, the same script in every port, copied from a
   sibling. The hub's `CLAUDE.md`, Versions, gives the rule. `.suite/` is ignored by git, and

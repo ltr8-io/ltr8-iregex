@@ -181,8 +181,8 @@ test -n "$(git branch --merged origin/main --list "$B")" && git branch -d "$B"
   the TypeScript and the Python. The Rust and the Go have released nothing. The next has no number
   until the owner agrees that it is ready to be released. The manifests on `main` still read
   1.0.1-SNAPSHOT in the Java, 1.0.1-rc.0 in the TypeScript and 1.0.1.dev0 in the Python, from before
-  that rule, and they settle nothing. The `SUITE_PIN` of those three names the hub commit `5fcd021`,
-  and the Go's `69afcc9`.
+  that rule, and they settle nothing. The `SUITE_PIN` of those three, the Rust's and the Go's name
+  the hub commit `69afcc9`.
 
 ## Contributions
 

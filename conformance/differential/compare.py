@@ -169,6 +169,14 @@ def asks_once_a_place(asked: list[int], code_points: list[int]) -> bool:
     return all(cp in places for cp in asked)
 
 
+def asks_more_in_a_run(asked: list[int], other: list[int]) -> bool:
+    """Whether a run of one code point in ``asked`` is longer than the same run in ``other``, two
+    logs alike but for the length of their runs. The port that asks once a place then asked twice
+    at one, though the character comes again where nobody asks."""
+    runs, others = itertools.groupby(asked), itertools.groupby(other)
+    return any(len(list(a)) > len(list(b)) for (_, a), (_, b) in zip(runs, others, strict=True))
+
+
 def is_error(v) -> bool:
     return isinstance(v, list) and v[0] == "E"
 
@@ -281,6 +289,10 @@ def compare_matches(case: dict, pair: tuple[dict, dict], ports, tally) -> None:
                 order = " order only" if sorted(x[1]) == sorted(y[1]) else ""
                 kinds["source call log" + order].append((cid, i))
                 continue
+            if asks_less and is_logged(y) and x[0] == y[0]:
+                once, other = (x, y) if ports[0] in ASKS_ONCE_A_PLACE else (y, x)
+                if asks_more_in_a_run(once[1], other[1]):
+                    kinds["asked more often than the other port in a run"].append((cid, i))
             x0 = x[0]
         stats["match-true" if x0 is True else "match-false" if x0 is False else "match-error"] += 1
         if match_key(x, case, ports, stats) != match_key(y, case, ports, collections.Counter()):

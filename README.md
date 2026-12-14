@@ -74,13 +74,12 @@ written from the ports' tests and RFC 9485, drawn from the differential generato
 from the samples of [Quamina](https://github.com/timbray/quamina), another implementation of
 I-Regexp.
 Each port's tests read the cases at the commit of this repository its file `SUITE_PIN` names, and
-every port passes every case there that its strings can hold: at commit `5fcd021`, the Java port at
-commit `f569ed8`, the TypeScript port at commit `48143ed`, the Python port at commit `a1577bc` and
-the Rust port at commit `f8663b3`; at commit `69afcc9`, the Go port at commit `38c7631`. A string of
-Rust or of Go holds no lone surrogate, so those two skip the cases that have one, as the suite lets
-such a port do: 3,317 of the 16,515.
-[`conformance/tools/run_ports.py`](conformance/tools/run_ports.py) runs every case against
-every port from here.
+every port passes every case there that its strings can hold: at commit `69afcc9`, the Java port at
+commit `d9c3f7e`, the TypeScript port at commit `125b1e2`, the Python port at commit `e0fed01`, the
+Rust port at commit `f8be7cf` and the Go port at commit `38c7631`. A string of Rust or of Go holds
+no lone surrogate, so those two skip the cases that have one, as the suite lets such a port do:
+3,317 of the 16,515. [`conformance/tools/run_ports.py`](conformance/tools/run_ports.py) runs every
+case against every port from here.
 
 The suite also holds a differential harness,
 [`conformance/differential/`](conformance/differential/), which generates a corpus of patterns and

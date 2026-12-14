@@ -349,8 +349,9 @@ to its allowance in `compare.ALLOWANCES`, which only names it in the report.
 The questions a source is asked are compared whole, in order, between the ports here, which ask
 alike, but for the Go, which asks fewer times (`docs/differences.md`, `source-asked-once-a-place`).
 Between a pair with the Go, the logs of calllog and padded are compared with each run of one code
-point cut to one, and the matches of padcount are compared in neither verdict nor questions, since
-its source answers by how many questions came before.
+point cut to one, no run of the Go's being longer than the other port's, and the matches of padcount
+are compared in neither verdict nor questions, since its source answers by how many questions came
+before.
 
 ## The mutation check
 

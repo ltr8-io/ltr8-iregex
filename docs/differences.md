@@ -129,13 +129,15 @@ same questions in the same order. The Go asks once a place, and keeps the answer
 source that answers one character alike each time, the only kind a port's contract admits, gives the
 same match in each.
 
-The comparer compares the questions with each run of one code point cut to one, on both sides. A
-source that answers by how many questions came before is one no port's contract admits and the
-harness alone uses. Of a match by it the comparer compares neither the verdict nor the questions,
-and asks that each side give both. Every log of the Go's has to be about the input's code points, in
-their order, and about none twice at one place. A Go that kept an answer by character and not by
-place, from each place to the next of the same character, cannot be told from outside. Between the
-Go and each other port.
+The comparer compares the questions with each run of one code point cut to one, on both sides, and
+no run of the Go's log may be longer than the same run of the other port's. A source that answers by
+how many questions came before is one no port's contract admits and the harness alone uses. Of a
+match by it the comparer compares neither the verdict nor the questions, and asks that each side
+give both. Every log of the Go's has to be about the input's code points, in their order, and about
+none twice at one place. The comparer cannot tell a Go that kept an answer by character and not by
+place, over a run of one character. The Go's own test does:
+`TestASourceIsAskedOnlyWhileMatchingAndAboutCodePoints` states the questions of one match whole, two
+of them about one character at two places. Between the Go and each other port.
 
 ### The host's Unicode data
 
