@@ -166,9 +166,11 @@ A pattern is then judged in this order, and is refused for the first that refuse
 1. Its length against `min_length`, then against `max_length`, before any of it is parsed. A pattern
    of a refused length is refused for that whatever it holds: `)` under a `min_length` of 2, and
    1,025 of them by default, are refused for their length.
-2. The grammar, with the nesting limit of 1,000, from the left, as a syntax error.
+2. The grammar, with the nesting limit of 1,000, from the left, as a syntax error ("What is read
+   before what", below).
 3. The limit of 200,000 instructions on what the pattern expands to, as a syntax error. It is the
    same whatever the lengths, and no option raises it: `a{200000}` is nine characters, and refused.
+   "The size of a pattern", below, says how they are counted.
 
 A code point counts one byte to U+007F, two to U+07FF, three to U+FFFF and four after that. A lone
 surrogate, which has no UTF-8, counts three, and no character is replaced to be counted. 256 times
@@ -207,6 +209,78 @@ case for want of them.
 the limit. Its runner says that it has none. Such a port reads every pattern, and is held to each
 case that states `options` and is not refused for them, the options left out. `run_ports.py` leaves
 out the other cases, those a length or the options refuse, and prints how many.
+
+## The size of a pattern
+
+A pattern may expand to at most 200,000 instructions. An instruction is a unit of this count, taken
+from the program the pattern compiles to, where a quantifier copies what it repeats. A port need not
+build such a program, but refuses the patterns that one would, at the positions one would. The
+pattern is counted as it is written. Nothing is simplified: `(b?)?` costs more than `b?`, and
+`(b|b)` more than `b`.
+
+The instruction that accepts is counted first, so 199,999 are left for the pattern. They are charged
+from the left, in the order this table gives, each to a place in the pattern. `x` is an atom that
+costs `c`.
+
+| Construct | Cost | In order, and the place each is charged to |
+|---|---|---|
+| A character, an escape, `.`, a category escape, a class | 1 | Its first code point |
+| A group | What it holds | What it holds; its parentheses cost nothing |
+| A sequence | The sum of its pieces | Each piece from the left; an empty one costs nothing |
+| An alternation of `k` branches | The sum of its branches, and `2(k - 1)` | For each branch but the last: 1 to the `\|` after it, the branch, and 1 to that `\|` again. Then the last branch |
+| `x{n}`, `x{n,n}` | `n * c` | `n` copies of `x` |
+| `x{n,m}`, with `n < m` | `n * c + (m - n)(c + 1)` | `n` copies of `x`, then `m - n` times: 1 to the quantifier, and a copy of `x` |
+| `x{n,}` | `n * c + c + 2` | `n` copies of `x`, 1 to the quantifier, one more copy of `x`, and 1 to the quantifier |
+
+`x?` is `x{0,1}`, `x*` is `x{0,}` and `x+` is `x{1,}`, so they cost `c + 1`, `c + 2` and `2c + 2`. A
+quantifier's place is its first code point: the `{`, `?`, `*` or `+`.
+
+**The first copy of an atom is charged inside it**, each instruction to its own place, by this same
+table. Every later copy is charged whole to the quantifier. The first copy is the first in the order
+above, and so in `x?` and `x*` it comes after the quantifier's 1.
+
+**A pattern past the limit is refused** with the syntax error
+`pattern expands to too many states to compile`, at the place the first instruction past the limit
+is charged to. This is judged once the whole pattern has parsed, so `a{200000}(` is refused for its
+group.
+
+So `(b|c)?` costs 5, charged to the `?`, the `|`, the `b`, the `|` and the `c`:
+
+| Pattern | Answer |
+|---|---|
+| `a{199994}(b\|c)?` | Accepted: exactly 200,000 with the accepting instruction |
+| `a{199995}(b\|c)?` | Refused at 12, the `c` |
+| `a{199996}(b\|c)?` | Refused at 11, the `\|` |
+| `a{199997}(b\|c)?` | Refused at 10, the `b` |
+| `a{199998}(b\|c)?` | Refused at 11, the `\|` |
+| `a{199999}(b\|c)?` | Refused at 14, the `?` |
+| `a{200000}(b\|c)?` | Refused at 1, the first quantifier |
+
+What the table gives at its edges:
+
+- `x{0}` and `x{0,0}` cost nothing, whatever `x` costs: `(a{1000000}){0}` is accepted.
+- An empty group costs nothing, and neither does `(){n}`, up to `(){2147483647}`. The quantifier's
+  own instructions still count: `()?` costs 1, `()*` and `()+` cost 2, and `(){n,m}` costs `m - n`.
+- `(|)` costs 2.
+- A cost can pass what 64 bits hold: `(((a{4}){1073741824}){1073741824}){4}` costs 2^64. A port may
+  hold the cost of any construct at 200,000 once it is past that, and gives the same answers.
+
+Groups nest at most 1,000 deep. That is another limit, judged with the grammar, and depth costs no
+instruction.
+
+## What is read before what
+
+A pattern is read from the left, and is refused for the first thing that cannot be read. Three
+places leave a choice of what comes first, and are settled so:
+
+- **The end of a range is a character.** A category escape there is refused as an escape, at its
+  backslash, whatever follows its letter: `[a-\p{L}]` is refused at 3 with
+  `'\p' is not a valid I-Regexp escape`.
+- **A quantifier's bounds are compared as soon as the second is read**, before its `}`: `a{4,0` is
+  refused at 1 with `quantifier {4,0} is out of order`, and `a{4,4` with `expected '}'`.
+- **A quantity past 2,147,483,647 is refused at once**, before anything after it is read:
+  `a{2147483648,0` and `a{1,2147483648x}` are refused with `quantifier is too large`. Leading zeros
+  do not count. The position is 1, the quantifier's, as in every refusal of one.
 
 ## The shared source
 
@@ -392,18 +466,18 @@ runs.
 | [`corpus`](corpus.json) | 13,524 | The differential generator's families, frozen with the answers every port gives |
 | [`grammar`](grammar.json) | 154 | Each production of RFC 9485 section 3, accepted, with inputs |
 | [`lengths`](lengths.json) | 204 | The least and the greatest length of a pattern, at each edge and one past it, and the options that make no parser |
-| [`limits`](limits.json) | 105 | 200,000 instructions and groups nested 1,000 deep, at each and one past |
+| [`limits`](limits.json) | 465 | 200,000 instructions, at each instruction of each construct, and groups nested 1,000 deep, at each and one past |
 | [`quantifiers`](quantifiers.json) | 92 | Every quantifier form, leading zeros, the ceiling 2,147,483,647, runs |
 | [`quamina`](quamina.json) | 997 | Quamina's sample patterns, from Michael Kay's XSLT regex-syntax tests, at a pinned commit |
-| [`refusals`](refusals.json) | 377 | Every description, in each place, with its position and exact message |
-| Total | 16,134 | |
+| [`refusals`](refusals.json) | 398 | Every description, in each place, with its position and exact message |
+| Total | 16,515 | |
 
 The hand-made families are written by `../tools/write_cases.py` from tables in it: the ports'
 tests, carried pattern by pattern and verdict by verdict, and cases written from RFC 9485 and from
 what the ports document. Every expectation there is stated by hand or computed from a rule this
-README states (the shared source, a category's members, a refusal's message), never taken from a
-port. Of their 1,613 cases, 487 carry the tables of the ports' tests and READMEs; the other 1,126
-are written for the suite.
+README states (the shared source, a category's members, a pattern's size, a refusal's message),
+never taken from a port. Of their 1,994 cases, 487 carry the tables of the ports' tests and READMEs;
+the other 1,507 are written for the suite.
 
 A case whose pattern is longer than 1,024 bytes, and which asks something other than the limit,
 states a `max_length` of 8,192, the upper bound. A pattern longer than that, which a port's tests
@@ -419,7 +493,9 @@ may have held before there was a limit, is here as one its length refuses.
   `\uXXXX` (controls, U+2028, U+2029, the bidirectional controls, lone surrogates) and those beside
   them, shown as they are; patterns about 64 code points long refused at each place, the excerpt's
   centre and ends; every description in more than one place; which refusal comes first where a
-  pattern holds two, the expansion limit being judged once the whole pattern has parsed.
+  pattern holds two, the expansion limit being judged once the whole pattern has parsed, a range
+  that ends in a category escape, and bounds out of order or too large with the quantifier cut
+  short.
 - **classes.** The ports' class tests; `-` first, last, both and escaped, and refused after a
   category escape; `^` first and elsewhere; ranges at their ends, adjacent, overlapping and astral;
   negation at U+0000 and U+10FFFF; metacharacters that are plain inside a class; a class of 1,000
@@ -430,8 +506,11 @@ may have held before there was a limit, is here as one its length refuses.
   atom that compiles to nothing; the ports' runs of one character and optional tails about 32, 64,
   128 and 256; closures as deep as the program.
 - **limits.** The ports' expansion-limit tests: patterns at the limit, one past it, and crossing it
-  at each kind of construct; optional atoms and alternations crossing at each instruction; the
-  ports' nesting tests, nested to the limit with a quantifier, a branch or a sequence on every
+  at each kind of construct; optional atoms and alternations crossing at each instruction; 59
+  constructs, quantifiers and alternations nested in each other among them, each at the limit and
+  then with the limit crossed at each of its instructions in turn; constructs repeated, and nested
+  quantifiers, to the greatest count that fits and one more; costs past what 32 and 64 bits hold;
+  the ports' nesting tests, nested to the limit with a quantifier, a branch or a sequence on every
   level, and one past it; runs of one construct as long as a pattern may be, 8,192 characters, and
   of 10,000, refused for their length (the ports' tests hold 100,000, for the stack they take, which
   is outside the suite).
@@ -562,16 +641,16 @@ the checker holds every case's message to it.
 
 ## The result
 
-Every port has the limit on a pattern's length, and is held to all 16,134 cases.
+Every port has the limit on a pattern's length, and is held to all 16,515 cases.
 
-`run_ports.py` passed every case, none left out, on the Python port at commit `a1577bc`, the
-TypeScript port at commit `48143ed`, built from `src/`, and the Java port at commit `f569ed8`,
+`run_ports.py` passed every case, none left out, on the Python port at commit `e00c3aa`, the
+TypeScript port at commit `da04429`, built from `src/`, and the Java port at commit `cb3df49`,
 compiled from `src/main/java` for Java 21. The Python port ran on Python 3.13.15, the TypeScript
-port on Node 24.23.0 and 26.14.0, and the Java port on Java 21.0.12, 25.0.2 and 26. Each port's own
-CI passed every case at its commit, the Python's on 3.11 and 3.15 and the Java's on 21 and 27. One
-process a port on this hub's development machine, the whole suite took the Python port on Python
-3.13 7.1 seconds, the TypeScript port on Node 24.23.0 0.9 seconds and the Java port on Java 25.0.2
-0.7 seconds.
+port on Node 24.23.0 and 26.14.0, and the Java port on Java 21.0.12, 25.0.2 and 26. One process a
+port on this hub's development machine, the whole suite took the Python port on Python 3.13 33.1
+seconds, the TypeScript port on Node 24.23.0 1.2 seconds and the Java port on Java 25.0.2 1.0
+seconds. Most of the Python's time is in the patterns accepted at the limit, each a program of
+200,000 instructions.
 
 The differential harness's mutation check plants 24 defects in copies of the Python port. The suite
 alone catches 20 of them, and so does each half of it alone, the hand-made families and the corpus.
