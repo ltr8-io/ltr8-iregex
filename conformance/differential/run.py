@@ -406,6 +406,8 @@ def main() -> None:
     stride = args.fixed_stride if args.fixed_stride is not None else 1 if args.full else 10
     out = args.out.resolve()
     (out / "results").mkdir(parents=True, exist_ok=True)
+    # Written once the ports are built: a run that fails before then leaves no earlier run's.
+    (out / "versions.json").unlink(missing_ok=True)
     jdk = args.jdk or (Path(os.environ["JAVA_HOME"]) if os.environ.get("JAVA_HOME") else None)
     java = jdk_tool(jdk, "java")
     also_java = [jdk_tool(home, "java") for home in args.also_jdk]

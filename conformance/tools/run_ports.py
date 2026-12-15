@@ -222,6 +222,8 @@ def main() -> None:
         parser.error(f"--ports names one or more of {', '.join(PORTS)}")
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
+    # Written once the ports are built: a run that fails before then leaves no earlier run's.
+    (out / "versions.json").unlink(missing_ok=True)
     suite = load_suite(args.cases)
     corpus = out / "suite.jsonl"
     cases = corpus_of(suite, corpus)

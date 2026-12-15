@@ -175,8 +175,10 @@ port's ltr8 dependencies), the corpora, and in `results/` each port's answers, `
 and each comparison's whole report, `CORPUS.A-B.compare.txt`, with the first cases of each kind of
 disagreement shown whole and every case of each kind in `CORPUS.A-B.compare.diff.json`. A rerun of
 one port is `corpus.TAG.jsonl` and `corpus.TAG.compare.txt`, as `corpus.java-1.compare.txt`. The run
-prints `versions.json` before it runs a port. A dependency is named with its version, its registry
-and the hash it was held to, or with its git commit, as `run_ports.py` names it too:
+prints `versions.json` before it runs a port, and writes it once every port is built, having removed
+an earlier run's first, so that a run whose build fails leaves none. A dependency is named with its
+version, its registry and the hash it was held to, or with its git commit, as `run_ports.py` names
+it too:
 
 ```json
 "java dependencies": ["ltr8-unicode-units 1.0.0 (Maven Central, sha1 ...)"],
