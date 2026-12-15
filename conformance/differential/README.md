@@ -376,27 +376,27 @@ before.
 
 ## The mutation check
 
-`mutation_check.py` makes 24 copies of the Python port, each with one deliberate defect, and runs
+`mutation_check.py` makes 22 copies of the Python port, each with one deliberate defect, and runs
 each on a subset of the corpora: every case of the fixed families, every tenth of the rest, every
-tenth call-log case and every other counting-source case. A defect is caught when the copy
-disagrees with the TypeScript port's answers. The defects aim at the Python port's shortcuts and
-at the rules that are easy to get subtly wrong: the parser's fast paths, the category-name excerpt,
-the quantity ceiling, the nesting limit, the copying of a compiled atom, sizing, the crossing, the
+tenth call-log case and every other counting-source case. A defect is caught when the copy disagrees
+with the TypeScript port's answers. The defects aim at the Python port's shortcuts and at the rules
+that are easy to get subtly wrong: the parser's fast paths, the cut of a long category name, the
+quantity ceiling, the nesting limit, the copying of a compiled atom, sizing, the crossing, the
 flipped bounds of a negated class, merging ranges, acceptance, the order of closures, the bit-set
-path, the message excerpt and escapes, and the checks of a source's answer. It plants no defect in
-another port.
+path, and the checks of a source's answer and the escaping of a bad one in its message. It plants no
+defect in another port.
 
-On the corpora of the full run below, 23 of the 24 are caught. The survivor, `negclass-flip`, is
-equivalent: a 0 put before bounds that begin with 0 flips their parity as removing that 0 does. Two
-defects show why two of the families exist. `crossing-repeat-first` is caught only by
-limits-optional. The plain corpus has no min-0 repeat around an atom sized exactly to the limit.
-`closure-order` is caught only by padcount: it changes the order of the source's questions within
-a step, all about one code point, which a pure source cannot observe.
+On the corpora of a full run of the Python port at commit `26ab18e` and the TypeScript port at
+commit `b2384fc`, 21 of the 22 are caught. The survivor, `negclass-flip`, is equivalent: a 0 put
+before bounds that begin with 0 flips their parity as removing that 0 does. Two defects show why two
+of the families exist. `crossing-repeat-first` is caught only by limits-optional. The plain corpus
+has no min-0 repeat around an atom sized exactly to the limit. `closure-order` is caught only by
+padcount: it changes the order of the source's questions within a step, all about one code point,
+which a pure source cannot observe.
 
 Some defects are caught by few results, and the corpus is thin there. Counted over the three
-subsets, each disagreeing field once: `category-cs` (a source answering `Cs`) 35,
-`category-name-cut` (an unknown category name of 16 or 17 code points) 48, and `crossing-bar` (a
-crossing at a `|`) 61. `range-merge` (adjacent class ranges) is caught 17 times in the main
+subsets, each disagreeing field once: `category-cs` (a source answering `Cs`) 35 and `crossing-bar`
+(a crossing at a `|`) 61. `range-merge` (adjacent class ranges) is caught 17 times in the main
 corpus and 211 times in the derived ones. Every other defect is caught more than 100 times.
 
 ## What it does not cover

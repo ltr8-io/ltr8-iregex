@@ -679,14 +679,13 @@ the TypeScript port on Node 24.23.0 1.2 seconds, the Java port on Java 25.0.2 1.
 Rust port 0.8 seconds. Most of the Python's time is in the patterns accepted at the limit, each a
 program of 200,000 instructions.
 
-The differential harness's mutation check plants 24 defects in copies of the Python port. The suite
-alone catches 20 of them, and so does each half of it alone, the hand-made families and the corpus.
+The differential harness's mutation check plants 22 defects in copies of the Python port. The suite
+alone catches 18 of them, and so does each half of it alone, the hand-made families and the corpus.
 The four it does not catch are outside it: `negclass-flip` is equivalent (the harness says why);
-`closure-order` changes only the order of a source's questions within a step; `category-message`
-and `category-cs` change what a bad source's answer raises. Where a defect was caught by only a
-case or two, cases were added for it: crossings at each instruction of an alternation
-(`crossing-bar`), guarded copies of atoms that compile to nothing (`copy-skip-empty-guarded`),
-category names of 16 code points (`category-name-cut`) and U+2069 in a message (`show-bidi`).
+`closure-order` changes only the order of a source's questions within a step; `category-message` and
+`category-cs` change what a bad source's answer raises. Where a defect was caught by only a case or
+two, cases were added for it: crossings at each instruction of an alternation (`crossing-bar`) and
+guarded copies of atoms that compile to nothing (`copy-skip-empty-guarded`).
 
 ## Changing the suite
 
