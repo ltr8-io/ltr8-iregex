@@ -498,5 +498,5 @@ The Python port answered the whole corpus identically on Python 3.11.18, 3.13.15
 and 26 (Unicode 15.0, 16.0 and 17.0) and on the early-access OpenJDK 28-ea+27, and again on 25.0.2
 on a thread of 256 KB of stack. The host family drew its code points from the 1,083,951 on which
 the four Pythons and the four JDKs agree, and Node, with Unicode 16.0, confirmed every one of the
-2,780 sampled. The mutation check, run on this output, caught 23 of its 24 defects; the survivor
-is the equivalent one.
+2,780 sampled. The mutation check of that run planted 24 defects, two more than it plants now (The
+mutation check), and caught 23; the survivor was the equivalent one.
