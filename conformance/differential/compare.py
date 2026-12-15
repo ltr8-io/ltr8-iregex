@@ -374,18 +374,14 @@ def main() -> None:
             kinds["crash (both)"].append(cid)
         elif a["r"] == "ref":
             stats["refusals"] += 1
-            for field in ("d", "pos", "msg", "po"):
+            for field in ("d", "pos", "msg"):
                 if a[field] != b[field]:
                     kinds[f"refusal field {field}"].append(cid)
-            if not a["po"] or not b["po"]:
-                kinds["pattern does not round-trip"].append(cid)
         elif a["r"] == "con":
             stats["refusals of a length"] += 1
-            for field in ("c", "d", "msg", "po"):
+            for field in ("c", "d", "msg"):
                 if a[field] != b[field]:
                     kinds[f"length refusal field {field}"].append(cid)
-            if not a["po"] or not b["po"]:
-                kinds["pattern does not round-trip"].append(cid)
         elif a["r"] == "opt":
             stats["options refused"] += 1
         else:

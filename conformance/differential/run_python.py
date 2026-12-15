@@ -92,12 +92,11 @@ def run_case(case: dict) -> dict:
     try:
         rx = parse_iregex(pattern, make_source(src), **options)
     except IRegexSyntaxError as e:
-        out.update(r="ref", d=e.description, pos=e.position, msg=str(e), po=e.pattern == pattern)
+        out.update(r="ref", d=e.description, pos=e.position, msg=str(e))
         return out
     except BaseException as e:
         if IRegexConstraintError is not None and isinstance(e, IRegexConstraintError):
             out.update(r="con", c=e.constraint, d=e.description, msg=str(e))
-            out["po"] = e.pattern == pattern
             return out
         # The port reads a pattern under no options it refuses, so this one is of the options.
         if options and type(e) is ValueError:

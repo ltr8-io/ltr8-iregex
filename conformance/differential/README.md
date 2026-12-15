@@ -291,11 +291,11 @@ a line of no case are each a disagreement.
 
 - `"ref"`: the pattern is refused with the port's syntax error. `d` is its description, `pos` its
   position as the port reports it, `msg` its whole message as the port's message accessor gives it
-  (`str(e)`, `e.message`, `getMessage()`, never with the exception's type before it), and `po`
-  whether the error's pattern equals, as a string, the pattern passed. Every port documents its
+  (`str(e)`, `e.message`, `getMessage()`, never with the exception's type before it). A refusal
+  holds nothing of the pattern, so the runner reports nothing of it. Every port documents its
   position as a code-point index; a runner reports it as it is, and does not convert it.
 - `"con"`: the pattern is refused with the port's constraint error. `c` is its constraint,
-  `MIN_LENGTH` or `MAX_LENGTH`, and `d`, `msg` and `po` are as of `"ref"`.
+  `MIN_LENGTH` or `MAX_LENGTH`, and `d` and `msg` are as of `"ref"`.
 - `"opt"`: the line's options make no parser.
 - `"unheld"`: the pattern holds a lone surrogate, and the port's strings hold none.
 - `"acc"`: the pattern is accepted. `m` holds one entry an input, in order.

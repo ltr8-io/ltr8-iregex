@@ -259,7 +259,6 @@ final class RunJava {
             out.put("d", e.description());
             out.put("pos", e.position());
             out.put("msg", e.getMessage());
-            out.put("po", e.pattern().equals(pattern));
             return finish(out, encodingProblem);
         } catch (Throwable e) {
             if (CONSTRAINT != null && CONSTRAINT.isInstance(e)) {
@@ -267,7 +266,6 @@ final class RunJava {
                 out.put("c", said(e, "constraint"));
                 out.put("d", said(e, "description"));
                 out.put("msg", e.getMessage());
-                out.put("po", said(e, "pattern").equals(pattern));
                 return finish(out, encodingProblem);
             }
             out.put("r", "crash");
