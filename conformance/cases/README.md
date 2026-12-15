@@ -694,9 +694,9 @@ A case is never changed to fit a port; a port that fails a case has a defect, or
 either is a hub issue. A new case goes at the end of its group in `write_cases.py`, so that no id
 moves. A case that comes to ask another question, its pattern, its options or its source changed,
 takes a new id, and its old one is retired: `RETIRED` in [`../tools/suite.py`](../tools/suite.py)
-holds every retired id, and `check.py` refuses a case that takes one. `lengths.utf-8.1` to `.99`
-are retired: they counted a length in bytes of UTF-8. The group `lengths.code-points` counts code
-points in their place. A new family is a new file here, laid out as above and written by `suite.dump_family`, with
-its row in the table; a reader needs no change to read it. Regenerating `corpus.json` after a
-change to the generator gives other cases under the same ids, and is a change of the suite like any
-other.
+holds every retired id, and `check.py` refuses a case that takes one. `lengths.utf-8.1` to `.99` are
+retired: they counted a length in bytes of UTF-8. The group `lengths.code-points` counts code points
+in their place. A new family is a new file here, laid out as above and written by
+`suite.dump_family`, with its row in the table; a reader needs no change to read it. Regenerating
+`corpus.json` after a change to the generator gives other cases under the same ids, and is a change
+of the suite like any other.
