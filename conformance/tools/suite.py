@@ -28,6 +28,11 @@ UNBUILT = {"options": True}
 ACCEPTED_KEYS = ("matches", "rejects")
 
 
+RETIRED = frozenset(f"lengths.utf-8.{n}" for n in range(1, 100))
+"""The ids no case takes again, each once a case's that now asks another question. The
+``lengths.utf-8`` cases counted a length in bytes of UTF-8."""
+
+
 PORTS = ("python", "typescript", "java")
 """The ports whose agreement writes ``corpus.json`` and the refusals of ``quamina.json``."""
 

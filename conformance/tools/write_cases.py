@@ -1102,42 +1102,42 @@ def lengths() -> Family:
         for c in WIDE:
             for n in [limit - 1, limit]:
                 pattern = c * (n - 1) + "a"
-                f.acc("utf-8", pattern, [pattern], [c], options=options)
-            f.length("utf-8", c * limit + "a", "MAX_LENGTH", options)
-            f.length("utf-8", c * (limit + 1), "MAX_LENGTH", options)
+                f.acc("code-points", pattern, [pattern], [c], options=options)
+            f.length("code-points", c * limit + "a", "MAX_LENGTH", options)
+            f.length("code-points", c * (limit + 1), "MAX_LENGTH", options)
     for least in [9, 100]:
         for c in WIDE:
-            f.length("utf-8", c * (least - 1), "MIN_LENGTH", {"min_length": least})
+            f.length("code-points", c * (least - 1), "MIN_LENGTH", {"min_length": least})
             pattern = c * (least - 2) + "a"
-            f.length("utf-8", pattern, "MIN_LENGTH", {"min_length": least})
+            f.length("code-points", pattern, "MIN_LENGTH", {"min_length": least})
             for enough in [pattern + "a", c * least]:
-                f.acc("utf-8", enough, [enough], ["a"], options={"min_length": least})
+                f.acc("code-points", enough, [enough], ["a"], options={"min_length": least})
     # One character of each width under the least limits that admit and refuse it.
     for c in WIDE:
-        f.acc("utf-8", c, [c], ["a"], options={"min_length": 1, "max_length": 1})
-        f.length("utf-8", c * 2, "MAX_LENGTH", {"max_length": 1})
-        f.length("utf-8", c, "MIN_LENGTH", {"min_length": 2})
+        f.acc("code-points", c, [c], ["a"], options={"min_length": 1, "max_length": 1})
+        f.length("code-points", c * 2, "MAX_LENGTH", {"max_length": 1})
+        f.length("code-points", c, "MIN_LENGTH", {"min_length": 2})
     # The first and the last code point of each width of UTF-8.
     widest = [(0x00, 0x7F), (0x80, 0x7FF), (0x800, 0xFFFF), (0x10000, 0x10FFFF)]
     for ends in widest:
         for c in map(chr, ends):
-            f.length("utf-8", c * 10, "MAX_LENGTH", {"max_length": 9})
-            f.ref("utf-8", c * 10 + ")", CLOSE, 10, options={"max_length": 11})
+            f.length("code-points", c * 10, "MAX_LENGTH", {"max_length": 9})
+            f.ref("code-points", c * 10 + ")", CLOSE, 10, options={"max_length": 11})
     # A lone surrogate counts one. One within the limit is refused as no character of a pattern.
     for c in ["\ud800", "\udfff"]:
         pattern = c * (default - 1)
-        f.ref("utf-8", pattern + "a", UNEXPECTED, 0, options={})
-        f.length("utf-8", pattern + "aa", "MAX_LENGTH", {})
-        f.length("utf-8", c * 2, "MAX_LENGTH", {"max_length": 1})
-        f.ref("utf-8", c, UNEXPECTED, 0, options={"min_length": 1, "max_length": 1})
-        f.length("utf-8", c, "MIN_LENGTH", {"min_length": 2})
+        f.ref("code-points", pattern + "a", UNEXPECTED, 0, options={})
+        f.length("code-points", pattern + "aa", "MAX_LENGTH", {})
+        f.length("code-points", c * 2, "MAX_LENGTH", {"max_length": 1})
+        f.ref("code-points", c, UNEXPECTED, 0, options={"min_length": 1, "max_length": 1})
+        f.length("code-points", c, "MIN_LENGTH", {"min_length": 2})
     # Characters of every width together.
     mixed = "a\u00e9\u20ac" + SMILE
-    f.acc("utf-8", mixed * 100 + "a" * 624, [mixed * 100 + "a" * 624], [mixed], options={})
-    f.length("utf-8", mixed * 100 + "a" * 625, "MAX_LENGTH", {})
+    f.acc("code-points", mixed * 100 + "a" * 624, [mixed * 100 + "a" * 624], [mixed], options={})
+    f.length("code-points", mixed * 100 + "a" * 625, "MAX_LENGTH", {})
     # What is wrong with a pattern past the limit is not reached, beyond ASCII as in it.
-    f.ref("utf-8", "\u00e9" * 1022 + "\\d", ESCAPE, 1022, options={})
-    f.length("utf-8", "\u00e9" * 1023 + "\\d", "MAX_LENGTH", {})
+    f.ref("code-points", "\u00e9" * 1022 + "\\d", ESCAPE, 1022, options={})
+    f.length("code-points", "\u00e9" * 1023 + "\\d", "MAX_LENGTH", {})
     return f
 
 

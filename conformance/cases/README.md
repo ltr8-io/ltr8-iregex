@@ -614,8 +614,8 @@ python3 conformance/tools/mutants.py       # the suite against the harness's mut
 
 - `check.py` needs no port. It checks the directory, every file and every case against this README:
   regular files and at least one case, the bytes, strict JSON, the layout with its key order and
-  escapes, every key and value, each family against its file's name, each id's form, unique ids, the
-  rule for text values, each message against the rule below, each case against
+  escapes, every key and value, each family against its file's name, each id's form, unique ids
+  and none retired, the rule for text values, each message against the rule below, each case against
   "The length of a pattern", whether it states a refusal for a length or none, the stable set for
   every case without `categories`, that the hand-made files are as `write_cases.py` writes them, and
   that the table above gives each file's count and the total. With `--python`, `--jdk`, `--node`,
@@ -689,7 +689,11 @@ category names of 16 code points (`category-name-cut`) and U+2069 in a message (
 
 A case is never changed to fit a port; a port that fails a case has a defect, or the case has, and
 either is a hub issue. A new case goes at the end of its group in `write_cases.py`, so that no id
-moves. A new family is a new file here, laid out as above and written by `suite.dump_family`, with
+moves. A case that comes to ask another question, its pattern, its options or its source changed,
+takes a new id, and its old one is retired: `RETIRED` in [`../tools/suite.py`](../tools/suite.py)
+holds every retired id, and `check.py` refuses a case that takes one. `lengths.utf-8.1` to `.99`
+are retired: they counted a length in bytes of UTF-8. The group `lengths.code-points` counts code
+points in their place. A new family is a new file here, laid out as above and written by `suite.dump_family`, with
 its row in the table; a reader needs no change to read it. Regenerating `corpus.json` after a
 change to the generator gives other cases under the same ids, and is a change of the suite like any
 other.
