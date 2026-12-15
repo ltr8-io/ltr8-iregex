@@ -121,19 +121,21 @@ A string of some languages, such as Go's, is any bytes, and may be no UTF-8. A t
 points, so no case holds such a string. A port that can be given one answers as follows, and holds
 each answer by a test of its own.
 
-A string is read from its start. A byte at which no well-formed UTF-8 sequence begins is one that is
-no UTF-8, and reading goes on at the next byte. So each byte of an overlong form, of a sequence cut
-short, of an encoded surrogate and of a value past U+10FFFF is one on its own: `ED A0 80` is three.
-U+FFFD written as its own three bytes is an ordinary code point.
+A string is read from its start. Where no well-formed UTF-8 sequence begins, the bytes that are no
+UTF-8 are the maximal subpart there (Unicode, section 3.9): the longest start of a well-formed
+sequence that the bytes hold, or the one byte where none starts. It counts one, as the one U+FFFD a
+decoder writes for it, and reading goes on after it. So a sequence cut short is one, as `E2 82`
+before an `a` is, and each byte of an overlong form, of an encoded surrogate and of a value past
+U+10FFFF is one on its own: `C0 80` is two, and `ED A0 80` three. U+FFFD written as its own three
+bytes is an ordinary code point.
 
-- **An input** that holds such a byte matches nothing, as one that holds a lone surrogate does.
-- **A pattern** that holds one is refused with the syntax error, at the first such byte, whatever
-  else in it is no I-Regexp. Its description is `pattern is not valid UTF-8`, and its position
-  counts the code points before that byte. The pattern's length is judged first, as every pattern's
-  is, and is the number of its bytes.
-- **A message** shows each such byte as `\xNN`, in two upper-case hexadecimal digits, and counts it
-  as one code point where it cuts a long pattern. The bytes `61 C3 A9 FF 28` are refused with
-  `pattern is not valid UTF-8 (at position 2 in "aé\xFF(")`.
+- **An input** that holds such bytes matches nothing, as one that holds a lone surrogate does.
+- **A pattern** that holds them is refused with the syntax error, at the first maximal subpart,
+  whatever else in it is no I-Regexp. Its description is `pattern is not valid UTF-8`, and its
+  position counts the code points before that subpart. The pattern's length is judged first, as
+  every pattern's is, in code points, each maximal subpart one.
+- **A message** holds nothing of the pattern, as every message does (The tools): the bytes
+  `61 C3 A9 FF 28` are refused with `pattern is not valid UTF-8 (at position 2)`.
 
 A lone surrogate has no UTF-8, so the reader of a port whose strings are UTF-8 skips each case that
 holds an array.
@@ -141,13 +143,13 @@ holds an array.
 ## The length of a pattern
 
 RFC 9485 gives a pattern no greatest length. The limit is this library's, and these are its rules.
-**A length is the pattern's in UTF-8, in bytes, in every language**, so that every port refuses the
+**A length is the pattern's in code points, in every language**, so that every port refuses the
 same patterns.
 
 | Option | Admits | Default |
 |---|---|---|
-| `min_length` | a pattern of at least this many bytes, 0 or more | 0, which is every length |
-| `max_length` | a pattern of at most this many bytes, 1 to 8,192 | 1,024 |
+| `min_length` | a pattern of at least this many code points, 0 or more | 0, which is every length |
+| `max_length` | a pattern of at most this many code points, 1 to 8,192 | 1,024 |
 
 The options make no parser where `min_length` is below 0, where `max_length` is below 1 or above
 8,192, or where `min_length` is above `max_length`, set or by default: a `min_length` of 1,025 takes
@@ -158,8 +160,8 @@ has no read without a limit.
 A port whose entry in [`docs/differences.md`](../../docs/differences.md) says that a `max_length` of
 0 is one not set makes a parser of the default from it. Two cases state that option and refuse it,
 `lengths.no-parser.1` and `lengths.no-parser.14`. On each, such a port is held to this in place of
-the refusal: the parser is made, and it refuses a pattern of 1,025 bytes for `max_length` and not
-one of 1,024. The two are run and not skipped.
+the refusal: the parser is made, and it refuses a pattern of 1,025 code points for `max_length` and
+not one of 1,024. The two are run and not skipped.
 
 A port whose options are of an unsigned type cannot be given a negative one. Five cases state one,
 and say that the options make no parser: `lengths.no-parser.2`, `.5`, `.6`, `.7` and `.15`. There
@@ -177,28 +179,29 @@ A pattern is then judged in this order, and is refused for the first that refuse
    same whatever the lengths, and no option raises it: `a{200000}` is nine characters, and refused.
    "The size of a pattern", below, says how they are counted.
 
-A code point counts one byte to U+007F, two to U+07FF, three to U+FFFF and four after that. A lone
-surrogate, which has no UTF-8, counts three, and no character is replaced to be counted. 256 times
-U+1F600 is 1,024 bytes and within the default; with an `a` after it, it is past. A position is still
-in code points, in every port.
+Every code point counts one, however many bytes of UTF-8 or units of UTF-16 it takes, and a lone
+surrogate counts one. A string that is no UTF-8 counts one for each maximal subpart of its bytes
+that is none (A string that is no UTF-8). 1,024 times U+1F600 is within the default, as 1,024 times
+`a` is, read with no option and with a `max_length` of 1,024 (`lengths.code-points.100` and `.101`);
+with an `a` after it, or once more, it is past (`.11`, `.12` and `.103`). 8,192 times U+1F600 is
+within a `max_length` of 8,192 (`.102`), and once more past it (`.24`). A position is in code points
+too.
 
-A port whose strings are not UTF-8 counts only where it has to. `n` UTF-16 code units are from `n`
-to `3n` bytes, and `n` code points from `n` to `4n`. So one comparison admits a pattern whose
-greatest length is within `max_length` and whose least is not below `min_length`, and one refuses a
-pattern whose least is past `max_length`. Only a pattern between is counted, and no further than
-`max_length`.
+A port whose strings are not code points counts only where it has to. `n` UTF-16 code units are from
+`n / 2` to `n` code points, and `n` bytes of UTF-8 from `n / 4` to `n`. So the length in units alone
+admits a pattern whose greatest count is within `max_length` and whose least is not below
+`min_length`, and refuses one whose least is past `max_length`. Only a pattern between is counted,
+and no further than the answer needs: a limit of `n` code points reads at most `2n` UTF-16 units or
+`4n` bytes.
 
 A pattern refused for its length is not malformed: the library declines it. Its error is the port's
 constraint error, which is neither a subclass nor a superclass of the syntax error, and carries:
 
 - `constraint`: `MIN_LENGTH` or `MAX_LENGTH`, the option that refused it;
-- `description`: `pattern is shorter than the minimum length of N in UTF-8 bytes`, or `pattern is
-  longer than the maximum length of N in UTF-8 bytes`, where `N` is the option's value, or its
+- `description`: `pattern is shorter than the minimum length of N in code points`, or `pattern is
+  longer than the maximum length of N in code points`, where `N` is the option's value, or its
   default, in decimal digits with no separator;
-- `message`: the description, then ` (in "`, the pattern as shown, and `")`. The pattern is shown as
-  in a syntax error's message, but from its start: whole when it is at most 64 code points long, and
-  otherwise its first 64 and `...` (The tools, below);
-- the pattern, exactly as passed.
+- `message`: the description alone, which holds nothing of the pattern (The tools, below).
 
 It has no position, since no character is at fault.
 
@@ -280,9 +283,10 @@ places leave a choice of what comes first, and are settled so:
 
 - **The end of a range is a character.** A category escape there is refused as an escape, at its
   backslash, whatever follows its letter: `[a-\p{L}]` is refused at 3 with
-  `'\p' is not a valid I-Regexp escape`.
+  `invalid I-Regexp escape`.
 - **A quantifier's bounds are compared as soon as the second is read**, before its `}`: `a{4,0` is
-  refused at 1 with `quantifier {4,0} is out of order`, and `a{4,4` with `expected '}'`.
+  refused at 1 with `quantifier bounds are out of order`, and `a{4,4` with `expected a closing
+  brace`.
 - **A quantity past 2,147,483,647 is refused at once**, before anything after it is read:
   `a{2147483648,0` and `a{1,2147483648x}` are refused with `quantifier is too large`. Leading zeros
   do not count. The position is 1, the quantifier's, as in every refusal of one.
@@ -355,9 +359,9 @@ most one question. The characters and ranges of a class are searched and not wal
 grows at most as the logarithm of their number.
 
 So `([^\p{Cn}]?){99999}` takes as long for each character of its input when its class names `\p{Cn}`
-165 times. That pattern is 1,003 bytes, and is read by default. A port that tries a class's members
-one by one lets such a pattern cost a hundred times the work or more. No case holds this, since no
-case states a time. A port holds it by a test of its own, which compares the two.
+165 times. That pattern is 1,003 code points, and is read by default. A port that tries a class's
+members one by one lets such a pattern cost a hundred times the work or more. No case holds this,
+since no case states a time. A port holds it by a test of its own, which compares the two.
 
 ## Judging a case
 
@@ -472,34 +476,35 @@ runs.
 | [`code-points`](code-points.json) | 48 | Supplementary characters, `.` and line terminators, lone surrogates |
 | [`corpus`](corpus.json) | 13,524 | The differential generator's families, frozen with the answers every port gives |
 | [`grammar`](grammar.json) | 154 | Each production of RFC 9485 section 3, accepted, with inputs |
-| [`lengths`](lengths.json) | 204 | The least and the greatest length of a pattern, at each edge and one past it, and the options that make no parser |
+| [`lengths`](lengths.json) | 211 | The least and the greatest length of a pattern, at each edge and one past it, and the options that make no parser |
 | [`limits`](limits.json) | 465 | 200,000 instructions, at each instruction of each construct, and groups nested 1,000 deep, at each and one past |
 | [`quantifiers`](quantifiers.json) | 92 | Every quantifier form, leading zeros, the ceiling 2,147,483,647, runs |
 | [`quamina`](quamina.json) | 997 | Quamina's sample patterns, from Michael Kay's XSLT regex-syntax tests, at a pinned commit |
-| [`refusals`](refusals.json) | 398 | Every description, in each place, with its position and exact message |
-| Total | 16,515 | |
+| [`refusals`](refusals.json) | 485 | Every description, in each place, with its position and exact message |
+| Total | 16,609 | |
 
 The hand-made families are written by `../tools/write_cases.py` from tables in it: the ports'
 tests, carried pattern by pattern and verdict by verdict, and cases written from RFC 9485 and from
 what the ports document. Every expectation there is stated by hand or computed from a rule this
 README states (the shared source, a category's members, a pattern's size, a refusal's message),
-never taken from a port. Of their 1,994 cases, 487 carry the tables of the ports' tests and READMEs;
-the other 1,507 are written for the suite.
+never taken from a port. Of their 2,084 cases, 487 carry the tables of the ports' tests and READMEs;
+the other 1,597 are written for the suite.
 
-A case whose pattern is longer than 1,024 bytes, and which asks something other than the limit,
-states a `max_length` of 8,192, the upper bound. A pattern longer than that, which a port's tests
-may have held before there was a limit, is here as one its length refuses.
+A case whose pattern is longer than 1,024 code points, and which asks something other than the
+limit, states a `max_length` of 8,192, the upper bound. A pattern longer than that, which a port's
+tests may have held before there was a limit, is here as one its length refuses.
 
 - **grammar.** The ports' list of patterns in the interoperable subset, each given inputs; the
   ports' match tests, row by row; empty branches and groups; the edges of RFC 9485's character
   ranges, alone and in a class; characters that are ordinary outside a class, controls and
   separators among them; each `SingleCharEsc`, alone and in a class.
 - **refusals.** The ports' table of refusals and their list of constructs outside the subset, each
-  with its description, position and message; category names of every length about the 16 code
-  points a description quotes; the ports' table of messages; each code point a message shows as
-  `\uXXXX` (controls, U+2028, U+2029, the bidirectional controls, lone surrogates) and those beside
-  them, shown as they are; patterns about 64 code points long refused at each place, the excerpt's
-  centre and ends; every description in more than one place; which refusal comes first where a
+  with its description, position and message; category names of every length; the ports' table of
+  messages; patterns holding code points that could break, forge, hide in or reorder a line of a
+  log (controls, U+2028, U+2029, `"`, lone surrogates, the invisible characters, beyond the first
+  plane among them) and those beside them, and backslashes before a `u` and before anything else,
+  none of which a message holds; long patterns refused at each place; every description in more
+  than one place; which refusal comes first where a
   pattern holds two, the expansion limit being judged once the whole pattern has parsed, a range
   that ends in a category escape, and bounds out of order or too large with the quantifier cut
   short.
@@ -525,9 +530,10 @@ may have held before there was a limit, is here as one its length refuses.
   `max_length` set higher, to 8,192, and lower, to 1; at each edge of a `min_length`, alone and
   equal to the `max_length`; the empty pattern; a pattern wrong in another way too, at a limit and
   one past it, in the grammar, in its nesting and in its expansion; an option beside the shared
-  source; what a message shows of a pattern; options that make no parser. Beyond ASCII, characters
-  of two, three and four bytes at each edge of the default, of 8,192 and of limits set lower, one
-  byte past it, and across it; the first and the last code point of each width; lone surrogates.
+  source; that a message holds nothing of a pattern; options that make no parser. Beyond ASCII,
+  characters of two, three and four bytes of UTF-8, each one code point, at each edge of the
+  default, of 8,192 and of limits set lower, one past it, and across it; the first and the last code
+  point of each width; lone surrogates, one each.
 - **categories-shared.** Each of the 36 names, as `\p` and `\P`, alone, in a class, negated in a
   class and beside a literal, against two code points of each two-letter category, one of them above
   U+4234D; two escapes in one class, negated or not; a category beside an astral range.
@@ -611,8 +617,8 @@ python3 conformance/tools/mutants.py       # the suite against the harness's mut
 
 - `check.py` needs no port. It checks the directory, every file and every case against this README:
   regular files and at least one case, the bytes, strict JSON, the layout with its key order and
-  escapes, every key and value, each family against its file's name, each id's form, unique ids, the
-  rule for text values, each message against the rule below, each case against
+  escapes, every key and value, each family against its file's name, each id's form, unique ids
+  and none retired, the rule for text values, each message against the rule below, each case against
   "The length of a pattern", whether it states a refusal for a length or none, the stable set for
   every case without `categories`, that the hand-made files are as `write_cases.py` writes them, and
   that the table above gives each file's count and the total. With `--python`, `--jdk`, `--node`,
@@ -623,8 +629,8 @@ python3 conformance/tools/mutants.py       # the suite against the harness's mut
   `--also-python` and `--also-jdk` add interpreters and JDKs, and `--jobs 1` runs one process a
   port. A case that holds a lone surrogate is left out for the Rust and the Go, whose strings hold
   none, and counted; its other texts are judged. The Go is held to the default on the two cases that
-  state a `max_length` of 0, with a pattern of 1,024 bytes and one of 1,025. It exits 1 if any port
-  fails any case, naming each. It proves the suite true of every port from outside, before and
+  state a `max_length` of 0, with a pattern of 1,024 code points and one of 1,025. It exits 1 if any
+  port fails any case, naming each. It proves the suite true of every port from outside, before and
   beside each port's own reader.
 - `write_cases.py` and `freeze.py` write the families; each, given `--check`, writes nothing and
   exits 1 if a file differs from what it would write. `freeze.py` refuses to write a case on which
@@ -639,16 +645,22 @@ python3 conformance/tools/mutants.py       # the suite against the harness's mut
 - `mutants.py` runs the suite on each mutant of the Python port that
   `../differential/mutation_check.py` makes.
 
-A syntax error's message is the description, then ` (at position `, the position in decimal,
-` in "`, the pattern as shown, and `")`. The pattern is shown whole when it is at most 64 code
-points long, and otherwise as the 64 code points from `max(0, min(position - 32, length - 64))`,
-with `...` before them when they do not begin the pattern and `...` after them when they do not end
-it. Each shown code point that is a control character (U+0000 to U+001F, U+007F to U+009F), U+2028,
-U+2029, a bidirectional control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) or a
-lone surrogate is written `\uXXXX`, in four upper-case hexadecimal digits; the same holds of a
-pattern's characters a description quotes. A constraint error's message is made as "The length of a
-pattern" says, the pattern shown in the same way. A reader compares messages and needs none of this;
-the checker holds every case's message to it.
+**A refusal holds nothing of the pattern**, in every port, so that it is safe to log whatever the
+pattern holds (ltr8-io/ltr8-io-standards#64). No description, message, field, accessor or cause of a
+refusal holds a character of the pattern or a value made from it, such as a quantifier's bounds or a
+category's name. A syntax error's description names the kind of fault, and is one of these:
+`unexpected closing parenthesis`, `expected a closing parenthesis`, `groups are nested too deeply`,
+`unexpected character where an atom was expected`, `trailing backslash`, `invalid I-Regexp escape`,
+`expected an opening brace`, `expected a closing brace`, `invalid I-Regexp Unicode category`,
+`unterminated character class`, `empty character class`, `trailing backslash in character class`,
+`invalid character inside a character class`, `character range is out of order`, `expected a
+decimal quantity`, `quantifier is too large`, `quantifier bounds are out of order`, `pattern expands
+to too many states to compile`, and, in a port whose strings may be no UTF-8, `pattern is not valid
+UTF-8`. A syntax error's message is the description, then ` (at position `, the position in decimal,
+and `)`, as in `invalid I-Regexp escape (at position 0)`. A constraint error's message is its
+description, which states the limit passed. A caller that shows the pattern beside a refusal quotes
+it itself, with ltr8-unicode-units' quotation. A reader compares messages and needs none of this;
+the checker holds every case's description and message to it.
 
 ## The result
 
@@ -680,7 +692,11 @@ category names of 16 code points (`category-name-cut`) and U+2069 in a message (
 
 A case is never changed to fit a port; a port that fails a case has a defect, or the case has, and
 either is a hub issue. A new case goes at the end of its group in `write_cases.py`, so that no id
-moves. A new family is a new file here, laid out as above and written by `suite.dump_family`, with
+moves. A case that comes to ask another question, its pattern, its options or its source changed,
+takes a new id, and its old one is retired: `RETIRED` in [`../tools/suite.py`](../tools/suite.py)
+holds every retired id, and `check.py` refuses a case that takes one. `lengths.utf-8.1` to `.99`
+are retired: they counted a length in bytes of UTF-8. The group `lengths.code-points` counts code
+points in their place. A new family is a new file here, laid out as above and written by `suite.dump_family`, with
 its row in the table; a reader needs no change to read it. Regenerating `corpus.json` after a
 change to the generator gives other cases under the same ids, and is a change of the suite like any
 other.

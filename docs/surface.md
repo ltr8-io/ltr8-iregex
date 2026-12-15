@@ -42,34 +42,34 @@ that parsing returns, and in the Go the second value that it returns.
 | The error | `IRegexSyntaxException`, a `RuntimeException` | `IRegexSyntaxError`, an `Error` | `IRegexSyntaxError`, a `ValueError` | `SyntaxError`, held by the enum `IRegexError` as `IRegexError::Syntax` | `*SyntaxError`, an `error`, which `errors.As` finds |
 | Its position, a code-point index into the pattern | `e.position()` | `error.position` | `error.position` | `error.position()` | `err.Position` |
 | Its description, the reason alone | `e.description()` | `error.description` | `error.description` | `error.description()` | `err.Description` |
-| Its message: the description, the position and the pattern as shown | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
-| The pattern refused, exactly as passed | `e.pattern()` | `error.pattern` | `error.pattern` | `error.pattern()` | `err.Pattern` |
+| Its message: the description and the position | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
 
 The description and the message are the same text in every port, and the conformance suite holds
-each refusal to them (`conformance/cases/README.md`, Judging a case). The Rust's error has a
+each refusal to them (`conformance/cases/README.md`, Judging a case). Neither error holds anything
+of the pattern, in its message or in any field (The tools, there). The Rust's error has a
 `reason()` too, a `Reason` for each description, which no other port has.
 
 ## The length of a pattern
 
 What the limit answers is in `conformance/cases/README.md`, The length of a pattern.
 
-A pattern is at most 1,024 bytes of UTF-8 by default, and a caller may set that up to 8,192. The
-count is the same in every port, and is of no unit that a string of the Java, the TypeScript or the
-Python has. Every read has the limit: the calls of Parsing and matching, above, take the defaults.
+A pattern is at most 1,024 code points by default, and a caller may set that up to 8,192. The
+count is the same in every port: a lone surrogate is one, and so is each maximal subpart of bytes
+that are no UTF-8. Every read has the limit: the calls of Parsing and matching, above, take the
+defaults.
 
 | What | Java | TypeScript | Python | Rust | Go |
 |---|---|---|---|---|---|
 | Parse a pattern with options | `IRegex.parser()`, its options, `.build()`, then `parser.parse(pattern)`, a `String` | `iregexParser({ … })`, then `parser.parse(pattern)` | `parse_iregex(pattern, …)`, the options by keyword | `IRegexParser::builder()`, its options, `.build()?`, then `parser.parse(pattern)` | `NewParser(ParserOptions{…})`, then `parser.Parse(pattern)` |
 | A parser | `IRegexParser`, a final class, and its `IRegexParser.Builder` | `IRegexParser`, an interface of a plain object, and its options' type `IRegexParserOptions` | — | `IRegexParser`, a struct, and its `IRegexParserBuilder` | `Parser`, a struct, whose zero value reads under the defaults, and its options' type `ParserOptions` |
-| The least length in UTF-8 bytes, 0 by default | `.minLength(int)` | `minLength` | `min_length` | `.min_length(usize)` | `MinLength`, an `int` |
+| The least length in code points, 0 by default | `.minLength(int)` | `minLength` | `min_length` | `.min_length(usize)` | `MinLength`, an `int` |
 | The greatest, 1,024 by default and 8,192 at most | `.maxLength(int)` | `maxLength` | `max_length` | `.max_length(usize)` | `MaxLength`, an `int`, where 0 is not set |
 | The source of categories, as an option | `.generalCategory(source)` | `generalCategory` | `general_category`, the parameter it has | `.general_category(source)` | `GeneralCategory` |
 | Options that make no parser | `IllegalArgumentException`, from `build()` | `RangeError`, from `iregexParser` | `ValueError`, from `parse_iregex` | `BuildError`, an enum, from `build()` | an `error` of no type of its own, from `NewParser` |
 | The error of a refused length | `IRegexConstraintException`, an `IllegalArgumentException` | `IRegexConstraintError`, a `RangeError` | `IRegexConstraintError`, a `ValueError` | `ConstraintError`, held by the enum `IRegexError` as `IRegexError::Constraint` | `*ConstraintError`, an `error` |
 | The option that refused it | `e.constraint()`, of the enum `IRegexConstraintException.Constraint`: `MIN_LENGTH`, `MAX_LENGTH` | `error.constraint`, `'MIN_LENGTH'` or `'MAX_LENGTH'` | `error.constraint`, `'MIN_LENGTH'` or `'MAX_LENGTH'` | `error.constraint()`, of the enum `Constraint`: `MinLength`, `MaxLength` | `err.Constraint`, of the type `Constraint`: `ConstraintMinLength`, `ConstraintMaxLength`, whose text is `MIN_LENGTH`, `MAX_LENGTH` |
 | Its description, the reason alone | `e.description()` | `error.description` | `error.description` | `error.description()` | `err.Description` |
-| Its message: the description and the pattern as shown | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
-| The pattern refused, exactly as passed | `e.pattern()` | `error.pattern` | `error.pattern` | `error.pattern()` | `err.Pattern` |
+| Its message: the description, which states the limit | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
 
 A parser is made once, is immutable, and reads any number of patterns. It has `parse` and nothing
 else, which takes the pattern as the call beside it does, a `String` in the Java, and answers the

@@ -12,9 +12,10 @@ import random
 import sys
 import unicodedata
 
-from common import LONGEST, PYTHON_SRC, hash_cat
+from common import LONGEST, PYTHON_SRC, hash_cat, python_path
 
 sys.path.insert(0, str(PYTHON_SRC))
+sys.path.extend(python_path())
 import ltr8.iregex
 from ltr8.iregex import IRegexSyntaxError, parse_iregex
 

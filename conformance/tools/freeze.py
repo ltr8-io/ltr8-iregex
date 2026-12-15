@@ -2,6 +2,7 @@
 fixed seed, each with the answers on which the Java, the TypeScript and the Python agree.
 
 usage: freeze.py [--check] [--out DIR] [--jobs N] [--python PY] [--node NODE] [--jdk DIR]
+                 [--ports PORT,...]
 
 The generator makes its full corpus, its host family drawn from the stable set
 (``stable-categories.json``) as ``stable_categories.py`` draws it. Of each family whose cases use
@@ -13,7 +14,9 @@ any two ports differ, or on which one crashes, stops the run before anything is 
 case's inputs are split by verdict into matches and rejects; those holding a lone surrogate go to a
 second case, its id the first's with ``.s`` after it, so that a reader that cannot hold a lone
 surrogate skips only them. The same generator, stable set and strides make the same file, byte for
-byte. ``--check`` writes nothing, and exits 1 if the file differs.
+byte. ``--check`` writes nothing, and exits 1 if the file differs. ``--ports`` names the ports that
+answer, the three by default: while a change to the answers moves through the ports one at a time,
+the first to move writes the file, and the others are held to it as each moves.
 """
 
 from __future__ import annotations
@@ -32,7 +35,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "differential"))
 from harness import java_runner, python_runner, run_sharded, typescript_runner
 from run import java_classes, jdk_tool, typescript_library
 
-from suite import CASES, DIFFERENTIAL, dump_family, has_category_escape, load_stable, text
+from suite import (
+    CASES,
+    DIFFERENTIAL,
+    PORTS,
+    dump_family,
+    has_category_escape,
+    load_stable,
+    ports,
+    text,
+)
 
 STRIDES = {
     "grammar": 150,
@@ -161,6 +173,7 @@ def main() -> None:
     parser.add_argument("--python", default="python3")
     parser.add_argument("--node", default="node")
     parser.add_argument("--jdk", type=Path)
+    parser.add_argument("--ports", type=ports, default=list(PORTS))
     args = parser.parse_args()
     jdk = args.jdk or (Path(os.environ["JAVA_HOME"]) if os.environ.get("JAVA_HOME") else None)
     with tempfile.TemporaryDirectory() as tmp:
@@ -168,14 +181,16 @@ def main() -> None:
         work.mkdir(parents=True, exist_ok=True)
         kept = draw(work)
         runners = {
-            "python": python_runner(args.python),
-            "typescript": typescript_runner(args.node, typescript_library(work, False)),
-            "java": java_runner(jdk_tool(jdk, "java"), java_classes(work, jdk_tool(jdk, "javac"))),
+            "python": lambda: python_runner(args.python),
+            "typescript": lambda: typescript_runner(args.node, typescript_library(work, False)),
+            "java": lambda: java_runner(
+                jdk_tool(jdk, "java"), java_classes(work, jdk_tool(jdk, "javac"))
+            ),
         }
         answers = {}
-        for port, runner in runners.items():
+        for port in args.ports:
             result = work / f"kept.{port}.jsonl"
-            run_sharded(runner, kept, result, args.jobs)
+            run_sharded(runners[port](), kept, result, args.jobs)
             with result.open() as f:
                 answers[port] = {r["id"]: r for r in map(json.loads, f)}
         cases = cases_of(kept, answers)

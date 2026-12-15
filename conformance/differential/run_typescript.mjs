@@ -107,9 +107,9 @@ for await (const line of rl) {
     rx = parse(pattern, makeSource(c.src), c.o, r);
   } catch (e) {
     if (e instanceof IRegexSyntaxError) {
-      Object.assign(r, { r: 'ref', d: e.description, pos: e.position, msg: e.message, po: e.pattern === pattern });
+      Object.assign(r, { r: 'ref', d: e.description, pos: e.position, msg: e.message });
     } else if (IRegexConstraintError !== undefined && e instanceof IRegexConstraintError) {
-      Object.assign(r, { r: 'con', c: e.constraint, d: e.description, msg: e.message, po: e.pattern === pattern });
+      Object.assign(r, { r: 'con', c: e.constraint, d: e.description, msg: e.message });
     } else {
       Object.assign(r, { r: 'crash', x: `${e?.name}: ${e?.message}`.slice(0, 500) });
     }

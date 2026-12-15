@@ -73,8 +73,9 @@ Each family, with its size in the full corpus and what it aims at:
   as `(a{199999})?`. The crossing falls in the atom or at the quantifier.
 - **nesting** (659): groups nested 998 to 1,002 deep, with varied prefixes, unclosed and
   overclosed.
-- **excerpt** (5,024): patterns longer than 64 code points refused at the start, middle and end,
-  with astral characters, controls, lone surrogates and escapable characters near the cut.
+- **excerpt** (5,024): patterns of 60 to 200 code points refused at the start, middle and end,
+  with astral characters, controls, lone surrogates and invisible characters about the place
+  refused, none of which a message holds.
 - **bitset** (313): programs on both sides of the bit-set and thread-list boundaries. 31 to 33
   and 255 to 257 stopping instructions, 1,023 to 1,025 instructions, inputs up to 600 characters.
 - **shortcut-parse** (9,590): pairs of characters in 13 templates, and hand-picked edge cases.
@@ -89,14 +90,15 @@ Each family, with its size in the full corpus and what it aims at:
 - **random** (60,000): strings from an alphabet heavy in metacharacters.
 - **host** (216): the ports' default sources, at code points whose category the hosts agree on.
   Which code points depends on the hosts in the run; nothing else in the corpus does.
-- **lengths** (262): patterns at a length limit, one either side of it and past it, by default and
+- **lengths** (250): patterns at a length limit, one either side of it and past it, by default and
   set, some wrong in another way too, and options that make no parser. Beyond ASCII, characters of
-  two, three and four bytes of UTF-8 at each edge, where code points and UTF-16 units are fewer.
+  two, three and four bytes of UTF-8 and lone surrogates at each edge in code points, where bytes
+  and UTF-16 units are more.
 
-A pattern of another family longer than 1,024 bytes of UTF-8 is read with a `max_length` of 8,192,
-so that it asks what its family asks.
+A pattern of another family longer than 1,024 code points is read with a `max_length` of 8,192, so
+that it asks what its family asks.
 
-The full corpus is 498,696 patterns, and holds 6,025,772 inputs. Three corpora are derived from it
+The full corpus is 498,684 patterns, and holds 6,025,760 inputs. Three corpora are derived from it
 (`derive.py`):
 
 - **calllog**: the 317,445 cases whose pattern names a category, judged by a source that logs each
@@ -126,11 +128,18 @@ The TypeScript port is built fresh from its `src/` with its own esbuild, so it n
 compiled fresh from its `src/main/java` with `javac --release 21`, on the class path and without its
 `module-info.java`, into the output directory, and `run_java.java` with it; it needs no Gradle and
 nothing from the port's own build. The Rust port is compiled fresh from its `src/` with `rustc`, and
-`run_rust.rs` against it, with no Cargo and no crate from outside. It is optimized, and its
-arithmetic is checked as a debug build's is, so that an overflow is a crash that the run reports.
-`run_go.go` is built against the Go port in a module of its own in the output directory, with the
-module proxy off, since nothing may ask the proxy for a port that has no release. Nothing is written
-into a port's directory.
+`run_rust.rs` against it, with no Cargo build. It is optimized, and its arithmetic is checked as a
+debug build's is, so that an overflow is a crash that the run reports. `run_go.go` is built against
+the Go port in a module of its own in the output directory, with the ltr8 modules private, so that
+nothing asks the proxy for one. Nothing is written into a port's directory.
+
+A port's dependency on another ltr8 library is read from its own manifest, and is the one the run
+uses. Named by git, it is fetched at the commit named, from a checkout beside the port or from
+GitHub. Released, it comes from its registry: the Java's jar from Maven Central, held to the SHA-1
+kept beside it; the Python's newest release that its specifier admits from PyPI, its wheel held to
+the SHA-256 PyPI keeps and unpacked onto the path; the Rust's crate as cargo resolves its version
+from crates.io. Each is kept in `out/sources/` but the crate, which is in cargo's own cache. A
+dependency named any other way stops the run.
 
 ```bash
 python3 conformance/differential/run.py            # small: about 7,000 patterns, seconds
@@ -289,11 +298,11 @@ a line of no case are each a disagreement.
 
 - `"ref"`: the pattern is refused with the port's syntax error. `d` is its description, `pos` its
   position as the port reports it, `msg` its whole message as the port's message accessor gives it
-  (`str(e)`, `e.message`, `getMessage()`, never with the exception's type before it), and `po`
-  whether the error's pattern equals, as a string, the pattern passed. Every port documents its
+  (`str(e)`, `e.message`, `getMessage()`, never with the exception's type before it). A refusal
+  holds nothing of the pattern, so the runner reports nothing of it. Every port documents its
   position as a code-point index; a runner reports it as it is, and does not convert it.
 - `"con"`: the pattern is refused with the port's constraint error. `c` is its constraint,
-  `MIN_LENGTH` or `MAX_LENGTH`, and `d`, `msg` and `po` are as of `"ref"`.
+  `MIN_LENGTH` or `MAX_LENGTH`, and `d` and `msg` are as of `"ref"`.
 - `"opt"`: the line's options make no parser.
 - `"unheld"`: the pattern holds a lone surrogate, and the port's strings hold none.
 - `"acc"`: the pattern is accepted. `m` holds one entry an input, in order.

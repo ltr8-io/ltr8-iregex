@@ -165,11 +165,11 @@ func runCase(c testCase) (result map[string]any) {
 	case err == nil:
 	case errors.As(err, &syntax):
 		result["r"], result["d"], result["pos"] = "ref", syntax.Description, syntax.Position
-		result["msg"], result["po"] = syntax.Error(), syntax.Pattern == pattern
+		result["msg"] = syntax.Error()
 		return result
 	case errors.As(err, &constraint):
 		result["r"], result["c"], result["d"] = "con", constraint.Constraint, constraint.Description
-		result["msg"], result["po"] = constraint.Error(), constraint.Pattern == pattern
+		result["msg"] = constraint.Error()
 		return result
 	default:
 		result["r"], result["x"] = "crash", fmt.Sprintf("%T: %s", err, cut(err))

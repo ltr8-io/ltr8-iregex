@@ -69,7 +69,7 @@ The conformance suite is kept here, under [`conformance/`](conformance/). Its ca
 every port must answer as stated: whether each pattern is refused, at which position and with which
 description and message, and which inputs it matches. They define conformance: a port at project
 version `X.Y.Z` passes every case as this repository holds them at the tag `vX.Y.Z`. Their
-[README](conformance/cases/README.md) says how a port reads and judges them. There are 16,515 cases:
+[README](conformance/cases/README.md) says how a port reads and judges them. There are 16,609 cases:
 written from the ports' tests and RFC 9485, drawn from the differential generator, and converted
 from the samples of [Quamina](https://github.com/timbray/quamina), another implementation of
 I-Regexp.
@@ -80,6 +80,13 @@ Rust port at commit `f8be7cf` and the Go port at commit `38c7631`. A string of R
 no lone surrogate, so those two skip the cases that have one, as the suite lets such a port do:
 3,317 of the 16,515. [`conformance/tools/run_ports.py`](conformance/tools/run_ports.py) runs every
 case against every port from here.
+
+A refusal holds nothing of the pattern, in every port, so that it is safe to log whatever the
+pattern holds ([ltr8-io/ltr8-io-standards#64](https://github.com/ltr8-io/ltr8-io-standards/pull/64)).
+Its message states the kind of fault and the position, as in
+`invalid I-Regexp escape (at position 0)`, or, for a pattern refused for its length, the limit; no
+message, field or cause holds a character of the pattern. A caller that shows the pattern quotes
+it itself, with ltr8-unicode-units' quotation.
 
 The suite also holds a differential harness,
 [`conformance/differential/`](conformance/differential/), which generates a corpus of patterns and

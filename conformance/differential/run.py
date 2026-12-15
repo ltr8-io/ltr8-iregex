@@ -25,12 +25,14 @@ import argparse
 import itertools
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
-from common import GO, HERE, JAVA, PORTS, PYTHON_SRC, RUST, TYPESCRIPT
+from common import GO, HERE, JAVA, PORTS, PYTHON_SRC, RUST, TYPESCRIPT, ltr8_source, maven_jar
 from harness import (
     compare,
     go_runner,
@@ -84,53 +86,168 @@ def typescript_library(out: Path, use_dist: bool) -> Path:
     return library
 
 
+JAVA_UNITS = re.compile(
+    r'^[ \t]*implementation\("io\.ltr8:ltr8-unicode-units:([0-9A-Za-z.+-]+)"\)', re.MULTILINE
+)
+"""The Java port's dependency on ltr8-unicode-units in its build.gradle.kts, and its version, on a
+line of its own and not commented out."""
+
+
 def java_classes(out: Path, javac: str) -> Path:
     """The Java port's src/main/java and run_java.java, compiled fresh into the output directory
     for Java 21, so that every JDK from 21 on runs the same classes. The port is compiled on the
-    class path, without its module-info.java, which the runner does not need."""
+    class path, without its module-info.java, which the runner does not need. A port that names
+    ltr8-unicode-units in ``UNITS_PIN`` is compiled with that library's source, which the port's
+    ``scripts/fetch-units.sh`` puts in its ``.units/``. Otherwise the version its build.gradle.kts
+    names is taken from Maven Central, and its jar put in ``jars``, on the class path of each
+    compile and of :func:`harness.java_runner`."""
     classes = out / "java"
     shutil.rmtree(classes, ignore_errors=True)
     package = JAVA / "src" / "main" / "java" / "io" / "ltr8" / "iregex"
     sources = sorted(str(p) for p in package.glob("*.java"))
     if not sources:
         raise SystemExit(f"no Java sources in {package}: set IREGEX_JAVA to the Java port")
+    lib, runner, jars = classes / "lib", classes / "runner", classes / "jars"
+    jars.mkdir(parents=True)
+    if (JAVA / "UNITS_PIN").is_file():
+        units = JAVA / ".units" / "src" / "main" / "java" / "io" / "ltr8" / "unicode" / "units"
+        found = sorted(str(p) for p in units.glob("*.java"))
+        if not found:
+            raise SystemExit(f"no Java sources in {units}: run scripts/fetch-units.sh in {JAVA}")
+        sources += found
+    elif named := JAVA_UNITS.search(gradle := (JAVA / "build.gradle.kts").read_text()):
+        jar = maven_jar("io.ltr8", "ltr8-unicode-units", named.group(1))
+        shutil.copy2(jar, jars / jar.name)
+    elif any(
+        "ltr8-unicode-units" in line and not line.lstrip().startswith("//")
+        for line in gradle.splitlines()
+    ):
+        raise SystemExit(f"{JAVA / 'build.gradle.kts'} names ltr8-unicode-units by no version read")
+    path = os.pathsep.join(str(j) for j in sorted(jars.glob("*.jar")))
     common = [javac, "--release", "21", "-encoding", "UTF-8", "-nowarn"]
-    lib, runner = classes / "lib", classes / "runner"
-    subprocess.run([*common, "-d", str(lib), *sources], check=True)
+    subprocess.run([*common, "-cp", path, "-d", str(lib), *sources], check=True)
     subprocess.run(
-        [*common, "-cp", str(lib), "-d", str(runner), str(HERE / "run_java.java")], check=True
-    )
+        [*common, "-cp", os.pathsep.join(filter(None, [str(lib), path])), "-d", str(runner),
+         str(HERE / "run_java.java")],
+        check=True,
+    )  # fmt: skip
     return classes
+
+
+UNITS_RUST = "ltr8-unicode-units-rust"
+"""The repository of ltr8-unicode-units' Rust crate, which the Rust port may name by git."""
+
+
+GOPRIVATE = "github.com/ltr8-io/*,ltr8.io/*"
+"""The modules Go fetches from their repositories and never from its proxy or checksum database."""
+
+
+CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
+"""The source cargo names a crate from crates.io by."""
+
+
+def rust_units(build: Path, rustc: str) -> tuple[Path, str] | None:
+    """The source of ltr8-unicode-units the Rust port names in its Cargo.toml, with that crate's
+    edition; None if it names none. Named by git, it is the tree at the ``rev`` named there, the
+    port's one pin. Named by a version, cargo resolves it from crates.io as it would for the port,
+    in a package made for that in ``build``."""
+    cargo_toml = RUST / "Cargo.toml"
+    dependency = tomllib.loads(cargo_toml.read_text()).get("dependencies", {})
+    dependency = dependency.get("ltr8-unicode-units")
+    if dependency is None:
+        return None
+    if isinstance(dependency, str):
+        dependency = {"version": dependency}
+    if "git" in dependency:
+        rev = dependency.get("rev")
+        if not rev:
+            raise SystemExit(f"{cargo_toml} names ltr8-unicode-units without a git rev")
+        tree = ltr8_source(UNITS_RUST, rev, RUST)
+        edition = tomllib.loads((tree / "Cargo.toml").read_text())["package"]["edition"]
+        return tree / "src" / "lib.rs", edition
+    if "version" not in dependency or {"path", "registry", "registry-index"} & set(dependency):
+        raise SystemExit(f"{cargo_toml} names ltr8-unicode-units by no git rev and no version")
+    return crates_io_units(build, rustc, dependency["version"])
+
+
+def crates_io_units(build: Path, rustc: str, version: str) -> tuple[Path, str]:
+    """The source of the ltr8-unicode-units that cargo, beside ``rustc`` or on the PATH, resolves
+    ``version`` to on crates.io, fetched into its own registry cache and held to the checksum
+    crates.io's index keeps, with the crate's edition. A crate that depends on another is
+    refused: an ltr8 library depends on nothing."""
+    found = shutil.which(rustc)
+    beside = Path(found).parent / "cargo" if found else None
+    cargo = str(beside) if beside is not None and beside.is_file() else shutil.which("cargo")
+    if cargo is None:
+        raise SystemExit(f"no cargo beside {rustc} or on the PATH, to resolve ltr8-unicode-units")
+    package = build / "units"
+    (package / "src").mkdir(parents=True)
+    (package / "src" / "lib.rs").write_text("")
+    (package / "Cargo.toml").write_text(
+        '[package]\nname = "units"\nversion = "0.0.0"\nedition = "2021"\n\n'
+        f"[dependencies]\nltr8-unicode-units = {json.dumps(version)}\n"
+    )
+    done = subprocess.run(
+        [cargo, "metadata", "--format-version=1", f"--manifest-path={package / 'Cargo.toml'}"],
+        stdout=subprocess.PIPE,
+        text=True,
+        env={**os.environ, "RUSTC": found or rustc},
+        check=True,
+    )
+    named = [p for p in json.loads(done.stdout)["packages"] if p["name"] == "ltr8-unicode-units"]
+    if len(named) != 1 or named[0]["source"] != CRATES_IO:
+        raise SystemExit(f"cargo resolved ltr8-unicode-units {version} to no crate of crates.io")
+    (crate,) = named
+    if any(d["kind"] is None for d in crate["dependencies"]):
+        raise SystemExit(f"ltr8-unicode-units {crate['version']} depends on another crate")
+    (library,) = [t["src_path"] for t in crate["targets"] if "lib" in t["kind"]]
+    return Path(library), crate["edition"]
 
 
 def rust_binary(out: Path, rustc: str) -> Path:
     """The Rust port's src/ and run_rust.rs, compiled fresh into the output directory. It is
     optimized, as a release is, and its arithmetic is checked as a debug build's is, so that an
-    overflow is a crash the run reports and no number that has wrapped."""
+    overflow is a crash the run reports and no number that has wrapped. A port that depends on
+    ltr8-unicode-units is compiled against that crate, built first from the source
+    :func:`rust_units` finds, as cargo would link it."""
     build = out / "rust"
     shutil.rmtree(build, ignore_errors=True)
     build.mkdir(parents=True)
     library = RUST / "src" / "lib.rs"
     if not library.is_file():
         raise SystemExit(f"no {library}: set IREGEX_RUST to the Rust port")
-    common = [rustc, "--edition", "2024", "-C", "opt-level=3", "-C", "debug-assertions=on"]
+    checks = ["-C", "opt-level=3", "-C", "debug-assertions=on"]
+    common = [rustc, "--edition", "2024", *checks]
     port, binary = build / "libltr8_iregex.rlib", build / "run_rust"
+    externs: list[str] = []
+    units = rust_units(build, rustc)
+    if units is not None:
+        source, edition = units
+        rlib = build / "libltr8_unicode_units.rlib"
+        subprocess.run(
+            [rustc, "--edition", edition, *checks, "--crate-type", "rlib",
+             "--crate-name", "ltr8_unicode_units", "-o", str(rlib), str(source)],
+            check=True,
+        )  # fmt: skip
+        externs = ["--extern", f"ltr8_unicode_units={rlib}", "-L", f"dependency={build}"]
     subprocess.run(
         [*common, "--crate-type", "rlib", "--crate-name", "ltr8_iregex", "-o", str(port),
-         str(library)],
+         *externs, str(library)],
         check=True,
     )  # fmt: skip
     subprocess.run(
-        [*common, "--extern", f"ltr8_iregex={port}", "-o", str(binary), str(HERE / "run_rust.rs")],
+        [*common, "--extern", f"ltr8_iregex={port}", *externs, "-o", str(binary),
+         str(HERE / "run_rust.rs")],
         check=True,
-    )
+    )  # fmt: skip
     return binary
 
 
 def go_binary(out: Path, go: str) -> Path:
     """run_go.go built against the Go port's working tree, in a module made in the output directory.
-    The proxy is off, since neither has a dependency and nothing here may ask for the port's
-    module, whose first copy the proxy keeps for good."""
+    The ltr8 modules are private to Go, so that nothing here asks the proxy for one: it keeps the
+    first copy of a module for good. The port's dependencies among them, ltr8-unicode-units by a
+    pseudo-version, are fetched from their repositories."""
     if not (GO / "go.mod").is_file():
         raise SystemExit(f"no {GO / 'go.mod'}: set IREGEX_GO to the Go port")
     build = out / "go"
@@ -146,7 +263,7 @@ def go_binary(out: Path, go: str) -> Path:
     )
     shutil.copy(HERE / "run_go.go", build / "main.go")
     binary = build / "run_go"
-    env = {**os.environ, "GOPROXY": "off", "GOFLAGS": "-mod=mod", "GOWORK": "off"}
+    env = {**os.environ, "GOPRIVATE": GOPRIVATE, "GOFLAGS": "-mod=mod", "GOWORK": "off"}
     subprocess.run([go, "build", "-o", str(binary), "."], cwd=build, env=env, check=True)
     return binary
 

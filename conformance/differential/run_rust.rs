@@ -178,7 +178,7 @@ fn run_case(line: &str) -> Result<String, String> {
             quote(&mut out, e.description());
             let _ = write!(out, ", \"pos\": {}, \"msg\": ", e.position());
             quote(&mut out, &e.to_string());
-            let _ = write!(out, ", \"po\": {}}}", e.pattern() == pattern);
+            out += "}";
             return Ok(out);
         }
         Ok(Err(IRegexError::Constraint(e))) => {
@@ -191,7 +191,7 @@ fn run_case(line: &str) -> Result<String, String> {
             quote(&mut out, &e.description());
             out += ", \"msg\": ";
             quote(&mut out, &e.to_string());
-            let _ = write!(out, ", \"po\": {}}}", e.pattern() == pattern);
+            out += "}";
             return Ok(out);
         }
         Ok(Err(other)) => return Err(format!("no refusal {other:?} in the runner")),

@@ -81,7 +81,7 @@ HOW = {
 def corpus_of(suite: list[tuple[Path, dict]], path: Path) -> list[dict]:
     """Writes the suite as a corpus for the runners, and returns its cases in corpus order. After
     them it writes two lines for each case that states a ``max_length`` of 0: its options with a
-    pattern of 1,024 bytes, and with one of 1,025 (``unset_fault``)."""
+    pattern of 1,024 code points, and with one of 1,025 (``unset_fault``)."""
     cases = []
     with path.open("w", encoding="ascii") as out:
         for _, family in suite:
@@ -112,14 +112,17 @@ def states_zero(case: dict) -> bool:
 
 
 def unset_fault(within: dict | None, past: dict | None) -> str | None:
-    """What is wrong with a port's answers to a pattern of 1,024 bytes and to one of 1,025, where a
-    ``max_length`` of 0 is to it one not set: the first is accepted and the second refused."""
+    """What is wrong with a port's answers to a pattern of 1,024 code points and to one of 1,025,
+    where a ``max_length`` of 0 is to it one not set: the first is accepted and the second
+    refused."""
     if within is None or past is None:
         return "no answer to a pattern about the default limit"
     if within["r"] != "acc":
-        return f"1,024 bytes: answered {within['r']!r} under a max_length that is not set"
+        return f"1,024 code points: answered {within['r']!r} under a max_length that is not set"
     if past["r"] != "con" or past["c"] != "MAX_LENGTH" or " 1024 " not in past["d"]:
-        return f"1,025 bytes: answered {past['r']!r}, and not refused for the default max_length"
+        return (
+            f"1,025 code points: answered {past['r']!r}, and not refused for the default max_length"
+        )
     return None
 
 

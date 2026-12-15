@@ -6,6 +6,7 @@ set of code points whose category every host agrees on, and the scan for categor
 
 from __future__ import annotations
 
+import argparse
 import bisect
 import itertools
 import json
@@ -25,6 +26,25 @@ OPTION_KEYS = ("min_length", "max_length")
 UNBUILT = {"options": True}
 """What ``refused`` is where the options make no parser."""
 ACCEPTED_KEYS = ("matches", "rejects")
+
+
+RETIRED = frozenset(f"lengths.utf-8.{n}" for n in range(1, 100))
+"""The ids no case takes again, each once a case's that now asks another question. The
+``lengths.utf-8`` cases counted a length in bytes of UTF-8."""
+
+
+PORTS = ("python", "typescript", "java")
+"""The ports whose agreement writes ``corpus.json`` and the refusals of ``quamina.json``."""
+
+
+def ports(value: str) -> list[str]:
+    """``--ports``: some of ``PORTS``, by commas. While a change to the answers moves through the
+    ports one at a time, the first to move writes the families, and the others are held to them as
+    each moves."""
+    named = value.split(",")
+    if any(p not in PORTS for p in named):
+        raise argparse.ArgumentTypeError(f"ports are some of {', '.join(PORTS)}")
+    return named
 
 
 def is_surrogate(c: int) -> bool:

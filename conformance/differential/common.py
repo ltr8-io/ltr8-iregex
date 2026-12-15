@@ -7,12 +7,25 @@ A port's location comes from an environment variable, else the hub's sibling dir
 - ``IREGEX_JAVA``: the Java port (default ``<hub>/../ltr8-iregex-java``).
 - ``IREGEX_RUST``: the Rust port (default ``<hub>/../ltr8-iregex-rust``).
 - ``IREGEX_GO``: the Go port (default ``<hub>/../ltr8-iregex-go``).
+
+A port's dependency on another ltr8 library is read from the port's own manifest: by git at a
+commit, it is fetched by :func:`ltr8_source`; released, from its registry, by :func:`maven_jar` or
+:func:`pypi_library`, or by cargo.
 """
 
 from __future__ import annotations
 
+import hashlib
+import io
 import json
 import os
+import re
+import subprocess
+import tarfile
+import tempfile
+import tomllib
+import urllib.request
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -28,6 +41,191 @@ TYPESCRIPT = port_path("IREGEX_TYPESCRIPT", "ltr8-iregex-typescript")
 JAVA = port_path("IREGEX_JAVA", "ltr8-iregex-java")
 RUST = port_path("IREGEX_RUST", "ltr8-iregex-rust")
 GO = port_path("IREGEX_GO", "ltr8-iregex-go")
+
+SOURCES = HERE / "out" / "sources"
+"""Where the source of an ltr8 library a port depends on is kept, once fetched, by its commit, and
+the jar of one released, by its version."""
+
+MAVEN_CENTRAL = "https://repo1.maven.org/maven2"
+PYPI = "https://pypi.org/pypi"
+
+
+def ltr8_source(repository: str, rev: str, port: Path) -> Path:
+    """The tree of ``ltr8-io/<repository>`` at the commit ``rev``: read from the commit in a
+    checkout of it beside ``port`` when that holds it, offline, and otherwise from GitHub. It is
+    kept under ``SOURCES``, and put there by a rename, so that the runners of every shard may ask
+    at once."""
+    tree = SOURCES / f"{repository}-{rev}"
+    if tree.is_dir():
+        return tree
+    SOURCES.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=SOURCES) as stage:
+        archive, unpacked = Path(stage) / "archive", Path(stage) / "tree"
+        sibling = port.parent / repository
+        held = subprocess.run(
+            ["git", "-C", str(sibling), "cat-file", "-e", f"{rev}^{{commit}}"],
+            capture_output=True,
+            check=False,
+        )
+        if held.returncode == 0:
+            subprocess.run(
+                ["git", "-C", str(sibling), "archive", "--format=tar", f"--output={archive}", rev],
+                check=True,
+            )
+        else:
+            url = f"https://codeload.github.com/ltr8-io/{repository}/tar.gz/{rev}"
+            with urllib.request.urlopen(url, timeout=60) as response:
+                archive.write_bytes(response.read())
+        unpacked.mkdir()
+        with tarfile.open(archive) as tar:
+            tar.extractall(unpacked, filter="data")
+        if held.returncode != 0:
+            # GitHub's tarball holds one directory, named for the repository and the commit.
+            (unpacked,) = unpacked.iterdir()
+        try:
+            unpacked.rename(tree)
+        except OSError:
+            if not tree.is_dir():
+                raise
+    return tree
+
+
+def maven_jar(group: str, artifact: str, version: str) -> Path:
+    """The jar of ``group:artifact:version`` from Maven Central, held to the SHA-1 Central keeps
+    beside it. It is kept under ``SOURCES``, and put there by a rename, as :func:`ltr8_source` keeps
+    a tree."""
+    jar = SOURCES / f"{artifact}-{version}.jar"
+    if jar.is_file():
+        return jar
+    url = f"{MAVEN_CENTRAL}/{group.replace('.', '/')}/{artifact}/{version}/{artifact}-{version}.jar"
+    with urllib.request.urlopen(url, timeout=60) as response:
+        data = response.read()
+    with urllib.request.urlopen(f"{url}.sha1", timeout=60) as response:
+        sha1 = response.read().decode("ascii").split()[0]
+    if hashlib.sha1(data).hexdigest() != sha1:
+        raise SystemExit(f"{url} does not match its SHA-1 {sha1}")
+    SOURCES.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=SOURCES, delete=False) as stage:
+        stage.write(data)
+    os.replace(stage.name, jar)
+    return jar
+
+
+GIT_DEPENDENCY = re.compile(
+    r"\s*[A-Za-z0-9._-]+\s*@\s*git\+https://github\.com/ltr8-io/([A-Za-z0-9._-]+?)(?:\.git)?"
+    r"@([0-9a-f]{7,40})\s*"
+)
+"""A dependency of the Python port on an ltr8 library by git, held to a commit."""
+
+
+RELEASED_DEPENDENCY = re.compile(r"\s*(ltr8-[a-z0-9-]+)\s*([<>=!~][<>=!~0-9., ]*)")
+"""A dependency of the Python port on an ltr8 library released on PyPI, by a version specifier."""
+
+CLAUSE = re.compile(r"\s*(==|!=|~=|<=|>=|<|>)\s*([0-9]+(?:\.[0-9]+)*)\s*")
+"""A clause of such a specifier, against a final release: no wildcard, and no pre-release."""
+
+
+def satisfies(version: tuple[int, ...], clauses: list[tuple[str, tuple[int, ...]]]) -> bool:
+    """Whether the final release ``version`` meets every clause, as PEP 440 compares releases: the
+    shorter padded with zeros."""
+    for op, bound in clauses:
+        width = max(len(version), len(bound))
+        v, b = version + (0,) * (width - len(version)), bound + (0,) * (width - len(bound))
+        met = {
+            "==": v == b,
+            "!=": v != b,
+            "<=": v <= b,
+            ">=": v >= b,
+            "<": v < b,
+            ">": v > b,
+            "~=": v >= b and v[: len(bound) - 1] == b[: len(bound) - 1],
+        }[op]
+        if not met:
+            return False
+    return True
+
+
+def pypi_library(name: str, specifier: str) -> Path:
+    """The newest final release of ``name`` on PyPI that ``specifier`` admits, and is not yanked:
+    its one pure-Python wheel, held to the SHA-256 PyPI keeps for it, unpacked under ``SOURCES``
+    by a rename, as :func:`ltr8_source` keeps a tree, to go on the path. A wheel that requires
+    another distribution is refused: an ltr8 library depends on nothing."""
+    clauses = []
+    for clause in specifier.split(","):
+        found = CLAUSE.fullmatch(clause)
+        if found is None or (found[1] == "~=" and "." not in found[2]):
+            raise SystemExit(f"the runners read no version specifier {specifier!r} of {name}")
+        clauses.append((found[1], tuple(map(int, found[2].split(".")))))
+    with urllib.request.urlopen(f"{PYPI}/{name}/json", timeout=60) as response:
+        releases = json.load(response)["releases"]
+    admitted = [
+        (tuple(map(int, version.split("."))), version)
+        for version, files in releases.items()
+        if re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", version)
+        and files
+        and not any(f.get("yanked") for f in files)
+        and satisfies(tuple(map(int, version.split("."))), clauses)
+    ]
+    if not admitted:
+        raise SystemExit(f"PyPI has no release of {name} that {specifier!r} admits")
+    version = max(admitted)[1]
+    tree = SOURCES / f"{name}-{version}-py3-none-any"
+    if tree.is_dir():
+        return tree
+    wheels = [
+        f
+        for f in releases[version]
+        if f["packagetype"] == "bdist_wheel" and f["filename"].endswith("-py3-none-any.whl")
+    ]
+    if len(wheels) != 1:
+        raise SystemExit(f"{name} {version} on PyPI has no one pure-Python wheel")
+    (wheel,) = wheels
+    with urllib.request.urlopen(wheel["url"], timeout=60) as response:
+        data = response.read()
+    if hashlib.sha256(data).hexdigest() != wheel["digests"]["sha256"]:
+        raise SystemExit(f"{wheel['url']} does not match its SHA-256")
+    SOURCES.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=SOURCES) as stage:
+        unpacked = Path(stage) / "tree"
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            archive.extractall(unpacked)
+        for metadata in unpacked.glob("*.dist-info/METADATA"):
+            for line in metadata.read_text().splitlines():
+                if line.startswith("Requires-Dist:") and "extra ==" not in line:
+                    raise SystemExit(f"{name} {version} requires another distribution: {line}")
+        try:
+            unpacked.rename(tree)
+        except OSError:
+            if not tree.is_dir():
+                raise
+    return tree
+
+
+def python_path() -> list[str]:
+    """What the Python port's ``pyproject.toml`` names, to go on the path beside the port's own:
+    each ltr8 library named by git, its ``src`` at the commit named there, the port's one pin, and
+    each released on PyPI, its newest release the specifier admits. A port whose ``src`` has no
+    ``pyproject.toml`` beside it is read by that of the port's sibling path, as the mutation check's
+    copies are."""
+    project = PYTHON_SRC.parent / "pyproject.toml"
+    if not project.is_file():
+        project = HUB.parent / "ltr8-iregex-python" / "pyproject.toml"
+    if not project.is_file():
+        return []
+    dependencies = tomllib.loads(project.read_text())["project"].get("dependencies", [])
+    path = []
+    for dependency in dependencies:
+        if found := GIT_DEPENDENCY.fullmatch(dependency):
+            path.append(str(ltr8_source(*found.groups(), PYTHON_SRC.parent) / "src"))
+        elif found := RELEASED_DEPENDENCY.fullmatch(dependency):
+            path.append(str(pypi_library(*found.groups())))
+        else:
+            raise SystemExit(
+                f"{project}: the runners read no dependency but an ltr8 one, by git at a commit or"
+                f" released on PyPI: {dependency!r}"
+            )
+    return path
+
 
 PORTS = ("python", "typescript", "java", "rust", "go")
 
@@ -97,20 +295,20 @@ LONGEST = 8192
 """The greatest ``max_length`` a caller may name."""
 
 
-def utf8_length(cps: list[int]) -> int:
-    """The length of a text in bytes of UTF-8, a lone surrogate counting three: what a limit on a
+def length(cps: list[int]) -> int:
+    """The length of a text in code points, a lone surrogate counting one: what a limit on a
     pattern's length counts (``cases/README.md``, The length of a pattern)."""
-    return sum(1 if c < 0x80 else 2 if c < 0x800 else 3 if c < 0x10000 else 4 for c in cps)
+    return len(cps)
 
 
 def raised(cps: list[int]) -> dict | None:
     """The options under which every port reads a pattern whatever its length: none for one the
     default admits, else the greatest ``max_length``. A pattern past that is refused by
     every port, so a corpus that means to ask anything else of it is at fault."""
-    length = utf8_length(cps)
-    if length > LONGEST:
-        raise ValueError(f"a pattern of {length} bytes is past {LONGEST}, and no port reads it")
-    return {"max_length": LONGEST} if length > DEFAULT_MAX_LENGTH else None
+    n = length(cps)
+    if n > LONGEST:
+        raise ValueError(f"a pattern of {n} code points is past {LONGEST}, and no port reads it")
+    return {"max_length": LONGEST} if n > DEFAULT_MAX_LENGTH else None
 
 
 def is_high(c: int) -> bool:

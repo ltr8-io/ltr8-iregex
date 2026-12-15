@@ -57,6 +57,11 @@ them.
   and the reading is quoted in the issue. Never by which port is older, or published, or in the
   majority. Where the RFC leaves a choice to an implementation, the conformance suite states the
   project's. The suite and the harness find a disagreement; they do not say who is wrong.
+- **A refusal holds nothing of the pattern** (ltr8-io/ltr8-io-standards#64): no message,
+  description, field, accessor or cause holds a character of it or a value made from it, so a
+  refusal is safe to log. A description names the kind of fault; the message adds the position, or
+  a length refusal's the limit (`conformance/cases/README.md`, The tools). A caller that shows the
+  pattern quotes it itself, with ltr8-unicode-units' quotation.
 - **A difference is deliberate only when it is written down**: an entry of `docs/differences.md`,
   and, where it changes an answer the harness compares, an allowance in `compare.ALLOWANCES`
   (`conformance/differential/compare.py`) under the entry's name. Both in one change.
