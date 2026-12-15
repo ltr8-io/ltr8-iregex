@@ -251,10 +251,10 @@ who needs two hosts to agree passes both the same source.
   each, where the character counts one.
 - **A string that is no UTF-8.** A Go string is any bytes. In the Go port an input that is no UTF-8
   matches nothing, and a pattern that is none is a syntax error at the first maximal subpart of bytes
-  that are none, each such subpart one code point, its description `pattern is not valid UTF-8`,
-  each such byte shown in the message as `\xNN` (`conformance/cases/README.md`, A string that is no
-  UTF-8). The Rust answers such an input alike, in `matches_bytes`, and no pattern can be one, since
-  its `parse` takes a `&str`. No other port can be given such a byte.
+  that are none, each such subpart one code point, its description `pattern is not valid UTF-8`
+  (`conformance/cases/README.md`, A string that is no UTF-8). The Rust answers such an input alike,
+  in `matches_bytes`, and no pattern can be one, since its `parse` takes a `&str`. No other port can
+  be given such a byte.
 - **A caller's error.** The Java refuses a `null` argument with a `NullPointerException` naming the
   argument. The Python refuses a pattern or an input that is not a `str`, a source that cannot be
   called, and a length that is not an `int`, with a `TypeError`. The TypeScript checks no argument's
