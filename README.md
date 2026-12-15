@@ -69,7 +69,7 @@ The conformance suite is kept here, under [`conformance/`](conformance/). Its ca
 every port must answer as stated: whether each pattern is refused, at which position and with which
 description and message, and which inputs it matches. They define conformance: a port at project
 version `X.Y.Z` passes every case as this repository holds them at the tag `vX.Y.Z`. Their
-[README](conformance/cases/README.md) says how a port reads and judges them. There are 16,515 cases:
+[README](conformance/cases/README.md) says how a port reads and judges them. There are 16,605 cases:
 written from the ports' tests and RFC 9485, drawn from the differential generator, and converted
 from the samples of [Quamina](https://github.com/timbray/quamina), another implementation of
 I-Regexp.
@@ -80,6 +80,12 @@ Rust port at commit `f8be7cf` and the Go port at commit `38c7631`. A string of R
 no lone surrogate, so those two skip the cases that have one, as the suite lets such a port do:
 3,317 of the 16,515. [`conformance/tools/run_ports.py`](conformance/tools/run_ports.py) runs every
 case against every port from here.
+
+A refusal's message quotes the pattern: at most 40 code points of it, about the position refused,
+each control and invisible character escaped, a backslash written as itself but before a `u`. The
+library quotes only the pattern, which is never secret, and a regular expression's refusal is of use
+only with the text about it. RFC 9485 has no `\u` escape, so a pattern's escapes read as written,
+and every `\u` of a message is the quotation's own.
 
 The suite also holds a differential harness,
 [`conformance/differential/`](conformance/differential/), which generates a corpus of patterns and

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -27,33 +28,72 @@ from suite import CASES, UNBUILT, dump_family, load_stable, text
 
 # The rules the suite states, as functions.
 
-SHOWN = (
-    set(range(0x20))
-    | set(range(0x7F, 0xA0))
-    | {0x2028, 0x2029, 0x061C, 0x200E, 0x200F}
-    | set(range(0x202A, 0x202F))
-    | set(range(0x2066, 0x206A))
-    | set(range(0xD800, 0xE000))
-)
-"""The code points a description or a message shows as ``\\uXXXX``."""
+INVISIBLE = [
+    (0x00AD, 0x00AD), (0x034F, 0x034F), (0x0600, 0x0605), (0x061C, 0x061C), (0x06DD, 0x06DD),
+    (0x070F, 0x070F), (0x0890, 0x0891), (0x08E2, 0x08E2), (0x115F, 0x1160), (0x17B4, 0x17B5),
+    (0x180B, 0x180F), (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164),
+    (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF), (0xFFA0, 0xFFA0), (0xFFF0, 0xFFFB), (0x110BD, 0x110BD),
+    (0x110CD, 0x110CD), (0x13430, 0x1343F), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
+]  # fmt: skip
+"""The invisible characters ltr8-unicode-units' quotation escapes, frozen: every format character
+and every other default ignorable code point of Unicode 16.0 to 18.0, and the ranges Unicode keeps
+for those it has yet to assign."""
+
+BOUND = 40
+"""The code points of the pattern a message quotes at most."""
+
+
+def escaped(cp: int) -> bool:
+    """Whether ltr8-unicode-units' quotation writes ``cp`` as an escape: a control, ``"``, ``\\``,
+    a line or paragraph separator, a surrogate, or an invisible character."""
+    return (
+        cp < 0x20
+        or 0x7F <= cp <= 0x9F
+        or cp in (0x22, 0x5C, 0x2028, 0x2029)
+        or 0xD800 <= cp <= 0xDFFF
+        or any(a <= cp <= b for a, b in INVISIBLE)
+    )
 
 
 def show(s: str) -> str:
-    return "".join(f"\\u{ord(c):04X}" if ord(c) in SHOWN else c for c in s)
+    """``s`` as ltr8-unicode-units' quotation writes it, with no quotes and no bound: each escaped
+    code point as ``\\uXXXX``, or ``\\u{XXXXX}`` beyond the Basic Multilingual Plane, in
+    upper-case hexadecimal digits."""
+    return "".join(
+        (f"\\u{ord(c):04X}" if ord(c) <= 0xFFFF else f"\\u{{{ord(c):X}}}") if escaped(ord(c)) else c
+        for c in s
+    )
+
+
+def backslashes(quoted: str) -> str:
+    """``quoted`` with each ``\\u005C`` written as the backslash it escapes, but where a ``u``
+    follows: an I-Regexp has no ``\\u`` escape, so a ``\\u`` in a message is the quotation's own."""
+    return re.sub(r"\\u005C(?!u)", lambda _: "\\", quoted)
+
+
+def piece(s: str) -> str:
+    """A piece of the pattern a description quotes between single quotes, written as the quotation
+    writes it."""
+    return backslashes(show(s))
+
+
+def quote(s: str) -> str:
+    """ltr8-unicode-units' quotation of ``s``, its backslashes as ``backslashes`` writes them: in
+    double quotes, its first 40 code points shown, and ``...`` before the closing quote where more
+    follow."""
+    return backslashes('"' + show(s[:BOUND]) + ("..." if len(s) > BOUND else "") + '"')
 
 
 def message(description: str, pattern: str, position: int) -> str:
-    """A refusal's message: the description, the position and the pattern, a pattern longer than
-    64 code points shown as the 64 about the position with each cut end marked."""
-    if len(pattern) <= 64:
-        shown = show(pattern)
-    else:
-        start = max(0, min(position - 32, len(pattern) - 64))
-        stop = start + 64
-        head = "..." if start > 0 else ""
-        tail = "..." if stop < len(pattern) else ""
-        shown = head + show(pattern[start:stop]) + tail
-    return f'{description} (at position {position} in "{shown}")'
+    """A refusal's message: the description, the position, and the quotation of the pattern from
+    the window's start, which the quotation cuts at 40 code points; ``...`` after the opening quote
+    where the window starts after the pattern's."""
+    start = max(0, min(position - BOUND // 2, len(pattern) - BOUND))
+    quoted = quote(pattern[start:])
+    if start > 0:
+        quoted = '"...' + quoted[1:]
+    return f"{description} (at position {position} in {quoted})"
 
 
 def length_description(constraint: str, limit: int) -> str:
@@ -63,10 +103,9 @@ def length_description(constraint: str, limit: int) -> str:
 
 
 def length_message(constraint: str, limit: int, pattern: str) -> str:
-    """The message of a refusal for a length: the description and the pattern, one longer than 64
-    code points shown as its first 64 and a mark. It has no position."""
-    shown = show(pattern[:64]) + ("..." if len(pattern) > 64 else "")
-    return f'{length_description(constraint, limit)} (in "{shown}")'
+    """The message of a refusal for a length: the description and the quotation of the pattern from
+    its start. It has no position."""
+    return f"{length_description(constraint, limit)} (in {quote(pattern)})"
 
 
 def in_category(name: str, leaf: str) -> bool:
@@ -90,24 +129,24 @@ EXPANDS = "pattern expands to too many states to compile"
 
 
 def unexpected(c: str) -> str:
-    return f"unexpected '{show(c)}' where an atom was expected"
+    return f"unexpected '{piece(c)}' where an atom was expected"
 
 
 def bad_escape(c: str) -> str:
-    return f"'\\{show(c)}' is not a valid I-Regexp escape"
+    return f"'{piece(chr(92) + c)}' is not a valid I-Regexp escape"
 
 
 def bad_category(letter: str, name: str) -> str:
     shown = name[:16] + "..." if len(name) > 16 else name
-    return f"'\\{letter}{{{show(shown)}}}' is not a valid I-Regexp Unicode category"
+    return f"'\\{letter}{{{piece(shown)}}}' is not a valid I-Regexp Unicode category"
 
 
 def not_in_class(c: str) -> str:
-    return f"'{show(c)}' is not valid inside a character class"
+    return f"'{piece(c)}' is not valid inside a character class"
 
 
 def out_of_order_range(low: str, high: str) -> str:
-    return f"character range '{show(low)}-{show(high)}' is out of order"
+    return f"character range '{piece(low)}-{piece(high)}' is out of order"
 
 
 def out_of_order_quantifier(low: int, high: int) -> str:
@@ -447,8 +486,8 @@ def refusals() -> Family:
     for pattern, description, at in messages:
         f.ref("messages", pattern, description, at)
     # Each code point that can end or forge a line of a log, then each with the Bidi_Control
-    # property, then those beside the bidirectional controls, which are shown as they are: in the
-    # pattern and in the description alike (the ports' tables).
+    # property, then those beside the bidirectional controls, each shown as the quotation shows it:
+    # in the pattern and in the description alike (the ports' tables).
     breakers = [0x00, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x1B, 0x1F, 0x7F, 0x80, 0x85, 0x9F, 0x2028,
                 0x2029]  # fmt: skip
     bidi = [0x061C, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068,
@@ -470,7 +509,7 @@ def refusals() -> Family:
     for cp in [0x20, 0x7E, 0xA0, 0x2027, 0x202A - 1, 0x2030, 0xD7FF, 0xE000]:
         c = chr(cp)
         f.ref("not-shown", f"{c}\\{c}", bad_escape(c), 1)
-    # The ports' long patterns: a pattern longer than 64 code points is shown as the 64 about the
+    # The ports' long patterns: a pattern longer than 40 code points is shown as the 40 about the
     # position, a cut end marked. The ports' 1,000,000 code points before the escape are as many as
     # a pattern may hold, which the message shows alike, and 100,000 of them are past that.
     long_patterns = [
@@ -485,7 +524,7 @@ def refusals() -> Family:
     f.past("long", "a" * 100_000 + "\\d")
     f.ref("long", "x" * 70 + "a{200000}", EXPANDS, 71)
     f.ref("long", "a" * (LONGEST - 2) + "\\d", bad_escape("d"), LONGEST - 2)
-    # Lengths about 64 and positions about the excerpt's centre and ends.
+    # Lengths about 64, and positions about the centre and the ends of an excerpt of 64.
     filler = "abcdefghijklmnopqrstuvwxyz0123456789"
     for length in [63, 64, 65, 66, 96, 97, 128]:
         for at in sorted({0, 1, 31, 32, 33, length // 2, length - 34, length - 33, length - 32,
@@ -500,6 +539,30 @@ def refusals() -> Family:
     f.ref("excerpt-shown", SMILE * 40 + "\\d" + "\udfff" * 40, bad_escape("d"), 40)
     f.ref("excerpt-shown", "\u202e" * 31 + "a" * 9 + "\\d" + "\u0085" * 40, bad_escape("d"), 40)
     f.ref("excerpt-shown", "a" * 40 + "\\" + "\u0000" + "b" * 40, bad_escape("\u0000"), 40)
+    # Lengths about 40, the most a message quotes, and positions about the window's centre and ends.
+    for length in [39, 40, 41, 42, 60, 61, 80]:
+        for at in sorted({0, 1, 19, 20, 21, length // 2, length - 22, length - 21, length - 20,
+                          length - 3, length - 2}):  # fmt: skip
+            if at >= 0:
+                body = (filler * 3)[: length - 2]
+                f.ref("window", body[:at] + "\\d" + body[at:], bad_escape("d"), at)
+    # The code points the quotation escapes besides controls, separators and surrogates: ``"`` and
+    # ``\\``, and invisible characters, the Hangul fillers among them, and one past the Basic
+    # Multilingual Plane; then code points beside them, shown as they are.
+    for cp in [0x22, 0x00AD, 0x115F, 0x200B, 0x2060, 0x3164, 0xFEFF, 0xFFA0, 0x1D173, 0xE0001]:
+        c = chr(cp)
+        f.ref("quoted", f"{c}\\{c}", bad_escape(c), 1)
+    f.ref("quoted", "\\\\[a-\\\\]", out_of_order_range("a", "\\"), 3)
+    # A backslash is written as itself, but before a u, where it is the quotation's escape: an
+    # I-Regexp has no \u, so every \u of a message is an escape. Then a u the quotation cuts off,
+    # and a backslash before a u in a category's name.
+    f.ref("quoted", "\\u0041", bad_escape("u"), 0)
+    f.ref("quoted", "\\\\u\\d", bad_escape("d"), 3)
+    f.ref("quoted", "\\d" + "a" * 37 + "\\u", bad_escape("d"), 0)
+    f.ref("quoted", "\\p{a\\ub}", bad_category("p", "a\\ub"), 0)
+    for cp in [0x00AC, 0x00AE, 0x200A, 0x3163, 0xFFA1, 0x1D172, 0xE1000]:
+        c = chr(cp)
+        f.ref("quoted", f"{c}\\{c}", bad_escape(c), 1)
     # Each atom that cannot begin a piece, at the start, after a bar, after an open group and after
     # a piece already quantified.
     for c in ["*", "+", "?", "{", "}", "]"]:
@@ -1080,8 +1143,8 @@ def lengths() -> Family:
     f.length("beyond-ascii", SMILE * (default + 1), "MAX_LENGTH", {})
     f.length("beyond-ascii", SMILE * 2, "MIN_LENGTH", {"min_length": 9})
     f.acc("beyond-ascii", SMILE * 9, [SMILE * 9], [SMILE], options={"min_length": 9})
-    # The message shows 64 code points at most, from the pattern's start, escaped as every message
-    # shows them.
+    # The message quotes 40 code points at most, from the pattern's start, escaped as every message
+    # quotes them.
     for n in [63, 64, 65, 99]:
         f.length("message", "a" * (n - 1) + "b", "MIN_LENGTH", {"min_length": 100})
     starts = [
@@ -1094,6 +1157,9 @@ def lengths() -> Family:
         "b" * 63 + "\u0000",
     ]
     for start in starts:
+        pattern = start + "a" * (default + 1 - len(start))
+        f.length("message", pattern, "MAX_LENGTH", {})
+    for start in [SMILE * 40 + "a", "b" * 39 + "\u0000", "\u00ad\ufeff"]:
         pattern = start + "a" * (default + 1 - len(start))
         f.length("message", pattern, "MAX_LENGTH", {})
     # Options that admit no pattern, or that state no length the library reads.

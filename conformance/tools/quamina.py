@@ -1,7 +1,7 @@
 """Writes ``cases/quamina.json``: the sample patterns of Quamina, at one pinned commit, as cases.
 
 usage: quamina.py [--check] [--fetch | --source DIR] [--out DIR] [--jobs N]
-                  [--python PY] [--node NODE] [--jdk DIR]
+                  [--python PY] [--node NODE] [--jdk DIR] [--ports PORT,...]
 
 Quamina (https://github.com/timbray/quamina) is a Go implementation of I-Regexp. Its file
 ``regexp_samples_test.go`` holds samples drawn from Michael Kay's regex-syntax tests of the XSLT
@@ -31,7 +31,8 @@ dropped. Each drop is named and counted on the standard error.
 
 ``--check`` writes nothing and exits 1 if the family differs from what this would write. Given no
 source, it reads the family alone and holds every verdict on the empty string in it, and every
-correction, to the independent answer; that needs neither Quamina's files nor a port.
+correction, to the independent answer; that needs neither Quamina's files nor a port. ``--ports``
+names the ports that answer, the Java, the TypeScript and the Python by default.
 """
 
 from __future__ import annotations
@@ -55,10 +56,12 @@ from run import java_classes, jdk_tool, typescript_library
 from suite import (
     CASES,
     HERE,
+    PORTS,
     code_points,
     dump_family,
     has_category_escape,
     load_stable,
+    ports,
     stable_lookup,
     text,
 )
@@ -485,14 +488,16 @@ def answer(cases: list[dict], work: Path, args) -> dict[str, list[dict]]:
             out.write(json.dumps(line, separators=(",", ":")) + "\n")
     jdk = args.jdk or (Path(os.environ["JAVA_HOME"]) if os.environ.get("JAVA_HOME") else None)
     runners = {
-        "python": python_runner(args.python),
-        "typescript": typescript_runner(args.node, typescript_library(work, False)),
-        "java": java_runner(jdk_tool(jdk, "java"), java_classes(work, jdk_tool(jdk, "javac"))),
+        "python": lambda: python_runner(args.python),
+        "typescript": lambda: typescript_runner(args.node, typescript_library(work, False)),
+        "java": lambda: java_runner(
+            jdk_tool(jdk, "java"), java_classes(work, jdk_tool(jdk, "javac"))
+        ),
     }
     answers = {}
-    for port, runner in runners.items():
+    for port in args.ports:
         result = work / f"quamina.{port}.jsonl"
-        run_sharded(runner, corpus, result, args.jobs)
+        run_sharded(runners[port](), corpus, result, args.jobs)
         with result.open() as f:
             by_id = {r["id"]: r for r in map(json.loads, f)}
         answers[port] = [by_id.get(i) for i in range(len(cases))]
@@ -545,6 +550,7 @@ def main() -> None:
     parser.add_argument("--python", default="python3")
     parser.add_argument("--node", default="node")
     parser.add_argument("--jdk", type=Path)
+    parser.add_argument("--ports", type=ports, default=list(PORTS))
     args = parser.parse_args()
     path = CASES / f"{FAMILY}.json"
     corrections = load_corrections()

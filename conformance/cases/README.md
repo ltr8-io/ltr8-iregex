@@ -199,9 +199,9 @@ constraint error, which is neither a subclass nor a superclass of the syntax err
 - `description`: `pattern is shorter than the minimum length of N in code points`, or `pattern is
   longer than the maximum length of N in code points`, where `N` is the option's value, or its
   default, in decimal digits with no separator;
-- `message`: the description, then ` (in "`, the pattern as shown, and `")`. The pattern is shown as
-  in a syntax error's message, but from its start: whole when it is at most 64 code points long, and
-  otherwise its first 64 and `...` (The tools, below);
+- `message`: the description, then ` (in `, the pattern quoted, and `)`. The pattern is quoted as in
+  a syntax error's message, but from its start: whole when it is at most 40 code points long, and
+  otherwise its first 40 and `...` before the closing quote (The tools, below);
 - the pattern, exactly as passed.
 
 It has no position, since no character is at fault.
@@ -476,19 +476,19 @@ runs.
 | [`code-points`](code-points.json) | 48 | Supplementary characters, `.` and line terminators, lone surrogates |
 | [`corpus`](corpus.json) | 13,524 | The differential generator's families, frozen with the answers every port gives |
 | [`grammar`](grammar.json) | 154 | Each production of RFC 9485 section 3, accepted, with inputs |
-| [`lengths`](lengths.json) | 204 | The least and the greatest length of a pattern, at each edge and one past it, and the options that make no parser |
+| [`lengths`](lengths.json) | 207 | The least and the greatest length of a pattern, at each edge and one past it, and the options that make no parser |
 | [`limits`](limits.json) | 465 | 200,000 instructions, at each instruction of each construct, and groups nested 1,000 deep, at each and one past |
 | [`quantifiers`](quantifiers.json) | 92 | Every quantifier form, leading zeros, the ceiling 2,147,483,647, runs |
 | [`quamina`](quamina.json) | 997 | Quamina's sample patterns, from Michael Kay's XSLT regex-syntax tests, at a pinned commit |
-| [`refusals`](refusals.json) | 398 | Every description, in each place, with its position and exact message |
-| Total | 16,515 | |
+| [`refusals`](refusals.json) | 485 | Every description, in each place, with its position and exact message |
+| Total | 16,605 | |
 
 The hand-made families are written by `../tools/write_cases.py` from tables in it: the ports'
 tests, carried pattern by pattern and verdict by verdict, and cases written from RFC 9485 and from
 what the ports document. Every expectation there is stated by hand or computed from a rule this
 README states (the shared source, a category's members, a pattern's size, a refusal's message),
-never taken from a port. Of their 1,994 cases, 487 carry the tables of the ports' tests and READMEs;
-the other 1,507 are written for the suite.
+never taken from a port. Of their 2,084 cases, 487 carry the tables of the ports' tests and READMEs;
+the other 1,597 are written for the suite.
 
 A case whose pattern is longer than 1,024 code points, and which asks something other than the
 limit, states a `max_length` of 8,192, the upper bound. A pattern longer than that, which a port's
@@ -500,10 +500,12 @@ tests may have held before there was a limit, is here as one its length refuses.
   separators among them; each `SingleCharEsc`, alone and in a class.
 - **refusals.** The ports' table of refusals and their list of constructs outside the subset, each
   with its description, position and message; category names of every length about the 16 code
-  points a description quotes; the ports' table of messages; each code point a message shows as
-  `\uXXXX` (controls, U+2028, U+2029, the bidirectional controls, lone surrogates) and those beside
-  them, shown as they are; patterns about 64 code points long refused at each place, the excerpt's
-  centre and ends; every description in more than one place; which refusal comes first where a
+  points a description quotes; the ports' table of messages; each code point a message escapes
+  (controls, U+2028, U+2029, `"`, lone surrogates, the invisible characters, beyond the first plane
+  among them) and those beside them, shown as they are; a backslash before a `u` and before anything
+  else, in a pattern, in a description and where the quotation cuts the `u` off; patterns about 40
+  code points long refused at each place, the window's centre and ends; every description in more
+  than one place; which refusal comes first where a
   pattern holds two, the expansion limit being judged once the whole pattern has parsed, a range
   that ends in a category escape, and bounds out of order or too large with the quantifier cut
   short.
@@ -644,16 +646,32 @@ python3 conformance/tools/mutants.py       # the suite against the harness's mut
 - `mutants.py` runs the suite on each mutant of the Python port that
   `../differential/mutation_check.py` makes.
 
-A syntax error's message is the description, then ` (at position `, the position in decimal,
-` in "`, the pattern as shown, and `")`. The pattern is shown whole when it is at most 64 code
-points long, and otherwise as the 64 code points from `max(0, min(position - 32, length - 64))`,
-with `...` before them when they do not begin the pattern and `...` after them when they do not end
-it. Each shown code point that is a control character (U+0000 to U+001F, U+007F to U+009F), U+2028,
-U+2029, a bidirectional control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) or a
-lone surrogate is written `\uXXXX`, in four upper-case hexadecimal digits; the same holds of a
-pattern's characters a description quotes. A constraint error's message is made as "The length of a
-pattern" says, the pattern shown in the same way. A reader compares messages and needs none of this;
-the checker holds every case's message to it.
+A syntax error's message is the description, then ` (at position `, the position in decimal, ` in `,
+the pattern quoted, and `)`. The pattern is quoted as ltr8-unicode-units quotes a text, with one
+change for a backslash:
+
+- It is in double quotes. Of a pattern longer than 40 code points, the quotation holds the 40 from
+  `max(0, min(position - 20, length - 40))`, so that the position sits near the middle, with `...`
+  after the opening quote when they do not begin the pattern and `...` before the closing quote
+  when they do not end it.
+- Each quoted code point that is a control character (U+0000 to U+001F, U+007F to U+009F), U+2028,
+  U+2029, `"`, a lone surrogate or an invisible character is written `\uXXXX`, in four upper-case
+  hexadecimal digits, or `\u{XXXXX}` beyond the Basic Multilingual Plane. The invisible characters
+  are ltr8-unicode-units' list, which `write_cases.py`'s `INVISIBLE` copies: every format character
+  and default ignorable code point, the bidirectional controls among them.
+- A backslash is written as itself, and as `\u005C` only where the next character of the quotation
+  is a `u`.
+- The pieces of a pattern a description quotes between single quotes are written the same way, the
+  backslash of an escape included: `'\d'`, but `'\u005Cu'`.
+
+A constraint error's message is made as "The length of a pattern" says, its pattern quoted the same
+way from its start.
+
+The library quotes only the pattern, which is never secret, and a refusal of a regular expression
+is of use only with the text about it, so the window is about the position. RFC 9485 has no `\u`
+escape, so every escape of a pattern reads as written, and every `\u` of a message is the
+quotation's own; the controls are still escaped, so a message is safe to log. A reader compares
+messages and needs none of this; the checker holds every case's message to it.
 
 ## The result
 

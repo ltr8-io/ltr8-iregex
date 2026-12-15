@@ -57,6 +57,11 @@ them.
   and the reading is quoted in the issue. Never by which port is older, or published, or in the
   majority. Where the RFC leaves a choice to an implementation, the conformance suite states the
   project's. The suite and the harness find a disagreement; they do not say who is wrong.
+- **A refusal's message quotes the pattern by ltr8-unicode-units' quotation, with a backslash
+  written as itself but before a `u`**, and at most 40 code points about the position
+  (`conformance/cases/README.md`, The tools). The pattern is never secret, and a regex refusal is
+  of use only with the text about it; RFC 9485 has no `\u` escape, so every `\u` of a message is
+  the quotation's own, and controls are still escaped, so a message is safe to log.
 - **A difference is deliberate only when it is written down**: an entry of `docs/differences.md`,
   and, where it changes an answer the harness compares, an allowance in `compare.ALLOWANCES`
   (`conformance/differential/compare.py`) under the entry's name. Both in one change.

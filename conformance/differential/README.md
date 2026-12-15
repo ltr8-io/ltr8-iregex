@@ -73,8 +73,9 @@ Each family, with its size in the full corpus and what it aims at:
   as `(a{199999})?`. The crossing falls in the atom or at the quantifier.
 - **nesting** (659): groups nested 998 to 1,002 deep, with varied prefixes, unclosed and
   overclosed.
-- **excerpt** (5,024): patterns longer than 64 code points refused at the start, middle and end,
-  with astral characters, controls, lone surrogates and escapable characters near the cut.
+- **excerpt** (5,024): patterns of 60 to 200 code points, longer than the 40 a message quotes,
+  refused at the start, middle and end, with astral characters, controls, lone surrogates and
+  escapable characters near the cut.
 - **bitset** (313): programs on both sides of the bit-set and thread-list boundaries. 31 to 33
   and 255 to 257 stopping instructions, 1,023 to 1,025 instructions, inputs up to 600 characters.
 - **shortcut-parse** (9,590): pairs of characters in 13 templates, and hand-picked edge cases.
