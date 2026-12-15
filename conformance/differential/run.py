@@ -131,8 +131,15 @@ def java_classes(out: Path, javac: str) -> tuple[Path, list[str]]:
         found = sorted(str(p) for p in units.glob("*.java"))
         pin = (JAVA / "UNITS_PIN").read_text().strip()
         fetched = JAVA / ".units" / "PIN"
-        if not found or not fetched.is_file() or fetched.read_text().strip() != pin:
-            raise SystemExit(f"no Java sources at {pin} in {units}: run scripts/fetch-units.sh")
+        held = fetched.read_text().strip() if fetched.is_file() else None
+        if held is None:
+            raise SystemExit(f"no {fetched}: run scripts/fetch-units.sh")
+        if held != pin:
+            raise SystemExit(
+                f"{fetched} names {held}, not UNITS_PIN's {pin}: run scripts/fetch-units.sh"
+            )
+        if not found:
+            raise SystemExit(f"no Java sources in {units}: run scripts/fetch-units.sh")
         sources += found
         origins.append(git_origin(UNITS_JAVA, pin))
     elif named := JAVA_UNITS.search(gradle := (JAVA / "build.gradle.kts").read_text()):
