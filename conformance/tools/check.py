@@ -10,8 +10,9 @@ lays a file out, one case a line, its keys in the README's order and its escapes
 writes them; that every key is known and every value of its kind; that each file's family is its
 name and each id is of the form ``FAMILY.NAME`` of that family; that ids are unique across the
 suite; that a text value is an array exactly when it holds a lone
-surrogate, and never a high surrogate directly before a low one; that each message is what the
-README's rule makes of its description, pattern and position; that a case is refused for a length
+surrogate, and never a high surrogate directly before a low one; that each description is one of
+the README's and each message what the README's rule makes of its description and position, so that
+neither holds anything of the pattern; that a case is refused for a length
 exactly where the README's rule refuses it, its length counted in code points, with the rule's
 description and message; that a case judged by a port's
 default source depends on no code point outside the stable set (``stable-categories.json``); that
@@ -167,8 +168,8 @@ def check_case(case, family: str, stable_category, faults: list[str]) -> None:
         if type(pos) is not int or not 0 <= pos < len(pattern):
             faults.append(f"{where}: the position is no index into the pattern")
             return
-        if any(is_surrogate(ord(c)) for c in d + msg):
-            faults.append(f"{where}: a description or message holding a lone surrogate")
+        if d not in write_cases.DESCRIPTIONS:
+            faults.append(f"{where}: the description is none of the README's: {d!r}")
         expected = write_cases.message(d, "".join(map(chr, pattern)), pos)
         if msg != expected:
             faults.append(f"{where}: the message is not the rule's: {expected!r}")

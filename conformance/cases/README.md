@@ -134,9 +134,8 @@ bytes is an ordinary code point.
   whatever else in it is no I-Regexp. Its description is `pattern is not valid UTF-8`, and its
   position counts the code points before that subpart. The pattern's length is judged first, as
   every pattern's is, in code points, each maximal subpart one.
-- **A message** shows each such byte as `\xNN`, in two upper-case hexadecimal digits, and counts
-  each maximal subpart as one code point where it cuts a long pattern. The bytes `61 C3 A9 FF 28`
-  are refused with `pattern is not valid UTF-8 (at position 2 in "aé\xFF(")`.
+- **A message** holds nothing of the pattern, as every message does (The tools): the bytes
+  `61 C3 A9 FF 28` are refused with `pattern is not valid UTF-8 (at position 2)`.
 
 A lone surrogate has no UTF-8, so the reader of a port whose strings are UTF-8 skips each case that
 holds an array.
@@ -199,10 +198,7 @@ constraint error, which is neither a subclass nor a superclass of the syntax err
 - `description`: `pattern is shorter than the minimum length of N in code points`, or `pattern is
   longer than the maximum length of N in code points`, where `N` is the option's value, or its
   default, in decimal digits with no separator;
-- `message`: the description, then ` (in `, the pattern quoted, and `)`. The pattern is quoted as in
-  a syntax error's message, but from its start: whole when it is at most 40 code points long, and
-  otherwise its first 40 and `...` before the closing quote (The tools, below);
-- the pattern, exactly as passed.
+- `message`: the description alone, which holds nothing of the pattern (The tools, below).
 
 It has no position, since no character is at fault.
 
@@ -284,9 +280,10 @@ places leave a choice of what comes first, and are settled so:
 
 - **The end of a range is a character.** A category escape there is refused as an escape, at its
   backslash, whatever follows its letter: `[a-\p{L}]` is refused at 3 with
-  `'\p' is not a valid I-Regexp escape`.
+  `invalid I-Regexp escape`.
 - **A quantifier's bounds are compared as soon as the second is read**, before its `}`: `a{4,0` is
-  refused at 1 with `quantifier {4,0} is out of order`, and `a{4,4` with `expected '}'`.
+  refused at 1 with `quantifier bounds are out of order`, and `a{4,4` with `expected a closing
+  brace`.
 - **A quantity past 2,147,483,647 is refused at once**, before anything after it is read:
   `a{2147483648,0` and `a{1,2147483648x}` are refused with `quantifier is too large`. Leading zeros
   do not count. The position is 1, the quantifier's, as in every refusal of one.
@@ -499,12 +496,11 @@ tests may have held before there was a limit, is here as one its length refuses.
   ranges, alone and in a class; characters that are ordinary outside a class, controls and
   separators among them; each `SingleCharEsc`, alone and in a class.
 - **refusals.** The ports' table of refusals and their list of constructs outside the subset, each
-  with its description, position and message; category names of every length about the 16 code
-  points a description quotes; the ports' table of messages; each code point a message escapes
-  (controls, U+2028, U+2029, `"`, lone surrogates, the invisible characters, beyond the first plane
-  among them) and those beside them, shown as they are; a backslash before a `u` and before anything
-  else, in a pattern, in a description and where the quotation cuts the `u` off; patterns about 40
-  code points long refused at each place, the window's centre and ends; every description in more
+  with its description, position and message; category names of every length; the ports' table of
+  messages; patterns holding code points that could break, forge, hide in or reorder a line of a
+  log (controls, U+2028, U+2029, `"`, lone surrogates, the invisible characters, beyond the first
+  plane among them) and those beside them, and backslashes before a `u` and before anything else,
+  none of which a message holds; long patterns refused at each place; every description in more
   than one place; which refusal comes first where a
   pattern holds two, the expansion limit being judged once the whole pattern has parsed, a range
   that ends in a category escape, and bounds out of order or too large with the quantifier cut
@@ -531,10 +527,10 @@ tests may have held before there was a limit, is here as one its length refuses.
   `max_length` set higher, to 8,192, and lower, to 1; at each edge of a `min_length`, alone and
   equal to the `max_length`; the empty pattern; a pattern wrong in another way too, at a limit and
   one past it, in the grammar, in its nesting and in its expansion; an option beside the shared
-  source; what a message shows of a pattern; options that make no parser. Beyond ASCII, characters
-  of two, three and four bytes of UTF-8, each one code point, at each edge of the default, of 8,192
-  and of limits set lower, one past it, and across it; the first and the last code point of each
-  width; lone surrogates, one each.
+  source; that a message holds nothing of a pattern; options that make no parser. Beyond ASCII,
+  characters of two, three and four bytes of UTF-8, each one code point, at each edge of the
+  default, of 8,192 and of limits set lower, one past it, and across it; the first and the last code
+  point of each width; lone surrogates, one each.
 - **categories-shared.** Each of the 36 names, as `\p` and `\P`, alone, in a class, negated in a
   class and beside a literal, against two code points of each two-letter category, one of them above
   U+4234D; two escapes in one class, negated or not; a category beside an astral range.
@@ -646,36 +642,22 @@ python3 conformance/tools/mutants.py       # the suite against the harness's mut
 - `mutants.py` runs the suite on each mutant of the Python port that
   `../differential/mutation_check.py` makes.
 
-A syntax error's message is the description, then ` (at position `, the position in decimal, ` in `,
-the pattern quoted, and `)`. The pattern is quoted as ltr8-unicode-units quotes a text, with one
-change for a backslash:
-
-- It is in double quotes. Of a pattern longer than 40 code points, the quotation holds the 40 from
-  `max(0, min(position - 20, length - 40))`, so that the position sits near the middle, with `...`
-  after the opening quote when they do not begin the pattern and `...` before the closing quote
-  when they do not end it. Each `...` stands inside the quotes: `"...abc..."`, never
-  `..."abc"...`.
-- Each quoted code point that is a control character (U+0000 to U+001F, U+007F to U+009F), U+2028,
-  U+2029, `"`, a lone surrogate or an invisible character is written `\uXXXX`, in four upper-case
-  hexadecimal digits, or `\u{XXXXX}` beyond the Basic Multilingual Plane. The invisible characters
-  are ltr8-unicode-units' list, which `write_cases.py`'s `INVISIBLE` copies: every format character
-  and default ignorable code point, the bidirectional controls among them.
-- A backslash is written as itself, and as `\u005C` only where the next character of the quotation
-  is a `u`. A backslash whose `u` the window cuts off is the last the quotation holds, and is
-  written as itself.
-- The pieces of a pattern a description quotes between single quotes are written the same way, the
-  backslash of an escape included: `'\d'`, but `'\u005Cu'`. Whether a `u` follows is judged within
-  each piece, never across the description's own text: a piece that ends in a backslash writes it
-  as itself, as in `'z-\'`, whatever character of the description comes next.
-
-A constraint error's message is made as "The length of a pattern" says, its pattern quoted the same
-way from its start.
-
-The library quotes only the pattern, which is never secret, and a refusal of a regular expression
-is of use only with the text about it, so the window is about the position. RFC 9485 has no `\u`
-escape, so every escape of a pattern reads as written, and every `\u` of a message is the
-quotation's own; the controls are still escaped, so a message is safe to log. A reader compares
-messages and needs none of this; the checker holds every case's message to it.
+**A refusal holds nothing of the pattern**, in every port, so that it is safe to log whatever the
+pattern holds (ltr8-io/ltr8-io-standards#64). No description, message, field, accessor or cause of a
+refusal holds a character of the pattern or a value made from it, such as a quantifier's bounds or a
+category's name. A syntax error's description names the kind of fault, and is one of these:
+`unexpected closing parenthesis`, `expected a closing parenthesis`, `groups are nested too deeply`,
+`unexpected character where an atom was expected`, `trailing backslash`, `invalid I-Regexp escape`,
+`expected an opening brace`, `expected a closing brace`, `invalid I-Regexp Unicode category`,
+`unterminated character class`, `empty character class`, `trailing backslash in character class`,
+`invalid character inside a character class`, `character range is out of order`, `expected a
+decimal quantity`, `quantifier is too large`, `quantifier bounds are out of order`, `pattern expands
+to too many states to compile`, and, in a port whose strings may be no UTF-8, `pattern is not valid
+UTF-8`. A syntax error's message is the description, then ` (at position `, the position in decimal,
+and `)`, as in `invalid I-Regexp escape (at position 0)`. A constraint error's message is its
+description, which states the limit passed. A caller that shows the pattern beside a refusal quotes
+it itself, with ltr8-unicode-units' quotation. A reader compares messages and needs none of this;
+the checker holds every case's description and message to it.
 
 ## The result
 

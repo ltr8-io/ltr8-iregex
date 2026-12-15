@@ -660,7 +660,8 @@ FILLERS = [
 
 
 def fam_excerpt():
-    """Long patterns refused at the start, middle and end, so the excerpt logic is exercised."""
+    """Long patterns refused at the start, middle and end, with characters about the place refused
+    that no message holds."""
     bads = [
         s2c(")"), s2c("\\d"), s2c("*"), s2c("]"), s2c("}"), [0xD800], [0xDFFF], s2c("\\"),
         s2c("[]"), s2c("\\p{Xx}"), s2c("{3}"), s2c("[b-a]"),

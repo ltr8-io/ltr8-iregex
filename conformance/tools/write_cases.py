@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import random
-import re
 import sys
 from pathlib import Path
 
@@ -28,72 +27,10 @@ from suite import CASES, UNBUILT, dump_family, load_stable, text
 
 # The rules the suite states, as functions.
 
-INVISIBLE = [
-    (0x00AD, 0x00AD), (0x034F, 0x034F), (0x0600, 0x0605), (0x061C, 0x061C), (0x06DD, 0x06DD),
-    (0x070F, 0x070F), (0x0890, 0x0891), (0x08E2, 0x08E2), (0x115F, 0x1160), (0x17B4, 0x17B5),
-    (0x180B, 0x180F), (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164),
-    (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF), (0xFFA0, 0xFFA0), (0xFFF0, 0xFFFB), (0x110BD, 0x110BD),
-    (0x110CD, 0x110CD), (0x13430, 0x1343F), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A),
-    (0xE0000, 0xE0FFF),
-]  # fmt: skip
-"""The invisible characters ltr8-unicode-units' quotation escapes, frozen: every format character
-and every other default ignorable code point of Unicode 16.0 to 18.0, and the ranges Unicode keeps
-for those it has yet to assign."""
-
-BOUND = 40
-"""The code points of the pattern a message quotes at most."""
-
-
-def escaped(cp: int) -> bool:
-    """Whether ltr8-unicode-units' quotation writes ``cp`` as an escape: a control, ``"``, ``\\``,
-    a line or paragraph separator, a surrogate, or an invisible character."""
-    return (
-        cp < 0x20
-        or 0x7F <= cp <= 0x9F
-        or cp in (0x22, 0x5C, 0x2028, 0x2029)
-        or 0xD800 <= cp <= 0xDFFF
-        or any(a <= cp <= b for a, b in INVISIBLE)
-    )
-
-
-def show(s: str) -> str:
-    """``s`` as ltr8-unicode-units' quotation writes it, with no quotes and no bound: each escaped
-    code point as ``\\uXXXX``, or ``\\u{XXXXX}`` beyond the Basic Multilingual Plane, in
-    upper-case hexadecimal digits."""
-    return "".join(
-        (f"\\u{ord(c):04X}" if ord(c) <= 0xFFFF else f"\\u{{{ord(c):X}}}") if escaped(ord(c)) else c
-        for c in s
-    )
-
-
-def backslashes(quoted: str) -> str:
-    """``quoted`` with each ``\\u005C`` written as the backslash it escapes, but where a ``u``
-    follows: an I-Regexp has no ``\\u`` escape, so a ``\\u`` in a message is the quotation's own."""
-    return re.sub(r"\\u005C(?!u)", lambda _: "\\", quoted)
-
-
-def piece(s: str) -> str:
-    """A piece of the pattern a description quotes between single quotes, written as the quotation
-    writes it."""
-    return backslashes(show(s))
-
-
-def quote(s: str) -> str:
-    """ltr8-unicode-units' quotation of ``s``, its backslashes as ``backslashes`` writes them: in
-    double quotes, its first 40 code points shown, and ``...`` before the closing quote where more
-    follow."""
-    return backslashes('"' + show(s[:BOUND]) + ("..." if len(s) > BOUND else "") + '"')
-
 
 def message(description: str, pattern: str, position: int) -> str:
-    """A refusal's message: the description, the position, and the quotation of the pattern from
-    the window's start, which the quotation cuts at 40 code points; ``...`` after the opening quote
-    where the window starts after the pattern's."""
-    start = max(0, min(position - BOUND // 2, len(pattern) - BOUND))
-    quoted = quote(pattern[start:])
-    if start > 0:
-        quoted = '"...' + quoted[1:]
-    return f"{description} (at position {position} in {quoted})"
+    """A refusal's message: the description and the position. It holds nothing of the pattern."""
+    return f"{description} (at position {position})"
 
 
 def length_description(constraint: str, limit: int) -> str:
@@ -103,9 +40,9 @@ def length_description(constraint: str, limit: int) -> str:
 
 
 def length_message(constraint: str, limit: int, pattern: str) -> str:
-    """The message of a refusal for a length: the description and the quotation of the pattern from
-    its start. It has no position."""
-    return f"{length_description(constraint, limit)} (in {quote(pattern)})"
+    """The message of a refusal for a length: its description, which states the limit. It has no
+    position, and holds nothing of the pattern."""
+    return length_description(constraint, limit)
 
 
 def in_category(name: str, leaf: str) -> bool:
@@ -113,44 +50,34 @@ def in_category(name: str, leaf: str) -> bool:
     return leaf.startswith(name)
 
 
-# Descriptions, each worded as every port words it.
-CLOSE = "unexpected ')'"
+# Descriptions, each worded as every port words it. Each names the kind of fault and no character
+# of the pattern.
+CLOSE = "unexpected closing parenthesis"
 NESTED = "groups are nested too deeply"
-OPEN = "expected ')'"
-TRAILING = "trailing '\\' escape"
-LBRACE = "expected '{'"
-RBRACE = "expected '}'"
+OPEN = "expected a closing parenthesis"
+TRAILING = "trailing backslash"
+LBRACE = "expected an opening brace"
+RBRACE = "expected a closing brace"
 UNTERMINATED = "unterminated character class"
 EMPTY = "empty character class"
-CLASS_TRAILING = "trailing '\\' in character class"
+CLASS_TRAILING = "trailing backslash in character class"
 DECIMAL = "expected a decimal quantity"
 TOO_LARGE = "quantifier is too large"
 EXPANDS = "pattern expands to too many states to compile"
-
-
-def unexpected(c: str) -> str:
-    return f"unexpected '{piece(c)}' where an atom was expected"
-
-
-def bad_escape(c: str) -> str:
-    return f"'{piece(chr(92) + c)}' is not a valid I-Regexp escape"
-
-
-def bad_category(letter: str, name: str) -> str:
-    shown = name[:16] + "..." if len(name) > 16 else name
-    return f"'\\{letter}{{{piece(shown)}}}' is not a valid I-Regexp Unicode category"
-
-
-def not_in_class(c: str) -> str:
-    return f"'{piece(c)}' is not valid inside a character class"
-
-
-def out_of_order_range(low: str, high: str) -> str:
-    return f"character range '{piece(low)}-{piece(high)}' is out of order"
-
-
-def out_of_order_quantifier(low: int, high: int) -> str:
-    return f"quantifier {{{low},{high}}} is out of order"
+UNEXPECTED = "unexpected character where an atom was expected"
+ESCAPE = "invalid I-Regexp escape"
+CATEGORY = "invalid I-Regexp Unicode category"
+NOT_IN_CLASS = "invalid character inside a character class"
+RANGE_ORDER = "character range is out of order"
+QUANTIFIER_ORDER = "quantifier bounds are out of order"
+NOT_UTF8 = "pattern is not valid UTF-8"
+"""The description of a port whose strings may be no UTF-8: no case holds such a pattern."""
+DESCRIPTIONS = frozenset({
+    CLOSE, NESTED, OPEN, TRAILING, LBRACE, RBRACE, UNTERMINATED, EMPTY, CLASS_TRAILING, DECIMAL,
+    TOO_LARGE, EXPANDS, UNEXPECTED, ESCAPE, CATEGORY, NOT_IN_CLASS, RANGE_ORDER, QUANTIFIER_ORDER,
+    NOT_UTF8,
+})  # fmt: skip
+"""Every description of a syntax error: the checker holds each case's to one of them."""
 
 
 # Cases.
@@ -369,23 +296,23 @@ def refusals() -> Family:
     # The ports' table of refusals, each at the first code point of the construct refused.
     position = [
         ("a)", CLOSE, 1),
-        ("*abc", unexpected("*"), 0),
-        ("a**", unexpected("*"), 2),
+        ("*abc", UNEXPECTED, 0),
+        ("a**", UNEXPECTED, 2),
         ("a\\", TRAILING, 1),
-        ("\\d", bad_escape("d"), 0),
-        ("ab\\d", bad_escape("d"), 2),
-        ("[\\d]", bad_escape("d"), 1),
-        ("\\&", bad_escape("&"), 0),
-        ("[\\~]", bad_escape("~"), 1),
+        ("\\d", ESCAPE, 0),
+        ("ab\\d", ESCAPE, 2),
+        ("[\\d]", ESCAPE, 1),
+        ("\\&", ESCAPE, 0),
+        ("[\\~]", ESCAPE, 1),
         ("\\pL", LBRACE, 0),
         ("\\p{L", RBRACE, 0),
         ("\\p{", RBRACE, 0),
         ("\\P{L", RBRACE, 0),
         ("[\\p{L]", RBRACE, 1),
-        ("\\p{IsGreek}", bad_category("p", "IsGreek"), 0),
-        ("[a\\p{Foo}]", bad_category("p", "Foo"), 2),
-        ("\\P{Foo}", bad_category("P", "Foo"), 0),
-        ("[a\\P{Foo}]", bad_category("P", "Foo"), 2),
+        ("\\p{IsGreek}", CATEGORY, 0),
+        ("[a\\p{Foo}]", CATEGORY, 2),
+        ("\\P{Foo}", CATEGORY, 0),
+        ("[a\\P{Foo}]", CATEGORY, 2),
         ("[a", UNTERMINATED, 0),
         ("[", UNTERMINATED, 0),
         ("x[a-", UNTERMINATED, 1),
@@ -396,14 +323,14 @@ def refusals() -> Family:
         ("[a-\\", CLASS_TRAILING, 3),
         ("[\\p", LBRACE, 1),
         ("[\\p{", RBRACE, 1),
-        ("[a--]", not_in_class("-"), 3),
+        ("[a--]", NOT_IN_CLASS, 3),
         ("[]", EMPTY, 0),
         ("[^]", EMPTY, 0),
-        ("x[z-a]", out_of_order_range("z", "a"), 2),
-        ("[\\--!]", out_of_order_range("-", "!"), 1),
+        ("x[z-a]", RANGE_ORDER, 2),
+        ("[\\--!]", RANGE_ORDER, 1),
         ("[\\", CLASS_TRAILING, 1),
-        ("[a[]", not_in_class("["), 2),
-        ("a{2,1}", out_of_order_quantifier(2, 1), 1),
+        ("[a[]", NOT_IN_CLASS, 2),
+        ("a{2,1}", QUANTIFIER_ORDER, 1),
         ("a{", DECIMAL, 1),
         ("a{,3}", DECIMAL, 1),
         ("a{2,x}", DECIMAL, 1),
@@ -414,32 +341,32 @@ def refusals() -> Family:
         ("(a", OPEN, 0),
         ("a(b(c)", OPEN, 1),
         ("((a)", OPEN, 0),
-        (SMILE + "\\d", bad_escape("d"), 1),
+        (SMILE + "\\d", ESCAPE, 1),
         ("a{200000}", EXPANDS, 1),
     ]
     for pattern, description, at in position:
         f.ref("position", pattern, description, at)
     # The ports' list of constructs outside the interoperable subset, with what each refusal says.
     invalid = [
-        ("\\d", bad_escape("d"), 0),
-        ("\\w", bad_escape("w"), 0),
-        ("\\s", bad_escape("s"), 0),
-        ("\\D", bad_escape("D"), 0),
-        ("a**", unexpected("*"), 2),
-        ("a*?", unexpected("?"), 2),
-        ("*abc", unexpected("*"), 0),
-        ("(?:a)", unexpected("?"), 1),
-        ("(?=a)", unexpected("?"), 1),
-        ("\\1", bad_escape("1"), 0),
-        ("\\b", bad_escape("b"), 0),
-        ("[a-z-[aeiou]]", not_in_class("-"), 4),
+        ("\\d", ESCAPE, 0),
+        ("\\w", ESCAPE, 0),
+        ("\\s", ESCAPE, 0),
+        ("\\D", ESCAPE, 0),
+        ("a**", UNEXPECTED, 2),
+        ("a*?", UNEXPECTED, 2),
+        ("*abc", UNEXPECTED, 0),
+        ("(?:a)", UNEXPECTED, 1),
+        ("(?=a)", UNEXPECTED, 1),
+        ("\\1", ESCAPE, 0),
+        ("\\b", ESCAPE, 0),
+        ("[a-z-[aeiou]]", NOT_IN_CLASS, 4),
         ("[]", EMPTY, 0),
         ("[^]", EMPTY, 0),
-        ("\\p{IsBasicLatin}", bad_category("p", "IsBasicLatin"), 0),
-        ("\\p{Foo}", bad_category("p", "Foo"), 0),
-        ("\\p{ll}", bad_category("p", "ll"), 0),
+        ("\\p{IsBasicLatin}", CATEGORY, 0),
+        ("\\p{Foo}", CATEGORY, 0),
+        ("\\p{ll}", CATEGORY, 0),
         ("\\pL", LBRACE, 0),
-        ("a{2,1}", out_of_order_quantifier(2, 1), 1),
+        ("a{2,1}", QUANTIFIER_ORDER, 1),
         ("a{", DECIMAL, 1),
         ("(", OPEN, 0),
         ("a)", CLOSE, 1),
@@ -449,10 +376,10 @@ def refusals() -> Family:
     ]
     for pattern, description, at in invalid:
         f.ref("invalid", pattern, description, at)
-    # Category names: the ports' three, then names of every length about the 16 a description
-    # quotes, case, and characters a description must show escaped.
+    # Category names: the ports' three, then names of every length, case, and characters no
+    # description holds.
     for name in ["Cs", "LC", "Greek"]:
-        f.ref("outside-36", f"\\p{{{name}}}", bad_category("p", name), 0)
+        f.ref("outside-36", f"\\p{{{name}}}", CATEGORY, 0)
     names = [
         ("p", ""), ("P", ""), ("p", "X"), ("p", "Lx"),
         ("p", "Lul"), ("p", "l"), ("p", "LU"), ("p", "lu"), ("P", "IsL"), ("p", " L"),
@@ -462,32 +389,32 @@ def refusals() -> Family:
         ("p", "\u0000" * 16), ("P", "\u0085" * 17), ("p", "x" * 15 + SMILE),
     ]  # fmt: skip
     for letter, name in names:
-        f.ref("category-name", f"\\{letter}{{{name}}}", bad_category(letter, name), 0)
-    f.ref("category-name", "[a\\P{" + "y" * 20 + "}]", bad_category("P", "y" * 20), 2)
-    f.ref("category-name", "\\p{\ud800}", bad_category("p", "\ud800"), 0)
-    f.ref("category-name", "\\p{L]}", bad_category("p", "L]"), 0)
-    f.ref("category-name", "\\p{L}}", unexpected("}"), 5)
+        f.ref("category-name", f"\\{letter}{{{name}}}", CATEGORY, 0)
+    f.ref("category-name", "[a\\P{" + "y" * 20 + "}]", CATEGORY, 2)
+    f.ref("category-name", "\\p{\ud800}", CATEGORY, 0)
+    f.ref("category-name", "\\p{L]}", CATEGORY, 0)
+    f.ref("category-name", "\\p{L}}", UNEXPECTED, 5)
     f.ref("category-name", "\\p{L" + "x" * 20, RBRACE, 0)
-    f.ref("category-name", "\\p{Fo(o)}", bad_category("p", "Fo(o)"), 0)
-    # The ports' table of messages: what a message quotes of the pattern cannot break or forge a
-    # line, and printable characters outside ASCII are shown as they are.
+    f.ref("category-name", "\\p{Fo(o)}", CATEGORY, 0)
+    # The ports' table of messages: a pattern that could break or forge a line of a log, and
+    # printable characters outside ASCII, none of which a message holds.
     messages = [
-        ("ok\n[INFO] forged log line\n\\d", bad_escape("d"), 26),
-        ("\ud800", unexpected("\ud800"), 0),
-        ("a\udc00", unexpected("\udc00"), 1),
-        ("[\ud800]", not_in_class("\ud800"), 1),
-        ("\\\u2028", bad_escape("\u2028"), 0),
-        ("[\\t-\u0001]", out_of_order_range("\t", "\u0001"), 1),
-        ("\\p{L\r}", bad_category("p", "L\r"), 0),
-        ("\\p{" + "X" * 1000 + "}", bad_category("p", "X" * 1000), 0),
-        ("\u202e\\d", bad_escape("d"), 1),
-        ("\u00e9\u00a0" + SMILE + "\\d", bad_escape("d"), 3),
+        ("ok\n[INFO] forged log line\n\\d", ESCAPE, 26),
+        ("\ud800", UNEXPECTED, 0),
+        ("a\udc00", UNEXPECTED, 1),
+        ("[\ud800]", NOT_IN_CLASS, 1),
+        ("\\\u2028", ESCAPE, 0),
+        ("[\\t-\u0001]", RANGE_ORDER, 1),
+        ("\\p{L\r}", CATEGORY, 0),
+        ("\\p{" + "X" * 1000 + "}", CATEGORY, 0),
+        ("\u202e\\d", ESCAPE, 1),
+        ("\u00e9\u00a0" + SMILE + "\\d", ESCAPE, 3),
     ]
     for pattern, description, at in messages:
         f.ref("messages", pattern, description, at)
     # Each code point that can end or forge a line of a log, then each with the Bidi_Control
-    # property, then those beside the bidirectional controls, each shown as the quotation shows it:
-    # in the pattern and in the description alike (the ports' tables).
+    # property, then those beside the bidirectional controls, each in the pattern and as the escape
+    # refused, none in a message (the ports' tables).
     breakers = [0x00, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x1B, 0x1F, 0x7F, 0x80, 0x85, 0x9F, 0x2028,
                 0x2029]  # fmt: skip
     bidi = [0x061C, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068,
@@ -496,22 +423,21 @@ def refusals() -> Family:
     for group, cps in [("line-breakers", breakers), ("bidi", bidi), ("beside-bidi", beside)]:
         for cp in cps:
             c = chr(cp)
-            f.ref(group, f"{c}\\{c}", bad_escape(c), 1)
-    # Every other code point the message escapes, at the ends of each range.
+            f.ref(group, f"{c}\\{c}", ESCAPE, 1)
+    # Every other code point that could hide in a message, at the ends of each range.
     for cp in [0x01, 0x1E, 0x81, 0x9E]:
         c = chr(cp)
-        f.ref("shown", f"{c}\\{c}", bad_escape(c), 1)
+        f.ref("shown", f"{c}\\{c}", ESCAPE, 1)
     for cp in [0x2069, 0x2066, 0x202E, 0x202A]:
         f.ref("shown", f"x{chr(cp)})", CLOSE, 2)
     for cp in [0xD800, 0xDBFF, 0xDC00, 0xDFFF]:
-        f.ref("shown", f"x{chr(cp)}", unexpected(chr(cp)), 1)
-    # Code points beside the ranges the message escapes, shown as they are.
+        f.ref("shown", f"x{chr(cp)}", UNEXPECTED, 1)
+    # Code points beside those ranges.
     for cp in [0x20, 0x7E, 0xA0, 0x2027, 0x202A - 1, 0x2030, 0xD7FF, 0xE000]:
         c = chr(cp)
-        f.ref("not-shown", f"{c}\\{c}", bad_escape(c), 1)
-    # The ports' long patterns: a pattern longer than 40 code points is shown as the 40 about the
-    # position, a cut end marked. The ports' 1,000,000 code points before the escape are as many as
-    # a pattern may hold, which the message shows alike, and 100,000 of them are past that.
+        f.ref("not-shown", f"{c}\\{c}", ESCAPE, 1)
+    # The ports' long patterns, refused at each place: a pattern of as many code points as a parser
+    # admits, and one of 100,000, past that.
     long_patterns = [
         ("a" * 62 + "\\d", 62),
         ("a" * 63 + "\\d", 63),
@@ -520,60 +446,59 @@ def refusals() -> Family:
         (SMILE * 100 + "\\d", 100),
     ]
     for pattern, at in long_patterns:
-        f.ref("long", pattern, bad_escape("d"), at)
+        f.ref("long", pattern, ESCAPE, at)
     f.past("long", "a" * 100_000 + "\\d")
     f.ref("long", "x" * 70 + "a{200000}", EXPANDS, 71)
-    f.ref("long", "a" * (LONGEST - 2) + "\\d", bad_escape("d"), LONGEST - 2)
-    # Lengths about 64, and positions about the centre and the ends of an excerpt of 64.
+    f.ref("long", "a" * (LONGEST - 2) + "\\d", ESCAPE, LONGEST - 2)
+    # Lengths about 64, refused about their centre and their ends.
     filler = "abcdefghijklmnopqrstuvwxyz0123456789"
     for length in [63, 64, 65, 66, 96, 97, 128]:
         for at in sorted({0, 1, 31, 32, 33, length // 2, length - 34, length - 33, length - 32,
                           length - 3, length - 2}):  # fmt: skip
             body = (filler * 4)[: length - 2]
-            f.ref("excerpt", body[:at] + "\\d" + body[at:], bad_escape("d"), at)
-    # What the excerpt holds is shown escaped, but cut by code points of the pattern: an astral
-    # character, a control and a lone surrogate each count as one.
-    f.ref("excerpt-shown", "\\d" + "\ud800" * 80, bad_escape("d"), 0)
-    f.ref("excerpt-shown", "\\d" + "\n" * 80, bad_escape("d"), 0)
-    f.ref("excerpt-shown", "\u2028" * 80 + "\\d", bad_escape("d"), 80)
-    f.ref("excerpt-shown", SMILE * 40 + "\\d" + "\udfff" * 40, bad_escape("d"), 40)
-    f.ref("excerpt-shown", "\u202e" * 31 + "a" * 9 + "\\d" + "\u0085" * 40, bad_escape("d"), 40)
-    f.ref("excerpt-shown", "a" * 40 + "\\" + "\u0000" + "b" * 40, bad_escape("\u0000"), 40)
-    # Lengths about 40, the most a message quotes, and positions about the window's centre and ends.
+            f.ref("excerpt", body[:at] + "\\d" + body[at:], ESCAPE, at)
+    # Long runs of code points that could break or hide in a line, an astral character, a control
+    # and a lone surrogate each counting as one.
+    f.ref("excerpt-shown", "\\d" + "\ud800" * 80, ESCAPE, 0)
+    f.ref("excerpt-shown", "\\d" + "\n" * 80, ESCAPE, 0)
+    f.ref("excerpt-shown", "\u2028" * 80 + "\\d", ESCAPE, 80)
+    f.ref("excerpt-shown", SMILE * 40 + "\\d" + "\udfff" * 40, ESCAPE, 40)
+    f.ref("excerpt-shown", "\u202e" * 31 + "a" * 9 + "\\d" + "\u0085" * 40, ESCAPE, 40)
+    f.ref("excerpt-shown", "a" * 40 + "\\" + "\u0000" + "b" * 40, ESCAPE, 40)
+    # Lengths about 40, refused about their centre and their ends.
     for length in [39, 40, 41, 42, 60, 61, 80]:
         for at in sorted({0, 1, 19, 20, 21, length // 2, length - 22, length - 21, length - 20,
                           length - 3, length - 2}):  # fmt: skip
             if at >= 0:
                 body = (filler * 3)[: length - 2]
-                f.ref("window", body[:at] + "\\d" + body[at:], bad_escape("d"), at)
-    # The code points the quotation escapes besides controls, separators and surrogates: ``"`` and
-    # ``\\``, and invisible characters, the Hangul fillers among them, and one past the Basic
-    # Multilingual Plane; then code points beside them, shown as they are.
+                f.ref("window", body[:at] + "\\d" + body[at:], ESCAPE, at)
+    # Code points besides controls, separators and surrogates that could hide in a message: ``"``
+    # and ``\\``, and invisible characters, the Hangul fillers among them, and one past the Basic
+    # Multilingual Plane; then code points beside them.
     for cp in [0x22, 0x00AD, 0x115F, 0x200B, 0x2060, 0x3164, 0xFEFF, 0xFFA0, 0x1D173, 0xE0001]:
         c = chr(cp)
-        f.ref("quoted", f"{c}\\{c}", bad_escape(c), 1)
-    f.ref("quoted", "\\\\[a-\\\\]", out_of_order_range("a", "\\"), 3)
-    # A backslash is written as itself, but before a u, where it is the quotation's escape: an
-    # I-Regexp has no \u, so every \u of a message is an escape. Then a u the quotation cuts off,
-    # and a backslash before a u in a category's name.
-    f.ref("quoted", "\\u0041", bad_escape("u"), 0)
-    f.ref("quoted", "\\\\u\\d", bad_escape("d"), 3)
-    f.ref("quoted", "\\d" + "a" * 37 + "\\u", bad_escape("d"), 0)
-    f.ref("quoted", "\\p{a\\ub}", bad_category("p", "a\\ub"), 0)
+        f.ref("quoted", f"{c}\\{c}", ESCAPE, 1)
+    f.ref("quoted", "\\\\[a-\\\\]", RANGE_ORDER, 3)
+    # A backslash before a u, alone, after an escaped backslash, at the end of a long pattern and in
+    # a category's name.
+    f.ref("quoted", "\\u0041", ESCAPE, 0)
+    f.ref("quoted", "\\\\u\\d", ESCAPE, 3)
+    f.ref("quoted", "\\d" + "a" * 37 + "\\u", ESCAPE, 0)
+    f.ref("quoted", "\\p{a\\ub}", CATEGORY, 0)
     for cp in [0x00AC, 0x00AE, 0x200A, 0x3163, 0xFFA1, 0x1D172, 0xE1000]:
         c = chr(cp)
-        f.ref("quoted", f"{c}\\{c}", bad_escape(c), 1)
+        f.ref("quoted", f"{c}\\{c}", ESCAPE, 1)
     # Each atom that cannot begin a piece, at the start, after a bar, after an open group and after
     # a piece already quantified.
     for c in ["*", "+", "?", "{", "}", "]"]:
-        f.ref("atom", c, unexpected(c), 0)
-        f.ref("atom", "a|" + c, unexpected(c), 2)
-        f.ref("atom", "(" + c + ")", unexpected(c), 1)
+        f.ref("atom", c, UNEXPECTED, 0)
+        f.ref("atom", "a|" + c, UNEXPECTED, 2)
+        f.ref("atom", "(" + c + ")", UNEXPECTED, 1)
         if c in "}]":
-            f.ref("atom", SMILE + c, unexpected(c), 1)
+            f.ref("atom", SMILE + c, UNEXPECTED, 1)
     for pattern, at in [("a**", 2), ("a*+", 2), ("a+?", 2), ("a??", 2), ("a{2}*", 4),
                         ("a{2}{3}", 4), ("a{2,}?", 5), ("(a)*+", 4)]:  # fmt: skip
-        f.ref("atom", pattern, unexpected(pattern[at]), at)
+        f.ref("atom", pattern, UNEXPECTED, at)
     # Each description in more than one place, a supplementary character before it counting as
     # one code point.
     each = [
@@ -591,25 +516,25 @@ def refusals() -> Family:
         ("(" + SMILE + "[a-", UNTERMINATED, 2),
         ("a[]", EMPTY, 1), ("([])", EMPTY, 1), ("[^]]", EMPTY, 0),
         ("[^\\", CLASS_TRAILING, 2), ("[a\\", CLASS_TRAILING, 2),
-        ("\\x41", bad_escape("x"), 0), ("\\u0041", bad_escape("u"), 0), ("\\0", bad_escape("0"), 0),
-        ("\\/", bad_escape("/"), 0), ("\\,", bad_escape(","), 0), ("\\$", bad_escape("$"), 0),
-        ("\\ ", bad_escape(" "), 0), ("\\a", bad_escape("a"), 0), ("\\e", bad_escape("e"), 0),
-        ("\\f", bad_escape("f"), 0), ("\\v", bad_escape("v"), 0), ("\\W", bad_escape("W"), 0),
-        ("\\S", bad_escape("S"), 0), ("\\B", bad_escape("B"), 0), ("\\N", bad_escape("N"), 0),
-        ("\\" + SMILE, bad_escape(SMILE), 0), ("[\\w]", bad_escape("w"), 1),
-        ("[a-\\d]", bad_escape("d"), 3), ("(\\d)", bad_escape("d"), 1),
-        ("[b-a]", out_of_order_range("b", "a"), 1),
-        ("[\\n-\\t]", out_of_order_range("\n", "\t"), 1),
-        ("[a-\\-]", out_of_order_range("a", "-"), 1),
-        ("[\U0001f601-\U0001f600]", out_of_order_range("\U0001f601", SMILE), 1),
-        ("[xb-a]", out_of_order_range("b", "a"), 2),
-        ("[--a]", not_in_class("-"), 2), ("[---]", not_in_class("-"), 2),
-        ("[a-c-e]", not_in_class("-"), 4), ("[!--]", not_in_class("-"), 3),
-        ("[[]", not_in_class("["), 1), ("[a-[]", not_in_class("["), 3),
-        ("[a-b-c]", not_in_class("-"), 4),
-        ("a{10,9}", out_of_order_quantifier(10, 9), 1),
-        ("a{0010,009}", out_of_order_quantifier(10, 9), 1),
-        ("(a{3,2})", out_of_order_quantifier(3, 2), 2),
+        ("\\x41", ESCAPE, 0), ("\\u0041", ESCAPE, 0), ("\\0", ESCAPE, 0),
+        ("\\/", ESCAPE, 0), ("\\,", ESCAPE, 0), ("\\$", ESCAPE, 0),
+        ("\\ ", ESCAPE, 0), ("\\a", ESCAPE, 0), ("\\e", ESCAPE, 0),
+        ("\\f", ESCAPE, 0), ("\\v", ESCAPE, 0), ("\\W", ESCAPE, 0),
+        ("\\S", ESCAPE, 0), ("\\B", ESCAPE, 0), ("\\N", ESCAPE, 0),
+        ("\\" + SMILE, ESCAPE, 0), ("[\\w]", ESCAPE, 1),
+        ("[a-\\d]", ESCAPE, 3), ("(\\d)", ESCAPE, 1),
+        ("[b-a]", RANGE_ORDER, 1),
+        ("[\\n-\\t]", RANGE_ORDER, 1),
+        ("[a-\\-]", RANGE_ORDER, 1),
+        ("[\U0001f601-\U0001f600]", RANGE_ORDER, 1),
+        ("[xb-a]", RANGE_ORDER, 2),
+        ("[--a]", NOT_IN_CLASS, 2), ("[---]", NOT_IN_CLASS, 2),
+        ("[a-c-e]", NOT_IN_CLASS, 4), ("[!--]", NOT_IN_CLASS, 3),
+        ("[[]", NOT_IN_CLASS, 1), ("[a-[]", NOT_IN_CLASS, 3),
+        ("[a-b-c]", NOT_IN_CLASS, 4),
+        ("a{10,9}", QUANTIFIER_ORDER, 1),
+        ("a{0010,009}", QUANTIFIER_ORDER, 1),
+        ("(a{3,2})", QUANTIFIER_ORDER, 2),
         ("a{x}", DECIMAL, 1), ("a{}", DECIMAL, 1), ("a{-1}", DECIMAL, 1), ("a{ 1}", DECIMAL, 1),
         ("a{3,a}", DECIMAL, 1), ("(a){,}", DECIMAL, 3),
         ("a{1,2147483648}", TOO_LARGE, 1), ("a{9999999999}", TOO_LARGE, 1),
@@ -618,36 +543,36 @@ def refusals() -> Family:
         f.ref("each", pattern, description, at)
     # Which refusal comes first where a pattern holds two.
     precedence = [
-        ("[b-a", out_of_order_range("b", "a"), 1),
-        ("(a{2,1}", out_of_order_quantifier(2, 1), 2),
+        ("[b-a", RANGE_ORDER, 1),
+        ("(a{2,1}", QUANTIFIER_ORDER, 2),
         ("a{2147483648,1}", TOO_LARGE, 1),
-        ("a{2147483647,1}", out_of_order_quantifier(2147483647, 1), 1),
-        ("[\\d", bad_escape("d"), 1),
-        ("(\\d", bad_escape("d"), 1),
+        ("a{2147483647,1}", QUANTIFIER_ORDER, 1),
+        ("[\\d", ESCAPE, 1),
+        ("(\\d", ESCAPE, 1),
         ("a)(", CLOSE, 1),
-        ("\\d)", bad_escape("d"), 0),
+        ("\\d)", ESCAPE, 0),
         ("[]]", EMPTY, 0),
-        ("[a-z-[", not_in_class("-"), 4),
+        ("[a-z-[", NOT_IN_CLASS, 4),
         ("(" * 1001 + "\\d", NESTED, 1000),
         # The expansion limit is judged once the whole pattern has parsed.
-        ("a{200000}\\d", bad_escape("d"), 9),
+        ("a{200000}\\d", ESCAPE, 9),
         ("a{200000}(", OPEN, 9),
         ("a{200000})", CLOSE, 9),
         ("\\p{Foo", RBRACE, 0),
         # The end of a range is a character, so a category escape there is no escape, whatever
         # follows its letter.
-        ("[a-\\p{L}]", bad_escape("p"), 3),
-        ("[a-\\P{L}]", bad_escape("P"), 3),
-        ("[^a-\\p{L}]", bad_escape("p"), 4),
-        ("[a-\\p{Foo}]", bad_escape("p"), 3),
-        ("[a-\\p", bad_escape("p"), 3),
-        ("[\\n-\\p{L}]", bad_escape("p"), 4),
+        ("[a-\\p{L}]", ESCAPE, 3),
+        ("[a-\\P{L}]", ESCAPE, 3),
+        ("[^a-\\p{L}]", ESCAPE, 4),
+        ("[a-\\p{Foo}]", ESCAPE, 3),
+        ("[a-\\p", ESCAPE, 3),
+        ("[\\n-\\p{L}]", ESCAPE, 4),
         # A quantifier's bounds are compared as soon as the second is read, before its '}'.
-        ("a{4,0", out_of_order_quantifier(4, 0), 1),
-        ("a{4,0x}", out_of_order_quantifier(4, 0), 1),
-        ("a{4,03", out_of_order_quantifier(4, 3), 1),
-        ("a{0010,009", out_of_order_quantifier(10, 9), 1),
-        ("a{2147483647,1", out_of_order_quantifier(2147483647, 1), 1),
+        ("a{4,0", QUANTIFIER_ORDER, 1),
+        ("a{4,0x}", QUANTIFIER_ORDER, 1),
+        ("a{4,03", QUANTIFIER_ORDER, 1),
+        ("a{0010,009", QUANTIFIER_ORDER, 1),
+        ("a{2147483647,1", QUANTIFIER_ORDER, 1),
         ("a{4,4", RBRACE, 1),
         # A quantity past the ceiling is refused before anything after it is read.
         ("a{2147483648", TOO_LARGE, 1),
@@ -663,8 +588,8 @@ def refusals() -> Family:
     for pattern, description, at in precedence:
         f.ref("precedence", pattern, description, at)
     # The ports' READMEs.
-    f.ref("readme", "\\d{4}", bad_escape("d"), 0)
-    f.ref("readme", "ok\n\\d", bad_escape("d"), 3)
+    f.ref("readme", "\\d{4}", ESCAPE, 0)
+    f.ref("readme", "ok\n\\d", ESCAPE, 3)
     return f
 
 
@@ -711,10 +636,10 @@ def classes() -> Family:
     ]
     for pattern, m, r in hyphens:
         f.acc("hyphen-places", pattern, m, r)
-    f.ref("hyphen-places", "[a-]]", unexpected("]"), 4)
+    f.ref("hyphen-places", "[a-]]", UNEXPECTED, 4)
     # After a category escape a '-' can only be the last member: no range ends at an escape.
-    f.ref("hyphen-places", "[\\p{L}-\\p{N}]", not_in_class("-"), 6)
-    f.ref("hyphen-places", "[\\p{L}-a]", not_in_class("-"), 6)
+    f.ref("hyphen-places", "[\\p{L}-\\p{N}]", NOT_IN_CLASS, 6)
+    f.ref("hyphen-places", "[\\p{L}-a]", NOT_IN_CLASS, 6)
     # A caret negates only first.
     carets = [
         ("[^^]", ["a"], ["^"]),
@@ -1112,8 +1037,8 @@ def lengths() -> Family:
     # I-Regexp, past the expansion limit, nested too deeply. At the limit it is refused for what is
     # wrong.
     faults = [
-        ("\\d", "", bad_escape("d"), 0),
-        ("", "\\d", bad_escape("d"), None),
+        ("\\d", "", ESCAPE, 0),
+        ("", "\\d", ESCAPE, None),
         ("", "(", OPEN, None),
         ("a{200000}", "", EXPANDS, 1),
         ("", "a{200000}", EXPANDS, None),
@@ -1126,7 +1051,7 @@ def lengths() -> Family:
         f.ref("judged-first", before + "a" * n + after, description, place, options={})
         longer = before + "a" * (n + 1) + after
         f.length("judged-first", longer, "MAX_LENGTH", {})
-    for pattern, description, at in [(")", CLOSE, 0), ("\\d", bad_escape("d"), 0), ("(", OPEN, 0)]:
+    for pattern, description, at in [(")", CLOSE, 0), ("\\d", ESCAPE, 0), ("(", OPEN, 0)]:
         n = len(pattern)
         f.length("judged-first", pattern, "MIN_LENGTH", {"min_length": n + 1})
         f.ref("judged-first", pattern, description, at, options={"min_length": n})
@@ -1143,8 +1068,7 @@ def lengths() -> Family:
     f.length("beyond-ascii", SMILE * (default + 1), "MAX_LENGTH", {})
     f.length("beyond-ascii", SMILE * 2, "MIN_LENGTH", {"min_length": 9})
     f.acc("beyond-ascii", SMILE * 9, [SMILE * 9], [SMILE], options={"min_length": 9})
-    # The message quotes 40 code points at most, from the pattern's start, escaped as every message
-    # quotes them.
+    # The message holds nothing of the pattern, long or short, whatever it begins with.
     for n in [63, 64, 65, 99]:
         f.length("message", "a" * (n - 1) + "b", "MIN_LENGTH", {"min_length": 100})
     starts = [
@@ -1202,17 +1126,17 @@ def lengths() -> Family:
     # A lone surrogate counts one. One within the limit is refused as no character of a pattern.
     for c in ["\ud800", "\udfff"]:
         pattern = c * (default - 1)
-        f.ref("utf-8", pattern + "a", unexpected(c), 0, options={})
+        f.ref("utf-8", pattern + "a", UNEXPECTED, 0, options={})
         f.length("utf-8", pattern + "aa", "MAX_LENGTH", {})
         f.length("utf-8", c * 2, "MAX_LENGTH", {"max_length": 1})
-        f.ref("utf-8", c, unexpected(c), 0, options={"min_length": 1, "max_length": 1})
+        f.ref("utf-8", c, UNEXPECTED, 0, options={"min_length": 1, "max_length": 1})
         f.length("utf-8", c, "MIN_LENGTH", {"min_length": 2})
     # Characters of every width together.
     mixed = "a\u00e9\u20ac" + SMILE
     f.acc("utf-8", mixed * 100 + "a" * 624, [mixed * 100 + "a" * 624], [mixed], options={})
     f.length("utf-8", mixed * 100 + "a" * 625, "MAX_LENGTH", {})
     # What is wrong with a pattern past the limit is not reached, beyond ASCII as in it.
-    f.ref("utf-8", "\u00e9" * 1022 + "\\d", bad_escape("d"), 1022, options={})
+    f.ref("utf-8", "\u00e9" * 1022 + "\\d", ESCAPE, 1022, options={})
     f.length("utf-8", "\u00e9" * 1023 + "\\d", "MAX_LENGTH", {})
     return f
 
@@ -1387,17 +1311,17 @@ def code_points() -> Family:
     f.acc("lone-input-shared", "[\ud7ff-\ue000]", ["\ue000"], ["\udbff"])
     # A lone surrogate in a pattern is refused, wherever it stands.
     lone_patterns = [
-        ("\udfff", unexpected("\udfff"), 0),
-        ("(\udc00)", unexpected("\udc00"), 1),
-        ("a|\udbff", unexpected("\udbff"), 2),
-        ("\\\ud800", bad_escape("\ud800"), 0),
-        ("[\ud800-a]", not_in_class("\ud800"), 1),
-        ("[a-\udfff]", not_in_class("\udfff"), 3),
-        ("[^\udc00]", not_in_class("\udc00"), 2),
+        ("\udfff", UNEXPECTED, 0),
+        ("(\udc00)", UNEXPECTED, 1),
+        ("a|\udbff", UNEXPECTED, 2),
+        ("\\\ud800", ESCAPE, 0),
+        ("[\ud800-a]", NOT_IN_CLASS, 1),
+        ("[a-\udfff]", NOT_IN_CLASS, 3),
+        ("[^\udc00]", NOT_IN_CLASS, 2),
         ("a{\ud800}", DECIMAL, 1),
-        (SMILE + "\ud800", unexpected("\ud800"), 1),
-        ("\ud83d" + "x", unexpected("\ud83d"), 0),
-        ("x" + "\ude00", unexpected("\ude00"), 1),
+        (SMILE + "\ud800", UNEXPECTED, 1),
+        ("\ud83d" + "x", UNEXPECTED, 0),
+        ("x" + "\ude00", UNEXPECTED, 1),
     ]
     for pattern, description, at in lone_patterns:
         f.ref("lone-pattern", pattern, description, at)

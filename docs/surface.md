@@ -42,11 +42,11 @@ that parsing returns, and in the Go the second value that it returns.
 | The error | `IRegexSyntaxException`, a `RuntimeException` | `IRegexSyntaxError`, an `Error` | `IRegexSyntaxError`, a `ValueError` | `SyntaxError`, held by the enum `IRegexError` as `IRegexError::Syntax` | `*SyntaxError`, an `error`, which `errors.As` finds |
 | Its position, a code-point index into the pattern | `e.position()` | `error.position` | `error.position` | `error.position()` | `err.Position` |
 | Its description, the reason alone | `e.description()` | `error.description` | `error.description` | `error.description()` | `err.Description` |
-| Its message: the description, the position and the pattern as shown | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
-| The pattern refused, exactly as passed | `e.pattern()` | `error.pattern` | `error.pattern` | `error.pattern()` | `err.Pattern` |
+| Its message: the description and the position | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
 
 The description and the message are the same text in every port, and the conformance suite holds
-each refusal to them (`conformance/cases/README.md`, Judging a case). The Rust's error has a
+each refusal to them (`conformance/cases/README.md`, Judging a case). Neither error holds anything
+of the pattern, in its message or in any field (The tools, there). The Rust's error has a
 `reason()` too, a `Reason` for each description, which no other port has.
 
 ## The length of a pattern
@@ -69,8 +69,7 @@ defaults.
 | The error of a refused length | `IRegexConstraintException`, an `IllegalArgumentException` | `IRegexConstraintError`, a `RangeError` | `IRegexConstraintError`, a `ValueError` | `ConstraintError`, held by the enum `IRegexError` as `IRegexError::Constraint` | `*ConstraintError`, an `error` |
 | The option that refused it | `e.constraint()`, of the enum `IRegexConstraintException.Constraint`: `MIN_LENGTH`, `MAX_LENGTH` | `error.constraint`, `'MIN_LENGTH'` or `'MAX_LENGTH'` | `error.constraint`, `'MIN_LENGTH'` or `'MAX_LENGTH'` | `error.constraint()`, of the enum `Constraint`: `MinLength`, `MaxLength` | `err.Constraint`, of the type `Constraint`: `ConstraintMinLength`, `ConstraintMaxLength`, whose text is `MIN_LENGTH`, `MAX_LENGTH` |
 | Its description, the reason alone | `e.description()` | `error.description` | `error.description` | `error.description()` | `err.Description` |
-| Its message: the description and the pattern as shown | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
-| The pattern refused, exactly as passed | `e.pattern()` | `error.pattern` | `error.pattern` | `error.pattern()` | `err.Pattern` |
+| Its message: the description, which states the limit | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
 
 A parser is made once, is immutable, and reads any number of patterns. It has `parse` and nothing
 else, which takes the pattern as the call beside it does, a `String` in the Java, and answers the

@@ -81,11 +81,12 @@ no lone surrogate, so those two skip the cases that have one, as the suite lets 
 3,317 of the 16,515. [`conformance/tools/run_ports.py`](conformance/tools/run_ports.py) runs every
 case against every port from here.
 
-A refusal's message quotes the pattern: at most 40 code points of it, about the position refused,
-each control and invisible character escaped, a backslash written as itself but before a `u`. The
-library quotes only the pattern, which is never secret, and a regular expression's refusal is of use
-only with the text about it. RFC 9485 has no `\u` escape, so a pattern's escapes read as written,
-and every `\u` of a message is the quotation's own.
+A refusal holds nothing of the pattern, in every port, so that it is safe to log whatever the
+pattern holds ([ltr8-io/ltr8-io-standards#64](https://github.com/ltr8-io/ltr8-io-standards/issues/64)).
+Its message states the kind of fault and the position, as in
+`invalid I-Regexp escape (at position 0)`, or, for a pattern refused for its length, the limit; no
+message, field or cause holds a character of the pattern. A caller that shows the pattern quotes
+it itself, with ltr8-unicode-units' quotation.
 
 The suite also holds a differential harness,
 [`conformance/differential/`](conformance/differential/), which generates a corpus of patterns and
