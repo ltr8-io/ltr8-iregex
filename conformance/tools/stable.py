@@ -47,7 +47,7 @@ def python_categories(python: str, tmp: Path) -> tuple[str, list[str | None]]:
 
 def java_categories(home: Path, tmp: Path) -> tuple[str, list[str | None]]:
     out = tmp / f"java-{home.name}"
-    classes = java_classes(out, str(home / "bin" / "javac"))
+    classes, _ = java_classes(out, str(home / "bin" / "javac"))
     path = out / "categories.json"
     done = subprocess.run(
         [*java_runner(str(home / "bin" / "java"), classes), "--categories", str(path)],
@@ -81,7 +81,7 @@ def ask_hosts(pythons, jdks, node, rustc, go) -> list[tuple[str, list[str | None
         if node:
             hosts.append(node_categories(node, Path(tmp)))
         if rustc:
-            runner = rust_runner(rust_binary(Path(tmp), rustc))
+            runner = rust_runner(rust_binary(Path(tmp), rustc)[0])
             hosts.append(runner_categories(runner, Path(tmp)))
         if go:
             hosts.append(runner_categories(go_runner(go_binary(Path(tmp), go)), Path(tmp)))

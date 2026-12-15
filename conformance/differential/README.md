@@ -167,11 +167,22 @@ JDK from 21 on runs the same ones. `--rustc` names the Rust compiler (default `r
 PATH), and `--go` the go command (default `go`); `GOTOOLCHAIN` in its environment chooses the Go.
 `--out` names the output directory (default `out/` here, which git ignores).
 
-The output directory holds `versions.json` (each port's commit and the versions of the hosts), the
-corpora, and in `results/` each port's answers, `CORPUS.PORT.jsonl`, and each comparison's whole
-report, `CORPUS.A-B.compare.txt`, with the first cases of each kind of disagreement shown whole and
-every case of each kind in `CORPUS.A-B.compare.diff.json`. A rerun of one port is
-`corpus.TAG.jsonl` and `corpus.TAG.compare.txt`, as `corpus.java-1.compare.txt`.
+The output directory holds `versions.json` (each port's commit, the versions of the hosts, and each
+port's ltr8 dependencies), the corpora, and in `results/` each port's answers, `CORPUS.PORT.jsonl`,
+and each comparison's whole report, `CORPUS.A-B.compare.txt`, with the first cases of each kind of
+disagreement shown whole and every case of each kind in `CORPUS.A-B.compare.diff.json`. A rerun of
+one port is `corpus.TAG.jsonl` and `corpus.TAG.compare.txt`, as `corpus.java-1.compare.txt`. The run
+prints `versions.json` before it runs a port. A dependency is named with its version, its registry
+and the hash it was held to, or with its git commit, as `run_ports.py` names it too:
+
+```json
+"java dependencies": ["ltr8-unicode-units 1.0.0 (Maven Central, sha1 ...)"],
+"python dependencies": ["ltr8-unicode-units 1.0.0 (PyPI, sha256 ...)"],
+"rust dependencies": ["ltr8-unicode-units 1.0.0 (crates.io, checksum ...)"]
+```
+
+A Rust port that names it by git reads `ltr8-unicode-units-rust (git, rev ...)`. The Python port's
+runners all take the dependencies the run resolved and reports, and resolve no specifier again.
 
 Other entry points:
 

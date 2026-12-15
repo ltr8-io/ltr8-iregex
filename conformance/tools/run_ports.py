@@ -41,11 +41,13 @@ from common import (
     HOLDS_NO_SURROGATE,
     JAVA,
     PORTS,
+    PYTHON_PATH,
     PYTHON_SRC,
     READS_ZERO_AS_UNSET,
     RUST,
     TYPESCRIPT,
     holds_surrogate,
+    python_dependencies,
     read_results,
 )
 from harness import (
@@ -232,6 +234,10 @@ def main() -> None:
         src = (args.python_src or PYTHON_SRC).resolve()
         env = {"IREGEX_PYTHON_SRC": str(src)}
         versions["python port"] = git_state(src.parent)
+        dependencies = python_dependencies(src)
+        # Every shard inherits what is reported here, rather than resolving a specifier again.
+        os.environ[PYTHON_PATH] = os.pathsep.join(str(d.path) for d in dependencies)
+        versions["python dependencies"] = [d.origin for d in dependencies]
         for i, python in enumerate([args.python, *args.also_python]):
             tag = "python" if i == 0 else f"python-{i}"
             versions[tag] = version_of(python)
@@ -243,7 +249,7 @@ def main() -> None:
         hosts.append(("typescript", typescript_runner(args.node, library), None))
     if "java" in ports:
         versions["java port"] = git_state(JAVA)
-        classes = java_classes(out, jdk_tool(jdk, "javac"))
+        classes, versions["java dependencies"] = java_classes(out, jdk_tool(jdk, "javac"))
         javas = [jdk_tool(jdk, "java"), *(jdk_tool(home, "java") for home in args.also_jdk)]
         for i, java in enumerate(javas):
             tag = "java" if i == 0 else f"java-{i}"
@@ -252,7 +258,8 @@ def main() -> None:
     if "rust" in ports:
         versions["rust port"] = git_state(RUST)
         versions["rust"] = version_of(args.rustc)
-        hosts.append(("rust", rust_runner(rust_binary(out, args.rustc)), None))
+        binary, versions["rust dependencies"] = rust_binary(out, args.rustc)
+        hosts.append(("rust", rust_runner(binary), None))
     if "go" in ports:
         versions["go port"] = git_state(GO)
         versions["go"] = go_version(args.go)

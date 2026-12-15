@@ -37,12 +37,15 @@ from common import (
     HERE,
     JAVA,
     PORTS,
+    PYTHON_PATH,
     PYTHON_SRC,
     RUST,
     TYPESCRIPT,
     crates_io_crate,
+    git_origin,
     ltr8_source,
     maven_jar,
+    python_dependencies,
 )
 from harness import (
     compare,
@@ -104,14 +107,15 @@ JAVA_UNITS = re.compile(
 line of its own and not commented out."""
 
 
-def java_classes(out: Path, javac: str) -> Path:
+def java_classes(out: Path, javac: str) -> tuple[Path, list[str]]:
     """The Java port's src/main/java and run_java.java, compiled fresh into the output directory
     for Java 21, so that every JDK from 21 on runs the same classes. The port is compiled on the
     class path, without its module-info.java, which the runner does not need. A port that names
     ltr8-unicode-units in ``UNITS_PIN`` is compiled with that library's source, which the port's
     ``scripts/fetch-units.sh`` puts in its ``.units/``. Otherwise the version its build.gradle.kts
     names is taken from Maven Central, and its jar put in ``jars``, on the class path of each
-    compile and of :func:`harness.java_runner`."""
+    compile and of :func:`harness.java_runner`. Returns the classes, and the origin of each
+    dependency (:class:`common.Dependency`)."""
     classes = out / "java"
     shutil.rmtree(classes, ignore_errors=True)
     package = JAVA / "src" / "main" / "java" / "io" / "ltr8" / "iregex"
@@ -120,15 +124,20 @@ def java_classes(out: Path, javac: str) -> Path:
         raise SystemExit(f"no Java sources in {package}: set IREGEX_JAVA to the Java port")
     lib, runner, jars = classes / "lib", classes / "runner", classes / "jars"
     jars.mkdir(parents=True)
+    origins = []
     if (JAVA / "UNITS_PIN").is_file():
         units = JAVA / ".units" / "src" / "main" / "java" / "io" / "ltr8" / "unicode" / "units"
         found = sorted(str(p) for p in units.glob("*.java"))
-        if not found:
-            raise SystemExit(f"no Java sources in {units}: run scripts/fetch-units.sh in {JAVA}")
+        pin = (JAVA / "UNITS_PIN").read_text().strip()
+        fetched = JAVA / ".units" / "PIN"
+        if not found or not fetched.is_file() or fetched.read_text().strip() != pin:
+            raise SystemExit(f"no Java sources at {pin} in {units}: run scripts/fetch-units.sh")
         sources += found
+        origins.append(git_origin(UNITS_JAVA, pin))
     elif named := JAVA_UNITS.search(gradle := (JAVA / "build.gradle.kts").read_text()):
-        jar = maven_jar("io.ltr8", "ltr8-unicode-units", named.group(1))
+        jar, origin = maven_jar("io.ltr8", "ltr8-unicode-units", named.group(1))
         shutil.copy2(jar, jars / jar.name)
+        origins.append(origin)
     elif any(
         "ltr8-unicode-units" in line and not line.lstrip().startswith("//")
         for line in gradle.splitlines()
@@ -142,8 +151,11 @@ def java_classes(out: Path, javac: str) -> Path:
          str(HERE / "run_java.java")],
         check=True,
     )  # fmt: skip
-    return classes
+    return classes, origins
 
+
+UNITS_JAVA = "ltr8-unicode-units-java"
+"""The repository of ltr8-unicode-units for Java, which the Java port may name in ``UNITS_PIN``."""
 
 UNITS_RUST = "ltr8-unicode-units-rust"
 """The repository of ltr8-unicode-units' Rust crate, which the Rust port may name by git."""
@@ -157,12 +169,13 @@ CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
 """The source cargo names a crate from crates.io by."""
 
 
-def rust_units(build: Path, rustc: str) -> tuple[Path, str] | None:
+def rust_units(build: Path, rustc: str) -> tuple[Path, str, str] | None:
     """The source of ltr8-unicode-units the Rust port names in its Cargo.toml, with that crate's
-    edition; None if it names none. Named by git, it is the tree at the ``rev`` named there, the
-    port's one pin. Named by a version, it is the crate of crates.io the port's Cargo.lock names,
-    at its version and checksum; and where the lock names none, the one cargo resolves the version
-    to, as it would for the port, in a package made for that in ``build``."""
+    edition and its origin (:class:`common.Dependency`); None if it names none. Named by git, it is
+    the tree at the ``rev`` named there, the port's one pin. Named by a version, it is the crate of
+    crates.io the port's Cargo.lock names, at its version and checksum; and where the lock names
+    none, the one cargo resolves the version to, as it would for the port, in a package made for
+    that in ``build``."""
     cargo_toml = RUST / "Cargo.toml"
     dependency = tomllib.loads(cargo_toml.read_text()).get("dependencies", {})
     dependency = dependency.get("ltr8-unicode-units")
@@ -176,16 +189,16 @@ def rust_units(build: Path, rustc: str) -> tuple[Path, str] | None:
             raise SystemExit(f"{cargo_toml} names ltr8-unicode-units without a git rev")
         tree = ltr8_source(UNITS_RUST, rev, RUST)
         edition = tomllib.loads((tree / "Cargo.toml").read_text())["package"]["edition"]
-        return tree / "src" / "lib.rs", edition
+        return tree / "src" / "lib.rs", edition, git_origin(UNITS_RUST, rev)
     if "version" not in dependency or {"path", "registry", "registry-index"} & set(dependency):
         raise SystemExit(f"{cargo_toml} names ltr8-unicode-units by no git rev and no version")
     locked = units_locked(RUST / "Cargo.lock")
     if locked is None:
         locked = units_resolved(build, rustc, dependency["version"])
-    tree = crates_io_crate("ltr8-unicode-units", *locked)
+    tree, origin = crates_io_crate("ltr8-unicode-units", *locked)
     manifest = tomllib.loads((tree / "Cargo.toml").read_text())
     library = tree / manifest.get("lib", {}).get("path", "src/lib.rs")
-    return library, manifest["package"].get("edition", "2015")
+    return library, manifest["package"].get("edition", "2015"), origin
 
 
 def units_locked(lock: Path) -> tuple[str, str] | None:
@@ -230,12 +243,13 @@ def units_resolved(build: Path, rustc: str, version: str) -> tuple[str, str]:
     return locked
 
 
-def rust_binary(out: Path, rustc: str) -> Path:
+def rust_binary(out: Path, rustc: str) -> tuple[Path, list[str]]:
     """The Rust port's src/ and run_rust.rs, compiled fresh into the output directory. It is
     optimized, as a release is, and its arithmetic is checked as a debug build's is, so that an
     overflow is a crash the run reports and no number that has wrapped. A port that depends on
     ltr8-unicode-units is compiled against that crate, built first from the source
-    :func:`rust_units` finds, as cargo would link it."""
+    :func:`rust_units` finds, as cargo would link it. Returns the binary, and the origin of each
+    dependency (:class:`common.Dependency`)."""
     build = out / "rust"
     shutil.rmtree(build, ignore_errors=True)
     build.mkdir(parents=True)
@@ -246,9 +260,11 @@ def rust_binary(out: Path, rustc: str) -> Path:
     common = [rustc, "--edition", "2024", *checks]
     port, binary = build / "libltr8_iregex.rlib", build / "run_rust"
     externs: list[str] = []
+    origins = []
     units = rust_units(build, rustc)
     if units is not None:
-        source, edition = units
+        source, edition, origin = units
+        origins.append(origin)
         rlib = build / "libltr8_unicode_units.rlib"
         subprocess.run(
             [rustc, "--edition", edition, *checks, "--crate-type", "rlib",
@@ -266,7 +282,7 @@ def rust_binary(out: Path, rustc: str) -> Path:
          str(HERE / "run_rust.rs")],
         check=True,
     )  # fmt: skip
-    return binary
+    return binary, origins
 
 
 def go_binary(out: Path, go: str) -> Path:
@@ -346,11 +362,14 @@ def main() -> None:
     if "go" in ports:
         versions["go port"] = git_state(GO)
         versions["go"] = go_version(args.go)
-    (out / "versions.json").write_text(json.dumps(versions, indent=1) + "\n")
-    print(json.dumps(versions, indent=1))
 
     runners = {}
     if "python" in ports:
+        dependencies = python_dependencies()
+        # Every runner of the Python port, the shards of each rerun included, inherits what is
+        # reported here, rather than resolving a specifier again.
+        os.environ[PYTHON_PATH] = os.pathsep.join(str(d.path) for d in dependencies)
+        versions["python dependencies"] = [d.origin for d in dependencies]
         runners["python"] = python_runner(args.python)
     if "typescript" in ports:
         runners["typescript"] = typescript_runner(
@@ -358,7 +377,7 @@ def main() -> None:
         )
     stable_args = []
     if "java" in ports:
-        classes = java_classes(out, jdk_tool(jdk, "javac"))
+        classes, versions["java dependencies"] = java_classes(out, jdk_tool(jdk, "javac"))
         runners["java"] = java_runner(java, classes)
         stable_args += ["--java-classes", str(classes)]
         stable_args += [arg for j in [java, *also_java] for arg in ("--java", j)]
@@ -367,13 +386,15 @@ def main() -> None:
     if "typescript" in ports:
         stable_args += ["--node", args.node]
     if "rust" in ports:
-        binary = rust_binary(out, args.rustc)
+        binary, versions["rust dependencies"] = rust_binary(out, args.rustc)
         runners["rust"] = rust_runner(binary)
         stable_args += ["--rust", str(binary)]
     if "go" in ports:
         binary = go_binary(out, args.go)
         runners["go"] = go_runner(binary)
         stable_args += ["--go", str(binary)]
+    (out / "versions.json").write_text(json.dumps(versions, indent=1) + "\n")
+    print(json.dumps(versions, indent=1))
 
     stable = out / "stable.json"
     subprocess.run(
