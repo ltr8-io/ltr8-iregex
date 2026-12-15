@@ -37,8 +37,10 @@ def typescript_runner(node: str, library: Path) -> list[str]:
 
 
 def java_runner(java: str, classes: Path) -> list[str]:
-    """``classes`` holds ``lib``, the port compiled, and ``runner``, run_java.java compiled."""
-    classpath = os.pathsep.join([str(classes / "lib"), str(classes / "runner")])
+    """``classes`` holds ``lib``, the port compiled, ``runner``, run_java.java compiled, and
+    ``jars``, the jars the port depends on."""
+    jars = sorted(str(j) for j in (classes / "jars").glob("*.jar"))
+    classpath = os.pathsep.join([str(classes / "lib"), str(classes / "runner"), *jars])
     return [java, "-cp", classpath, "RunJava"]
 
 

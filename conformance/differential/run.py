@@ -25,13 +25,14 @@ import argparse
 import itertools
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
 
-from common import GO, HERE, JAVA, PORTS, PYTHON_SRC, RUST, TYPESCRIPT, ltr8_source
+from common import GO, HERE, JAVA, PORTS, PYTHON_SRC, RUST, TYPESCRIPT, ltr8_source, maven_jar
 from harness import (
     compare,
     go_runner,
@@ -85,30 +86,43 @@ def typescript_library(out: Path, use_dist: bool) -> Path:
     return library
 
 
+JAVA_UNITS = re.compile(r'implementation\("io\.ltr8:ltr8-unicode-units:([^"]+)"\)')
+"""The Java port's dependency on ltr8-unicode-units in its build.gradle.kts, and its version."""
+
+
 def java_classes(out: Path, javac: str) -> Path:
     """The Java port's src/main/java and run_java.java, compiled fresh into the output directory
     for Java 21, so that every JDK from 21 on runs the same classes. The port is compiled on the
     class path, without its module-info.java, which the runner does not need. A port that names
     ltr8-unicode-units in ``UNITS_PIN`` is compiled with that library's source, which the port's
-    ``scripts/fetch-units.sh`` puts in its ``.units/``."""
+    ``scripts/fetch-units.sh`` puts in its ``.units/``. Otherwise the version its build.gradle.kts
+    names is taken from Maven Central, and its jar put in ``jars``, on the class path of each
+    compile and of :func:`harness.java_runner`."""
     classes = out / "java"
     shutil.rmtree(classes, ignore_errors=True)
     package = JAVA / "src" / "main" / "java" / "io" / "ltr8" / "iregex"
     sources = sorted(str(p) for p in package.glob("*.java"))
     if not sources:
         raise SystemExit(f"no Java sources in {package}: set IREGEX_JAVA to the Java port")
+    lib, runner, jars = classes / "lib", classes / "runner", classes / "jars"
+    jars.mkdir(parents=True)
     if (JAVA / "UNITS_PIN").is_file():
         units = JAVA / ".units" / "src" / "main" / "java" / "io" / "ltr8" / "unicode" / "units"
         found = sorted(str(p) for p in units.glob("*.java"))
         if not found:
             raise SystemExit(f"no Java sources in {units}: run scripts/fetch-units.sh in {JAVA}")
         sources += found
+    elif named := JAVA_UNITS.search((JAVA / "build.gradle.kts").read_text()):
+        jar = maven_jar("io.ltr8", "ltr8-unicode-units", named.group(1))
+        shutil.copy2(jar, jars / jar.name)
+    path = os.pathsep.join(str(j) for j in sorted(jars.glob("*.jar")))
     common = [javac, "--release", "21", "-encoding", "UTF-8", "-nowarn"]
-    lib, runner = classes / "lib", classes / "runner"
-    subprocess.run([*common, "-d", str(lib), *sources], check=True)
+    subprocess.run([*common, "-cp", path, "-d", str(lib), *sources], check=True)
     subprocess.run(
-        [*common, "-cp", str(lib), "-d", str(runner), str(HERE / "run_java.java")], check=True
-    )
+        [*common, "-cp", os.pathsep.join(filter(None, [str(lib), path])), "-d", str(runner),
+         str(HERE / "run_java.java")],
+        check=True,
+    )  # fmt: skip
     return classes
 
 

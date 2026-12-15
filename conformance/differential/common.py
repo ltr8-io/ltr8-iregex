@@ -14,6 +14,7 @@ read from the port's own manifest and fetched by :func:`ltr8_source`.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -39,7 +40,10 @@ RUST = port_path("IREGEX_RUST", "ltr8-iregex-rust")
 GO = port_path("IREGEX_GO", "ltr8-iregex-go")
 
 SOURCES = HERE / "out" / "sources"
-"""Where the source of an ltr8 library a port depends on is kept, once fetched, by its commit."""
+"""Where the source of an ltr8 library a port depends on is kept, once fetched, by its commit, and
+the jar of one released, by its version."""
+
+MAVEN_CENTRAL = "https://repo1.maven.org/maven2"
 
 
 def ltr8_source(repository: str, rev: str, port: Path) -> Path:
@@ -80,6 +84,27 @@ def ltr8_source(repository: str, rev: str, port: Path) -> Path:
             if not tree.is_dir():
                 raise
     return tree
+
+
+def maven_jar(group: str, artifact: str, version: str) -> Path:
+    """The jar of ``group:artifact:version`` from Maven Central, held to the SHA-1 Central keeps
+    beside it. It is kept under ``SOURCES``, and put there by a rename, as :func:`ltr8_source` keeps
+    a tree."""
+    jar = SOURCES / f"{artifact}-{version}.jar"
+    if jar.is_file():
+        return jar
+    url = f"{MAVEN_CENTRAL}/{group.replace('.', '/')}/{artifact}/{version}/{artifact}-{version}.jar"
+    with urllib.request.urlopen(url, timeout=60) as response:
+        data = response.read()
+    with urllib.request.urlopen(f"{url}.sha1", timeout=60) as response:
+        sha1 = response.read().decode("ascii").split()[0]
+    if hashlib.sha1(data).hexdigest() != sha1:
+        raise SystemExit(f"{url} does not match its SHA-1 {sha1}")
+    SOURCES.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=SOURCES, delete=False) as stage:
+        stage.write(data)
+    os.replace(stage.name, jar)
+    return jar
 
 
 GIT_DEPENDENCY = re.compile(
