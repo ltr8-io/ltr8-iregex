@@ -96,7 +96,8 @@ jobs:
           java-version: ${{ matrix.java }}
 
       # The harness compiles the Rust port from its src/ with rustc alone, and ltr8-unicode-units
-      # first where the port's Cargo.toml names it by git; it fetches that source itself.
+      # first where the port's Cargo.toml names it by git; it fetches that source itself, as it does
+      # the Python port's ltr8 dependencies.
       - name: Set up Rust ${{ matrix.rust }}
         run: |
           rustup toolchain install ${{ matrix.rust }} --profile minimal

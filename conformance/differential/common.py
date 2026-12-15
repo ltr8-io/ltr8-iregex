@@ -16,9 +16,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import tarfile
 import tempfile
+import tomllib
 import urllib.request
 from pathlib import Path
 
@@ -78,6 +80,33 @@ def ltr8_source(repository: str, rev: str, port: Path) -> Path:
             if not tree.is_dir():
                 raise
     return tree
+
+
+GIT_DEPENDENCY = re.compile(
+    r"\s*[A-Za-z0-9._-]+\s*@\s*git\+https://github\.com/ltr8-io/([A-Za-z0-9._-]+?)(?:\.git)?"
+    r"@([0-9a-f]{7,40})\s*"
+)
+"""A dependency of the Python port on an ltr8 library by git, held to a commit."""
+
+
+def python_path() -> list[str]:
+    """The ``src`` of each ltr8 library the Python port names by git in its ``pyproject.toml``, at
+    the commit it names there, the port's one pin, to go on the path beside the port's own. A port
+    whose ``src`` has no ``pyproject.toml`` beside it is read by that of the port's sibling path, as
+    the mutation check's copies are."""
+    project = PYTHON_SRC.parent / "pyproject.toml"
+    if not project.is_file():
+        project = HUB.parent / "ltr8-iregex-python" / "pyproject.toml"
+    if not project.is_file():
+        return []
+    dependencies = tomllib.loads(project.read_text())["project"].get("dependencies", [])
+    path = []
+    for dependency in dependencies:
+        found = GIT_DEPENDENCY.fullmatch(dependency)
+        if found is None:
+            raise SystemExit(f"{project}: the runners read no dependency but an ltr8 one by git")
+        path.append(str(ltr8_source(*found.groups(), PYTHON_SRC.parent) / "src"))
+    return path
 
 
 PORTS = ("python", "typescript", "java", "rust", "go")
