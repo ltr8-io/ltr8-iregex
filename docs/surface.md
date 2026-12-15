@@ -43,7 +43,7 @@ that parsing returns, and in the Go the second value that it returns.
 | Its position, a code-point index into the pattern | `e.position()` | `error.position` | `error.position` | `error.position()` | `err.Position` |
 | Its description, the reason alone | `e.description()` | `error.description` | `error.description` | `error.description()` | `err.Description` |
 | Its message: the description, the position and the pattern as shown | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
-| The pattern refused, exactly as passed | `e.pattern()` | `error.pattern` | `error.pattern` | `error.pattern()` | `err.Pattern` |
+| The pattern refused, exactly as passed | `e.pattern()` | none: the refusal holds no pattern | `error.pattern` | `error.pattern()` | `err.Pattern` |
 
 The description and the message are the same text in every port, and the conformance suite holds
 each refusal to them (`conformance/cases/README.md`, Judging a case). The Rust's error has a
@@ -69,7 +69,7 @@ Python has. Every read has the limit: the calls of Parsing and matching, above, 
 | The option that refused it | `e.constraint()`, of the enum `IRegexConstraintException.Constraint`: `MIN_LENGTH`, `MAX_LENGTH` | `error.constraint`, `'MIN_LENGTH'` or `'MAX_LENGTH'` | `error.constraint`, `'MIN_LENGTH'` or `'MAX_LENGTH'` | `error.constraint()`, of the enum `Constraint`: `MinLength`, `MaxLength` | `err.Constraint`, of the type `Constraint`: `ConstraintMinLength`, `ConstraintMaxLength`, whose text is `MIN_LENGTH`, `MAX_LENGTH` |
 | Its description, the reason alone | `e.description()` | `error.description` | `error.description` | `error.description()` | `err.Description` |
 | Its message: the description and the pattern as shown | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
-| The pattern refused, exactly as passed | `e.pattern()` | `error.pattern` | `error.pattern` | `error.pattern()` | `err.Pattern` |
+| The pattern refused, exactly as passed | `e.pattern()` | none: the refusal holds no pattern | `error.pattern` | `error.pattern()` | `err.Pattern` |
 
 A parser is made once, is immutable, and reads any number of patterns. It has `parse` and nothing
 else, which takes the pattern as the call beside it does, a `String` in the Java, and answers the
