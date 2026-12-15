@@ -211,10 +211,12 @@ def units_locked(lock: Path) -> tuple[str, str] | None:
     named = [p for p in packages if p["name"] == "ltr8-unicode-units"]
     if not named:
         return None
-    if len(named) != 1 or named[0].get("source") != CRATES_IO or "checksum" not in named[0]:
+    if len(named) != 1 or named[0].get("source") != CRATES_IO:
         raise SystemExit(f"{lock} names ltr8-unicode-units other than once from crates.io")
     (package,) = named
-    version, checksum = package["version"], package["checksum"]
+    version, checksum = package["version"], package.get("checksum")
+    if checksum is None:
+        raise SystemExit(f"{lock} keeps no checksum for ltr8-unicode-units {version}")
     if not SEMVER.fullmatch(version):
         raise SystemExit(f"{lock} locks ltr8-unicode-units at {version!r}, no plain semver version")
     if not SHA256.fullmatch(checksum):
