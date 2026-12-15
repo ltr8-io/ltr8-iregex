@@ -27,7 +27,7 @@ one, with its own `CLAUDE.md`, build, history and release steps. Its issues are 
 | TypeScript | `../ltr8-iregex-typescript` | `ltr8-io/ltr8-iregex-typescript` | `@ltr8/iregex`, npm |
 | Python | `../ltr8-iregex-python` | `ltr8-io/ltr8-iregex-python` | `ltr8-iregex`, PyPI |
 | Rust | `../ltr8-iregex-rust` | `ltr8-io/ltr8-iregex-rust` | `ltr8-iregex`, for crates.io; nothing is released |
-| Go | `../ltr8-iregex-go` | `ltr8-io/ltr8-iregex-go` | the module `github.com/ltr8-io/ltr8-iregex-go`; nothing is released |
+| Go | `../ltr8-iregex-go` | `ltr8-io/ltr8-iregex-go` | the module `ltr8.io/iregex`; nothing is released |
 
 A new port's directory is `../ltr8-iregex-<language>` and its repository
 `ltr8-io/ltr8-iregex-<language>`.

@@ -20,7 +20,7 @@ body:
         - TypeScript (@ltr8/iregex)
         - Python (ltr8-iregex)
         - Rust (ltr8-iregex)
-        - Go (github.com/ltr8-io/ltr8-iregex-go)
+        - Go (ltr8.io/iregex)
     validations:
       required: true
   - type: textarea
