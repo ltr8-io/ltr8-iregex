@@ -35,8 +35,10 @@ from common import (
     read_results,
 )
 
-BAD_STRING = "the general category source returned '"
-"""How a bad string answer's message begins, in the Python and the TypeScript."""
+BAD_STRING = tuple(f"the general category source returned {q}" for q in "'\"")
+"""How the Python's message for a bad string answer begins: the answer in single quotes, or in the
+double quotes of ltr8-unicode-units' ``quote``, as the TypeScript's is. The answer is what the
+caller's source returned, and no input."""
 
 JAVA_BAD = (
     "the general category source returned {} for U+{:04X}, which is not a Character.getType"
