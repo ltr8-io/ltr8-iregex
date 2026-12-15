@@ -82,7 +82,7 @@ no lone surrogate, so those two skip the cases that have one, as the suite lets 
 case against every port from here.
 
 A refusal holds nothing of the pattern, in every port, so that it is safe to log whatever the
-pattern holds ([ltr8-io/ltr8-io-standards#64](https://github.com/ltr8-io/ltr8-io-standards/issues/64)).
+pattern holds ([ltr8-io/ltr8-io-standards#64](https://github.com/ltr8-io/ltr8-io-standards/pull/64)).
 Its message states the kind of fault and the position, as in
 `invalid I-Regexp escape (at position 0)`, or, for a pattern refused for its length, the limit; no
 message, field or cause holds a character of the pattern. A caller that shows the pattern quotes

@@ -676,7 +676,7 @@ def fam_excerpt():
             pre = [R.choice(fill) for _ in range(p)]
             post = [R.choice(fill) for _ in range(max(0, L - p - len(bad)))]
             if R.random() < 0.25 and post:
-                # Lone surrogates and astral characters after the refusal, shown escaped or whole.
+                # Lone surrogates and astral characters after the refusal.
                 for _ in range(3):
                     post[R.randrange(len(post))] = R.choice(LONE + [0x1F600, 0x10FFFF, 0x2028, 0x7F])
             if R.random() < 0.3:
