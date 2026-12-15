@@ -9,8 +9,8 @@ A port's location comes from an environment variable, else the hub's sibling dir
 - ``IREGEX_GO``: the Go port (default ``<hub>/../ltr8-iregex-go``).
 
 A port's dependency on another ltr8 library is read from the port's own manifest: by git at a
-commit, it is fetched by :func:`ltr8_source`; released, from its registry, by :func:`maven_jar` or
-:func:`pypi_library`, or by cargo.
+commit, it is fetched by :func:`ltr8_source`; released, from its registry, by :func:`maven_jar`,
+:func:`pypi_library` or :func:`crates_io_crate`.
 """
 
 from __future__ import annotations
@@ -48,6 +48,8 @@ the jar of one released, by its version."""
 
 MAVEN_CENTRAL = "https://repo1.maven.org/maven2"
 PYPI = "https://pypi.org/pypi"
+CRATES = "https://static.crates.io/crates"
+CRATES_INDEX = "https://index.crates.io"
 
 
 def ltr8_source(repository: str, rev: str, port: Path) -> Path:
@@ -109,6 +111,48 @@ def maven_jar(group: str, artifact: str, version: str) -> Path:
         stage.write(data)
     os.replace(stage.name, jar)
     return jar
+
+
+def crates_io_crate(name: str, version: str, checksum: str) -> Path:
+    """The source of the crate ``name`` at ``version`` from crates.io, held to ``checksum``, the
+    SHA-256 a lock file keeps for it: crates.io's index must keep the same for that version, and
+    the crate it serves must have it. A crate that depends on another is refused: an ltr8 library
+    depends on nothing. It is unpacked under ``SOURCES``, by its checksum, and put there by a
+    rename, as :func:`ltr8_source` keeps a tree."""
+    tree = SOURCES / f"{name}-{version}-{checksum}"
+    if tree.is_dir():
+        return tree
+    # The sparse index files a name of four or more characters under its first two and next two.
+    with urllib.request.urlopen(f"{CRATES_INDEX}/{name[:2]}/{name[2:4]}/{name}", timeout=60) as f:
+        entries = [json.loads(line) for line in f.read().decode().splitlines() if line]
+    named = [e for e in entries if e["vers"] == version]
+    if len(named) != 1:
+        raise SystemExit(f"crates.io's index has no {name} {version}")
+    (entry,) = named
+    if entry["cksum"] != checksum:
+        raise SystemExit(
+            f"the checksum locked for {name} {version}, {checksum}, is not crates.io's,"
+            f" {entry['cksum']}"
+        )
+    if any(d.get("kind") != "dev" for d in entry["deps"]):
+        raise SystemExit(f"{name} {version} depends on another crate")
+    url = f"{CRATES}/{name}/{name}-{version}.crate"
+    with urllib.request.urlopen(url, timeout=60) as response:
+        data = response.read()
+    if hashlib.sha256(data).hexdigest() != checksum:
+        raise SystemExit(f"{url} does not match its checksum {checksum}")
+    SOURCES.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=SOURCES) as stage:
+        unpacked = Path(stage) / "tree"
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+            tar.extractall(unpacked, filter="data")
+        try:
+            # A .crate holds one directory, named for the crate and its version.
+            (unpacked / f"{name}-{version}").rename(tree)
+        except OSError:
+            if not tree.is_dir():
+                raise
+    return tree
 
 
 GIT_DEPENDENCY = re.compile(

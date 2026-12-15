@@ -32,7 +32,18 @@ import sys
 import tomllib
 from pathlib import Path
 
-from common import GO, HERE, JAVA, PORTS, PYTHON_SRC, RUST, TYPESCRIPT, ltr8_source, maven_jar
+from common import (
+    GO,
+    HERE,
+    JAVA,
+    PORTS,
+    PYTHON_SRC,
+    RUST,
+    TYPESCRIPT,
+    crates_io_crate,
+    ltr8_source,
+    maven_jar,
+)
 from harness import (
     compare,
     go_runner,
@@ -149,8 +160,9 @@ CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
 def rust_units(build: Path, rustc: str) -> tuple[Path, str] | None:
     """The source of ltr8-unicode-units the Rust port names in its Cargo.toml, with that crate's
     edition; None if it names none. Named by git, it is the tree at the ``rev`` named there, the
-    port's one pin. Named by a version, cargo resolves it from crates.io as it would for the port,
-    in a package made for that in ``build``."""
+    port's one pin. Named by a version, it is the crate of crates.io the port's Cargo.lock names,
+    at its version and checksum; and where the lock names none, the one cargo resolves the version
+    to, as it would for the port, in a package made for that in ``build``."""
     cargo_toml = RUST / "Cargo.toml"
     dependency = tomllib.loads(cargo_toml.read_text()).get("dependencies", {})
     dependency = dependency.get("ltr8-unicode-units")
@@ -167,14 +179,34 @@ def rust_units(build: Path, rustc: str) -> tuple[Path, str] | None:
         return tree / "src" / "lib.rs", edition
     if "version" not in dependency or {"path", "registry", "registry-index"} & set(dependency):
         raise SystemExit(f"{cargo_toml} names ltr8-unicode-units by no git rev and no version")
-    return crates_io_units(build, rustc, dependency["version"])
+    locked = units_locked(RUST / "Cargo.lock")
+    if locked is None:
+        locked = units_resolved(build, rustc, dependency["version"])
+    tree = crates_io_crate("ltr8-unicode-units", *locked)
+    manifest = tomllib.loads((tree / "Cargo.toml").read_text())
+    library = tree / manifest.get("lib", {}).get("path", "src/lib.rs")
+    return library, manifest["package"].get("edition", "2015")
 
 
-def crates_io_units(build: Path, rustc: str, version: str) -> tuple[Path, str]:
-    """The source of the ltr8-unicode-units that cargo, beside ``rustc`` or on the PATH, resolves
-    ``version`` to on crates.io, fetched into its own registry cache and held to the checksum
-    crates.io's index keeps, with the crate's edition. A crate that depends on another is
-    refused: an ltr8 library depends on nothing."""
+def units_locked(lock: Path) -> tuple[str, str] | None:
+    """The version and checksum of the ltr8-unicode-units of crates.io that the lock file ``lock``
+    names; None if there is no such file or it names none."""
+    if not lock.is_file():
+        return None
+    packages = tomllib.loads(lock.read_text()).get("package", [])
+    named = [p for p in packages if p["name"] == "ltr8-unicode-units"]
+    if not named:
+        return None
+    if len(named) != 1 or named[0].get("source") != CRATES_IO or "checksum" not in named[0]:
+        raise SystemExit(f"{lock} names ltr8-unicode-units other than once from crates.io")
+    (package,) = named
+    return package["version"], package["checksum"]
+
+
+def units_resolved(build: Path, rustc: str, version: str) -> tuple[str, str]:
+    """The version and checksum of the ltr8-unicode-units that cargo, beside ``rustc`` or on the
+    PATH, resolves ``version`` to on crates.io, in the lock file it writes for a package made for
+    that in ``build``."""
     found = shutil.which(rustc)
     beside = Path(found).parent / "cargo" if found else None
     cargo = str(beside) if beside is not None and beside.is_file() else shutil.which("cargo")
@@ -187,21 +219,15 @@ def crates_io_units(build: Path, rustc: str, version: str) -> tuple[Path, str]:
         '[package]\nname = "units"\nversion = "0.0.0"\nedition = "2021"\n\n'
         f"[dependencies]\nltr8-unicode-units = {json.dumps(version)}\n"
     )
-    done = subprocess.run(
-        [cargo, "metadata", "--format-version=1", f"--manifest-path={package / 'Cargo.toml'}"],
-        stdout=subprocess.PIPE,
-        text=True,
+    subprocess.run(
+        [cargo, "generate-lockfile", f"--manifest-path={package / 'Cargo.toml'}"],
         env={**os.environ, "RUSTC": found or rustc},
         check=True,
     )
-    named = [p for p in json.loads(done.stdout)["packages"] if p["name"] == "ltr8-unicode-units"]
-    if len(named) != 1 or named[0]["source"] != CRATES_IO:
+    locked = units_locked(package / "Cargo.lock")
+    if locked is None:
         raise SystemExit(f"cargo resolved ltr8-unicode-units {version} to no crate of crates.io")
-    (crate,) = named
-    if any(d["kind"] is None for d in crate["dependencies"]):
-        raise SystemExit(f"ltr8-unicode-units {crate['version']} depends on another crate")
-    (library,) = [t["src_path"] for t in crate["targets"] if "lib" in t["kind"]]
-    return Path(library), crate["edition"]
+    return locked
 
 
 def rust_binary(out: Path, rustc: str) -> Path:

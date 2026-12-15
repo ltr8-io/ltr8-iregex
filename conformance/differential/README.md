@@ -137,9 +137,10 @@ A port's dependency on another ltr8 library is read from its own manifest, and i
 uses. Named by git, it is fetched at the commit named, from a checkout beside the port or from
 GitHub. Released, it comes from its registry: the Java's jar from Maven Central, held to the SHA-1
 kept beside it; the Python's newest release that its specifier admits from PyPI, its wheel held to
-the SHA-256 PyPI keeps and unpacked onto the path; the Rust's crate as cargo resolves its version
-from crates.io. Each is kept in `out/sources/` but the crate, which is in cargo's own cache. A
-dependency named any other way stops the run.
+the SHA-256 PyPI keeps and unpacked onto the path; the Rust's crate from crates.io at the version
+and checksum its `Cargo.lock` names, or, where the lock names none, those of the lock cargo writes
+for its version, the crate held to that checksum, which crates.io's index must keep for that version
+too. Each is kept in `out/sources/`. A dependency named any other way stops the run.
 
 ```bash
 python3 conformance/differential/run.py            # small: about 7,000 patterns, seconds
