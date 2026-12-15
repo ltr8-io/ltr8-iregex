@@ -7,12 +7,19 @@ A port's location comes from an environment variable, else the hub's sibling dir
 - ``IREGEX_JAVA``: the Java port (default ``<hub>/../ltr8-iregex-java``).
 - ``IREGEX_RUST``: the Rust port (default ``<hub>/../ltr8-iregex-rust``).
 - ``IREGEX_GO``: the Go port (default ``<hub>/../ltr8-iregex-go``).
+
+A port's dependency on another ltr8 library, by git at a commit before that library's release, is
+read from the port's own manifest and fetched by :func:`ltr8_source`.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import subprocess
+import tarfile
+import tempfile
+import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -28,6 +35,50 @@ TYPESCRIPT = port_path("IREGEX_TYPESCRIPT", "ltr8-iregex-typescript")
 JAVA = port_path("IREGEX_JAVA", "ltr8-iregex-java")
 RUST = port_path("IREGEX_RUST", "ltr8-iregex-rust")
 GO = port_path("IREGEX_GO", "ltr8-iregex-go")
+
+SOURCES = HERE / "out" / "sources"
+"""Where the source of an ltr8 library a port depends on is kept, once fetched, by its commit."""
+
+
+def ltr8_source(repository: str, rev: str, port: Path) -> Path:
+    """The tree of ``ltr8-io/<repository>`` at the commit ``rev``: read from the commit in a
+    checkout of it beside ``port`` when that holds it, offline, and otherwise from GitHub. It is
+    kept under ``SOURCES``, and put there by a rename, so that the runners of every shard may ask
+    at once."""
+    tree = SOURCES / f"{repository}-{rev}"
+    if tree.is_dir():
+        return tree
+    SOURCES.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=SOURCES) as stage:
+        archive, unpacked = Path(stage) / "archive", Path(stage) / "tree"
+        sibling = port.parent / repository
+        held = subprocess.run(
+            ["git", "-C", str(sibling), "cat-file", "-e", f"{rev}^{{commit}}"],
+            capture_output=True,
+            check=False,
+        )
+        if held.returncode == 0:
+            subprocess.run(
+                ["git", "-C", str(sibling), "archive", "--format=tar", f"--output={archive}", rev],
+                check=True,
+            )
+        else:
+            url = f"https://codeload.github.com/ltr8-io/{repository}/tar.gz/{rev}"
+            with urllib.request.urlopen(url, timeout=60) as response:
+                archive.write_bytes(response.read())
+        unpacked.mkdir()
+        with tarfile.open(archive) as tar:
+            tar.extractall(unpacked, filter="data")
+        if held.returncode != 0:
+            # GitHub's tarball holds one directory, named for the repository and the commit.
+            (unpacked,) = unpacked.iterdir()
+        try:
+            unpacked.rename(tree)
+        except OSError:
+            if not tree.is_dir():
+                raise
+    return tree
+
 
 PORTS = ("python", "typescript", "java", "rust", "go")
 

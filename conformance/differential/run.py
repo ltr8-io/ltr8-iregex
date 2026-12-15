@@ -28,9 +28,10 @@ import os
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
-from common import GO, HERE, JAVA, PORTS, PYTHON_SRC, RUST, TYPESCRIPT
+from common import GO, HERE, JAVA, PORTS, PYTHON_SRC, RUST, TYPESCRIPT, ltr8_source
 from harness import (
     compare,
     go_runner,
@@ -111,27 +112,61 @@ def java_classes(out: Path, javac: str) -> Path:
     return classes
 
 
+UNITS_RUST = "ltr8-unicode-units-rust"
+"""The repository of ltr8-unicode-units' Rust crate, which the Rust port may name by git."""
+
+
+def rust_units() -> tuple[Path, str] | None:
+    """The source of ltr8-unicode-units the Rust port names in its Cargo.toml, at the ``rev`` it
+    names there, the port's one pin, with that crate's edition; None if it names none."""
+    manifest = tomllib.loads((RUST / "Cargo.toml").read_text())
+    dependency = manifest.get("dependencies", {}).get("ltr8-unicode-units")
+    if dependency is None:
+        return None
+    rev = dependency.get("rev") if isinstance(dependency, dict) else None
+    if not rev:
+        raise SystemExit(f"{RUST / 'Cargo.toml'} names ltr8-unicode-units without a git rev")
+    tree = ltr8_source(UNITS_RUST, rev, RUST)
+    edition = tomllib.loads((tree / "Cargo.toml").read_text())["package"]["edition"]
+    return tree / "src" / "lib.rs", edition
+
+
 def rust_binary(out: Path, rustc: str) -> Path:
     """The Rust port's src/ and run_rust.rs, compiled fresh into the output directory. It is
     optimized, as a release is, and its arithmetic is checked as a debug build's is, so that an
-    overflow is a crash the run reports and no number that has wrapped."""
+    overflow is a crash the run reports and no number that has wrapped. A port that depends on
+    ltr8-unicode-units is compiled against that crate, built first from the source
+    :func:`rust_units` fetches, as cargo would link it."""
     build = out / "rust"
     shutil.rmtree(build, ignore_errors=True)
     build.mkdir(parents=True)
     library = RUST / "src" / "lib.rs"
     if not library.is_file():
         raise SystemExit(f"no {library}: set IREGEX_RUST to the Rust port")
-    common = [rustc, "--edition", "2024", "-C", "opt-level=3", "-C", "debug-assertions=on"]
+    checks = ["-C", "opt-level=3", "-C", "debug-assertions=on"]
+    common = [rustc, "--edition", "2024", *checks]
     port, binary = build / "libltr8_iregex.rlib", build / "run_rust"
+    externs: list[str] = []
+    units = rust_units()
+    if units is not None:
+        source, edition = units
+        rlib = build / "libltr8_unicode_units.rlib"
+        subprocess.run(
+            [rustc, "--edition", edition, *checks, "--crate-type", "rlib",
+             "--crate-name", "ltr8_unicode_units", "-o", str(rlib), str(source)],
+            check=True,
+        )  # fmt: skip
+        externs = ["--extern", f"ltr8_unicode_units={rlib}", "-L", f"dependency={build}"]
     subprocess.run(
         [*common, "--crate-type", "rlib", "--crate-name", "ltr8_iregex", "-o", str(port),
-         str(library)],
+         *externs, str(library)],
         check=True,
     )  # fmt: skip
     subprocess.run(
-        [*common, "--extern", f"ltr8_iregex={port}", "-o", str(binary), str(HERE / "run_rust.rs")],
+        [*common, "--extern", f"ltr8_iregex={port}", *externs, "-o", str(binary),
+         str(HERE / "run_rust.rs")],
         check=True,
-    )
+    )  # fmt: skip
     return binary
 
 

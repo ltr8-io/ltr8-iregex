@@ -91,7 +91,8 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
 
-      # The harness compiles the Rust port from its src/ with rustc alone.
+      # The harness compiles the Rust port from its src/ with rustc alone, and ltr8-unicode-units
+      # first where the port's Cargo.toml names it by git; it fetches that source itself.
       - name: Set up Rust ${{ matrix.rust }}
         run: |
           rustup toolchain install ${{ matrix.rust }} --profile minimal
