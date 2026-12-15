@@ -20,9 +20,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "differential"))
 
-from common import PYTHON_SRC
+from common import PYTHON_SRC, resolve_python_dependencies
 from harness import python_runner, run_sharded
 from mutation_check import EQUIVALENT, MUTANTS, make
+from run import git_state
 
 from run_ports import corpus_of, judge
 from suite import CASES, HERE, load_suite
@@ -50,6 +51,11 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     corpus = out / "suite.jsonl"
     suite = (corpus, corpus_of(load_suite(args.cases), corpus))
+    versions = {
+        "python port": git_state(PYTHON_SRC.parent),
+        "python dependencies": resolve_python_dependencies(),
+    }
+    print(json.dumps(versions, indent=1))
     base = failures(args, PYTHON_SRC, suite, out / "port.jsonl")
     if base:
         raise SystemExit(f"the port itself fails {len(base)} cases, the first {base[0]}")

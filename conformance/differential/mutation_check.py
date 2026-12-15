@@ -24,8 +24,9 @@ import shutil
 import sys
 from pathlib import Path
 
-from common import HERE, PYTHON_SRC
+from common import HERE, PYTHON_SRC, resolve_python_dependencies
 from harness import compare, diff_of, python_runner, run_sharded
+from run import git_state
 
 FIXED = {
     "limits", "limits-optional", "nesting", "excerpt", "bitset", "shortcut-parse",
@@ -205,6 +206,11 @@ def main() -> None:
     }  # fmt: skip
     if subsets["corpus"] is None:
         raise SystemExit(f"no corpus and TypeScript results in {out}: run run.py --full first")
+    versions = {
+        "python port": git_state(PYTHON_SRC.parent),
+        "python dependencies": resolve_python_dependencies(),
+    }
+    print(json.dumps(versions, indent=1))
     survivors = []
     for name in args.only or MUTANTS:
         make(name, work / name)

@@ -184,7 +184,9 @@ and the hash it was held to, or with its git commit, as `run_ports.py` names it 
 ```
 
 A Rust port that names it by git reads `ltr8-unicode-units-rust (git, rev ...)`. The Python port's
-runners all take the dependencies the run resolved and reports, and resolve no specifier again.
+runners all take the dependencies the run resolved and reports, and resolve no specifier again. So
+do the copies of the port that `mutation_check.py` and `../tools/mutants.py` run, each resolved once
+by the port in `IREGEX_PYTHON_SRC` and printed before the first mutant.
 
 Other entry points:
 

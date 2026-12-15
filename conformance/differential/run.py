@@ -37,7 +37,6 @@ from common import (
     HERE,
     JAVA,
     PORTS,
-    PYTHON_PATH,
     PYTHON_SRC,
     RUST,
     SEMVER,
@@ -47,7 +46,7 @@ from common import (
     git_origin,
     ltr8_source,
     maven_jar,
-    python_dependencies,
+    resolve_python_dependencies,
 )
 from harness import (
     compare,
@@ -372,11 +371,7 @@ def main() -> None:
 
     runners = {}
     if "python" in ports:
-        dependencies = python_dependencies()
-        # Every runner of the Python port, the shards of each rerun included, inherits what is
-        # reported here, rather than resolving a specifier again.
-        os.environ[PYTHON_PATH] = os.pathsep.join(str(d.path) for d in dependencies)
-        versions["python dependencies"] = [d.origin for d in dependencies]
+        versions["python dependencies"] = resolve_python_dependencies()
         runners["python"] = python_runner(args.python)
     if "typescript" in ports:
         runners["typescript"] = typescript_runner(
