@@ -54,8 +54,8 @@ MUTANTS = {
     ),
     "category-name-cut": (
         "_parse.py",
-        'shown = f"{name}..." if length > _CATEGORY_NAME_SHOWN else name',
-        'shown = f"{name}..." if length >= _CATEGORY_NAME_SHOWN else name',
+        "name_start + min(length, 3)]\n        if length > 2 or not",
+        "name_start + min(length, 2)]\n        if not",
     ),
     "quantity-ceiling": ("_parse.py", "if value > 0x7FFF_FFFF:", "if value >= 0x7FFF_FFFF:"),
     "nesting-limit": (
@@ -133,18 +133,10 @@ MUTANTS = {
         "                return False\n"
         "            following",
     ),
-    "excerpt-centre": (
-        "_errors.py",
-        "start = max(0, min(position - _EXCERPT // 2, length - _EXCERPT))",
-        "start = max(0, min(position - _EXCERPT // 2 + 1, length - _EXCERPT))",
-    ),
-    "show-bidi": ("_errors.py", "*range(0x2066, 0x206A),", "*range(0x2066, 0x2069),"),
     "category-message": (
         "_category.py",
-        'f"U+{ord(ch):04X}, which is not a two-letter general category other than Cs"\n'
-        "        )\n    raise TypeError",
-        'f"U+{ord(ch):X}, which is not a two-letter general category other than Cs"\n'
-        "        )\n    raise TypeError",
+        "returned '{escape(answer)}' for",
+        "returned '{answer}' for",
     ),
     "category-cs": (
         "_category.py",

@@ -137,9 +137,10 @@ A port's dependency on another ltr8 library is read from its own manifest, and i
 uses. Named by git, it is fetched at the commit named, from a checkout beside the port or from
 GitHub. Released, it comes from its registry: the Java's jar from Maven Central, held to the SHA-1
 kept beside it; the Python's newest release that its specifier admits from PyPI, its wheel held to
-the SHA-256 PyPI keeps and unpacked onto the path; the Rust's crate as cargo resolves its version
-from crates.io. Each is kept in `out/sources/` but the crate, which is in cargo's own cache. A
-dependency named any other way stops the run.
+the SHA-256 PyPI keeps and unpacked onto the path; the Rust's crate from crates.io at the version
+and checksum its `Cargo.lock` names, or, where the lock names none, those of the lock cargo writes
+for its version, the crate held to that checksum, which crates.io's index must keep for that version
+too. Each is kept in `out/sources/`. A dependency named any other way stops the run.
 
 ```bash
 python3 conformance/differential/run.py            # small: about 7,000 patterns, seconds
@@ -166,11 +167,22 @@ JDK from 21 on runs the same ones. `--rustc` names the Rust compiler (default `r
 PATH), and `--go` the go command (default `go`); `GOTOOLCHAIN` in its environment chooses the Go.
 `--out` names the output directory (default `out/` here, which git ignores).
 
-The output directory holds `versions.json` (each port's commit and the versions of the hosts), the
-corpora, and in `results/` each port's answers, `CORPUS.PORT.jsonl`, and each comparison's whole
-report, `CORPUS.A-B.compare.txt`, with the first cases of each kind of disagreement shown whole and
-every case of each kind in `CORPUS.A-B.compare.diff.json`. A rerun of one port is
-`corpus.TAG.jsonl` and `corpus.TAG.compare.txt`, as `corpus.java-1.compare.txt`.
+The output directory holds `versions.json` (each port's commit, the versions of the hosts, and each
+port's ltr8 dependencies), the corpora, and in `results/` each port's answers, `CORPUS.PORT.jsonl`,
+and each comparison's whole report, `CORPUS.A-B.compare.txt`, with the first cases of each kind of
+disagreement shown whole and every case of each kind in `CORPUS.A-B.compare.diff.json`. A rerun of
+one port is `corpus.TAG.jsonl` and `corpus.TAG.compare.txt`, as `corpus.java-1.compare.txt`. The run
+prints `versions.json` before it runs a port. A dependency is named with its version, its registry
+and the hash it was held to, or with its git commit, as `run_ports.py` names it too:
+
+```json
+"java dependencies": ["ltr8-unicode-units 1.0.0 (Maven Central, sha1 ...)"],
+"python dependencies": ["ltr8-unicode-units 1.0.0 (PyPI, sha256 ...)"],
+"rust dependencies": ["ltr8-unicode-units 1.0.0 (crates.io, checksum ...)"]
+```
+
+A Rust port that names it by git reads `ltr8-unicode-units-rust (git, rev ...)`. The Python port's
+runners all take the dependencies the run resolved and reports, and resolve no specifier again.
 
 Other entry points:
 
@@ -364,27 +376,27 @@ before.
 
 ## The mutation check
 
-`mutation_check.py` makes 24 copies of the Python port, each with one deliberate defect, and runs
+`mutation_check.py` makes 22 copies of the Python port, each with one deliberate defect, and runs
 each on a subset of the corpora: every case of the fixed families, every tenth of the rest, every
-tenth call-log case and every other counting-source case. A defect is caught when the copy
-disagrees with the TypeScript port's answers. The defects aim at the Python port's shortcuts and
-at the rules that are easy to get subtly wrong: the parser's fast paths, the category-name excerpt,
-the quantity ceiling, the nesting limit, the copying of a compiled atom, sizing, the crossing, the
+tenth call-log case and every other counting-source case. A defect is caught when the copy disagrees
+with the TypeScript port's answers. The defects aim at the Python port's shortcuts and at the rules
+that are easy to get subtly wrong: the parser's fast paths, the cut of a long category name, the
+quantity ceiling, the nesting limit, the copying of a compiled atom, sizing, the crossing, the
 flipped bounds of a negated class, merging ranges, acceptance, the order of closures, the bit-set
-path, the message excerpt and escapes, and the checks of a source's answer. It plants no defect in
-another port.
+path, and the checks of a source's answer and the escaping of a bad one in its message. It plants no
+defect in another port.
 
-On the corpora of the full run below, 23 of the 24 are caught. The survivor, `negclass-flip`, is
-equivalent: a 0 put before bounds that begin with 0 flips their parity as removing that 0 does. Two
-defects show why two of the families exist. `crossing-repeat-first` is caught only by
-limits-optional. The plain corpus has no min-0 repeat around an atom sized exactly to the limit.
-`closure-order` is caught only by padcount: it changes the order of the source's questions within
-a step, all about one code point, which a pure source cannot observe.
+On the corpora of a full run of the Python port at commit `26ab18e` and the TypeScript port at
+commit `b2384fc`, 21 of the 22 are caught. The survivor, `negclass-flip`, is equivalent: a 0 put
+before bounds that begin with 0 flips their parity as removing that 0 does. Two defects show why two
+of the families exist. `crossing-repeat-first` is caught only by limits-optional. The plain corpus
+has no min-0 repeat around an atom sized exactly to the limit. `closure-order` is caught only by
+padcount: it changes the order of the source's questions within a step, all about one code point,
+which a pure source cannot observe.
 
 Some defects are caught by few results, and the corpus is thin there. Counted over the three
-subsets, each disagreeing field once: `category-cs` (a source answering `Cs`) 35,
-`category-name-cut` (an unknown category name of 16 or 17 code points) 48, and `crossing-bar` (a
-crossing at a `|`) 61. `range-merge` (adjacent class ranges) is caught 17 times in the main
+subsets, each disagreeing field once: `category-cs` (a source answering `Cs`) 35 and `crossing-bar`
+(a crossing at a `|`) 61. `range-merge` (adjacent class ranges) is caught 17 times in the main
 corpus and 211 times in the derived ones. Every other defect is caught more than 100 times.
 
 ## What it does not cover

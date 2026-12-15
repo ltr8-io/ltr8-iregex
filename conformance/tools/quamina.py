@@ -491,7 +491,7 @@ def answer(cases: list[dict], work: Path, args) -> dict[str, list[dict]]:
         "python": lambda: python_runner(args.python),
         "typescript": lambda: typescript_runner(args.node, typescript_library(work, False)),
         "java": lambda: java_runner(
-            jdk_tool(jdk, "java"), java_classes(work, jdk_tool(jdk, "javac"))
+            jdk_tool(jdk, "java"), java_classes(work, jdk_tool(jdk, "javac"))[0]
         ),
     }
     answers = {}

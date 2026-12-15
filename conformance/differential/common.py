@@ -9,8 +9,12 @@ A port's location comes from an environment variable, else the hub's sibling dir
 - ``IREGEX_GO``: the Go port (default ``<hub>/../ltr8-iregex-go``).
 
 A port's dependency on another ltr8 library is read from the port's own manifest: by git at a
-commit, it is fetched by :func:`ltr8_source`; released, from its registry, by :func:`maven_jar` or
-:func:`pypi_library`, or by cargo.
+commit, it is fetched by :func:`ltr8_source`; released, from its registry, by :func:`maven_jar`,
+:func:`pypi_library` or :func:`crates_io_crate`. Each is a :class:`Dependency`, which says for the
+run's report what the port was built with.
+
+``IREGEX_PYTHON_PATH`` is set by ``run.py`` and ``../tools/run_ports.py`` for their runners: the
+Python port's dependencies as the run resolved them once (:func:`python_path`).
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ import tomllib
 import urllib.request
 import zipfile
 from pathlib import Path
+from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 HUB = HERE.parent.parent
@@ -44,10 +49,25 @@ GO = port_path("IREGEX_GO", "ltr8-iregex-go")
 
 SOURCES = HERE / "out" / "sources"
 """Where the source of an ltr8 library a port depends on is kept, once fetched, by its commit, and
-the jar of one released, by its version."""
+one released by its version, or a crate by its checksum."""
 
 MAVEN_CENTRAL = "https://repo1.maven.org/maven2"
 PYPI = "https://pypi.org/pypi"
+CRATES = "https://static.crates.io/crates"
+CRATES_INDEX = "https://index.crates.io"
+
+
+class Dependency(NamedTuple):
+    """An ltr8 library a port is built with: where its tree, its jar or its unpacked wheel is, and
+    what it is and where it came from, as a run reports it, such as
+    ``ltr8-unicode-units 1.0.0 (PyPI, sha256 ...)``."""
+
+    path: Path
+    origin: str
+
+
+def git_origin(repository: str, rev: str) -> str:
+    return f"{repository} (git, rev {rev})"
 
 
 def ltr8_source(repository: str, rev: str, port: Path) -> Path:
@@ -90,13 +110,14 @@ def ltr8_source(repository: str, rev: str, port: Path) -> Path:
     return tree
 
 
-def maven_jar(group: str, artifact: str, version: str) -> Path:
+def maven_jar(group: str, artifact: str, version: str) -> Dependency:
     """The jar of ``group:artifact:version`` from Maven Central, held to the SHA-1 Central keeps
     beside it. It is kept under ``SOURCES``, and put there by a rename, as :func:`ltr8_source` keeps
     a tree."""
     jar = SOURCES / f"{artifact}-{version}.jar"
     if jar.is_file():
-        return jar
+        sha1 = hashlib.sha1(jar.read_bytes()).hexdigest()
+        return Dependency(jar, f"{artifact} {version} (Maven Central, sha1 {sha1})")
     url = f"{MAVEN_CENTRAL}/{group.replace('.', '/')}/{artifact}/{version}/{artifact}-{version}.jar"
     with urllib.request.urlopen(url, timeout=60) as response:
         data = response.read()
@@ -108,7 +129,50 @@ def maven_jar(group: str, artifact: str, version: str) -> Path:
     with tempfile.NamedTemporaryFile(dir=SOURCES, delete=False) as stage:
         stage.write(data)
     os.replace(stage.name, jar)
-    return jar
+    return Dependency(jar, f"{artifact} {version} (Maven Central, sha1 {sha1})")
+
+
+def crates_io_crate(name: str, version: str, checksum: str) -> Dependency:
+    """The source of the crate ``name`` at ``version`` from crates.io, held to ``checksum``, the
+    SHA-256 a lock file keeps for it: crates.io's index must keep the same for that version, and
+    the crate it serves must have it. A crate that depends on another is refused: an ltr8 library
+    depends on nothing. It is unpacked under ``SOURCES``, by its checksum, and put there by a
+    rename, as :func:`ltr8_source` keeps a tree."""
+    tree = SOURCES / f"{name}-{version}-{checksum}"
+    held = Dependency(tree, f"{name} {version} (crates.io, checksum {checksum})")
+    if tree.is_dir():
+        return held
+    # The sparse index files a name of four or more characters under its first two and next two.
+    with urllib.request.urlopen(f"{CRATES_INDEX}/{name[:2]}/{name[2:4]}/{name}", timeout=60) as f:
+        entries = [json.loads(line) for line in f.read().decode().splitlines() if line]
+    named = [e for e in entries if e["vers"] == version]
+    if len(named) != 1:
+        raise SystemExit(f"crates.io's index has no {name} {version}")
+    (entry,) = named
+    if entry["cksum"] != checksum:
+        raise SystemExit(
+            f"the checksum locked for {name} {version}, {checksum}, is not crates.io's,"
+            f" {entry['cksum']}"
+        )
+    if any(d.get("kind") != "dev" for d in entry["deps"]):
+        raise SystemExit(f"{name} {version} depends on another crate")
+    url = f"{CRATES}/{name}/{name}-{version}.crate"
+    with urllib.request.urlopen(url, timeout=60) as response:
+        data = response.read()
+    if hashlib.sha256(data).hexdigest() != checksum:
+        raise SystemExit(f"{url} does not match its checksum {checksum}")
+    SOURCES.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=SOURCES) as stage:
+        unpacked = Path(stage) / "tree"
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+            tar.extractall(unpacked, filter="data")
+        try:
+            # A .crate holds one directory, named for the crate and its version.
+            (unpacked / f"{name}-{version}").rename(tree)
+        except OSError:
+            if not tree.is_dir():
+                raise
+    return held
 
 
 GIT_DEPENDENCY = re.compile(
@@ -145,7 +209,7 @@ def satisfies(version: tuple[int, ...], clauses: list[tuple[str, tuple[int, ...]
     return True
 
 
-def pypi_library(name: str, specifier: str) -> Path:
+def pypi_library(name: str, specifier: str) -> Dependency:
     """The newest final release of ``name`` on PyPI that ``specifier`` admits, and is not yanked:
     its one pure-Python wheel, held to the SHA-256 PyPI keeps for it, unpacked under ``SOURCES``
     by a rename, as :func:`ltr8_source` keeps a tree, to go on the path. A wheel that requires
@@ -169,9 +233,6 @@ def pypi_library(name: str, specifier: str) -> Path:
     if not admitted:
         raise SystemExit(f"PyPI has no release of {name} that {specifier!r} admits")
     version = max(admitted)[1]
-    tree = SOURCES / f"{name}-{version}-py3-none-any"
-    if tree.is_dir():
-        return tree
     wheels = [
         f
         for f in releases[version]
@@ -180,9 +241,14 @@ def pypi_library(name: str, specifier: str) -> Path:
     if len(wheels) != 1:
         raise SystemExit(f"{name} {version} on PyPI has no one pure-Python wheel")
     (wheel,) = wheels
+    sha256 = wheel["digests"]["sha256"]
+    tree = SOURCES / f"{name}-{version}-py3-none-any"
+    held = Dependency(tree, f"{name} {version} (PyPI, sha256 {sha256})")
+    if tree.is_dir():
+        return held
     with urllib.request.urlopen(wheel["url"], timeout=60) as response:
         data = response.read()
-    if hashlib.sha256(data).hexdigest() != wheel["digests"]["sha256"]:
+    if hashlib.sha256(data).hexdigest() != sha256:
         raise SystemExit(f"{wheel['url']} does not match its SHA-256")
     SOURCES.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=SOURCES) as stage:
@@ -198,33 +264,48 @@ def pypi_library(name: str, specifier: str) -> Path:
         except OSError:
             if not tree.is_dir():
                 raise
-    return tree
+    return held
 
 
-def python_path() -> list[str]:
-    """What the Python port's ``pyproject.toml`` names, to go on the path beside the port's own:
-    each ltr8 library named by git, its ``src`` at the commit named there, the port's one pin, and
-    each released on PyPI, its newest release the specifier admits. A port whose ``src`` has no
-    ``pyproject.toml`` beside it is read by that of the port's sibling path, as the mutation check's
-    copies are."""
-    project = PYTHON_SRC.parent / "pyproject.toml"
+PYTHON_PATH = "IREGEX_PYTHON_PATH"
+"""What ``run.py`` and ``../tools/run_ports.py`` set for their runners: the paths of
+:func:`python_dependencies`, as the run resolved and reported them, joined by ``os.pathsep``."""
+
+
+def python_dependencies(src: Path = PYTHON_SRC) -> list[Dependency]:
+    """What the ``pyproject.toml`` of the Python port in ``src`` names, to go on the path beside
+    the port's own: each ltr8 library named by git, its ``src`` at the commit named there, the
+    port's one pin, and each released on PyPI, its newest release the specifier admits. A port
+    whose ``src`` has no ``pyproject.toml`` beside it is read by that of the port's sibling path,
+    as the mutation check's copies are."""
+    project = src.parent / "pyproject.toml"
     if not project.is_file():
         project = HUB.parent / "ltr8-iregex-python" / "pyproject.toml"
     if not project.is_file():
         return []
     dependencies = tomllib.loads(project.read_text())["project"].get("dependencies", [])
-    path = []
+    held = []
     for dependency in dependencies:
         if found := GIT_DEPENDENCY.fullmatch(dependency):
-            path.append(str(ltr8_source(*found.groups(), PYTHON_SRC.parent) / "src"))
+            repository, rev = found.groups()
+            tree = ltr8_source(repository, rev, src.parent)
+            held.append(Dependency(tree / "src", git_origin(repository, rev)))
         elif found := RELEASED_DEPENDENCY.fullmatch(dependency):
-            path.append(str(pypi_library(*found.groups())))
+            held.append(pypi_library(*found.groups()))
         else:
             raise SystemExit(
                 f"{project}: the runners read no dependency but an ltr8 one, by git at a commit or"
                 f" released on PyPI: {dependency!r}"
             )
-    return path
+    return held
+
+
+def python_path() -> list[str]:
+    """The Python port's dependencies, to go on the path: those of :data:`PYTHON_PATH` where a run
+    set it, so that every shard runs with what the run reports, and otherwise resolved here."""
+    if (paths := os.environ.get(PYTHON_PATH)) is not None:
+        return paths.split(os.pathsep) if paths else []
+    return [str(d.path) for d in python_dependencies()]
 
 
 PORTS = ("python", "typescript", "java", "rust", "go")

@@ -679,14 +679,13 @@ the TypeScript port on Node 24.23.0 1.2 seconds, the Java port on Java 25.0.2 1.
 Rust port 0.8 seconds. Most of the Python's time is in the patterns accepted at the limit, each a
 program of 200,000 instructions.
 
-The differential harness's mutation check plants 24 defects in copies of the Python port. The suite
-alone catches 20 of them, and so does each half of it alone, the hand-made families and the corpus.
+The differential harness's mutation check plants 22 defects in copies of the Python port. The suite
+alone catches 18 of them, and so does each half of it alone, the hand-made families and the corpus.
 The four it does not catch are outside it: `negclass-flip` is equivalent (the harness says why);
-`closure-order` changes only the order of a source's questions within a step; `category-message`
-and `category-cs` change what a bad source's answer raises. Where a defect was caught by only a
-case or two, cases were added for it: crossings at each instruction of an alternation
-(`crossing-bar`), guarded copies of atoms that compile to nothing (`copy-skip-empty-guarded`),
-category names of 16 code points (`category-name-cut`) and U+2069 in a message (`show-bidi`).
+`closure-order` changes only the order of a source's questions within a step; `category-message` and
+`category-cs` change what a bad source's answer raises. Where a defect was caught by only a case or
+two, cases were added for it: crossings at each instruction of an alternation (`crossing-bar`) and
+guarded copies of atoms that compile to nothing (`copy-skip-empty-guarded`).
 
 ## Changing the suite
 
@@ -694,9 +693,9 @@ A case is never changed to fit a port; a port that fails a case has a defect, or
 either is a hub issue. A new case goes at the end of its group in `write_cases.py`, so that no id
 moves. A case that comes to ask another question, its pattern, its options or its source changed,
 takes a new id, and its old one is retired: `RETIRED` in [`../tools/suite.py`](../tools/suite.py)
-holds every retired id, and `check.py` refuses a case that takes one. `lengths.utf-8.1` to `.99`
-are retired: they counted a length in bytes of UTF-8. The group `lengths.code-points` counts code
-points in their place. A new family is a new file here, laid out as above and written by `suite.dump_family`, with
-its row in the table; a reader needs no change to read it. Regenerating `corpus.json` after a
-change to the generator gives other cases under the same ids, and is a change of the suite like any
-other.
+holds every retired id, and `check.py` refuses a case that takes one. `lengths.utf-8.1` to `.99` are
+retired: they counted a length in bytes of UTF-8. The group `lengths.code-points` counts code points
+in their place. A new family is a new file here, laid out as above and written by
+`suite.dump_family`, with its row in the table; a reader needs no change to read it. Regenerating
+`corpus.json` after a change to the generator gives other cases under the same ids, and is a change
+of the suite like any other.
