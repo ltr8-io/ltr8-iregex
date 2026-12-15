@@ -13,9 +13,8 @@ commit, it is fetched by :func:`ltr8_source`; released, from its registry, by :f
 :func:`pypi_library` or :func:`crates_io_crate`. Each is a :class:`Dependency`, which says for the
 run's report what the port was built with.
 
-``IREGEX_PYTHON_PATH`` is set by ``run.py``, ``mutation_check.py``, ``../tools/run_ports.py`` and
-``../tools/mutants.py`` for their runners: the Python port's dependencies as the run resolved them
-once (:func:`python_path`).
+``IREGEX_PYTHON_PATH`` is set by every tool that runs the Python port, for its runners: the port's
+dependencies as the run resolved them once (:func:`resolve_python_dependencies`).
 """
 
 from __future__ import annotations
