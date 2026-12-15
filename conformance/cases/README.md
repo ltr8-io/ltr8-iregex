@@ -182,7 +182,10 @@ A pattern is then judged in this order, and is refused for the first that refuse
 Every code point counts one, however many bytes of UTF-8 or units of UTF-16 it takes, and a lone
 surrogate counts one. A string that is no UTF-8 counts one for each maximal subpart of its bytes
 that is none (A string that is no UTF-8). 1,024 times U+1F600 is within the default, as 1,024 times
-`a` is; with an `a` after it, it is past. A position is in code points too.
+`a` is, read with no option and with a `max_length` of 1,024 (`lengths.code-points.100` and `.101`);
+with an `a` after it, or once more, it is past (`.11`, `.12` and `.103`). 8,192 times U+1F600 is
+within a `max_length` of 8,192 (`.102`), and once more past it (`.24`). A position is in code points
+too.
 
 A port whose strings are not code points counts only where it has to. `n` UTF-16 code units are from
 `n / 2` to `n` code points, and `n` bytes of UTF-8 from `n / 4` to `n`. So the length in units alone
@@ -473,12 +476,12 @@ runs.
 | [`code-points`](code-points.json) | 48 | Supplementary characters, `.` and line terminators, lone surrogates |
 | [`corpus`](corpus.json) | 13,524 | The differential generator's families, frozen with the answers every port gives |
 | [`grammar`](grammar.json) | 154 | Each production of RFC 9485 section 3, accepted, with inputs |
-| [`lengths`](lengths.json) | 207 | The least and the greatest length of a pattern, at each edge and one past it, and the options that make no parser |
+| [`lengths`](lengths.json) | 211 | The least and the greatest length of a pattern, at each edge and one past it, and the options that make no parser |
 | [`limits`](limits.json) | 465 | 200,000 instructions, at each instruction of each construct, and groups nested 1,000 deep, at each and one past |
 | [`quantifiers`](quantifiers.json) | 92 | Every quantifier form, leading zeros, the ceiling 2,147,483,647, runs |
 | [`quamina`](quamina.json) | 997 | Quamina's sample patterns, from Michael Kay's XSLT regex-syntax tests, at a pinned commit |
 | [`refusals`](refusals.json) | 485 | Every description, in each place, with its position and exact message |
-| Total | 16,605 | |
+| Total | 16,609 | |
 
 The hand-made families are written by `../tools/write_cases.py` from tables in it: the ports'
 tests, carried pattern by pattern and verdict by verdict, and cases written from RFC 9485 and from

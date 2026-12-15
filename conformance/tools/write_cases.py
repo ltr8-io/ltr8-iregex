@@ -1138,6 +1138,15 @@ def lengths() -> Family:
     # What is wrong with a pattern past the limit is not reached, beyond ASCII as in it.
     f.ref("code-points", "\u00e9" * 1022 + "\\d", ESCAPE, 1022, options={})
     f.length("code-points", "\u00e9" * 1023 + "\\d", "MAX_LENGTH", {})
+    # U+1F600, four bytes of UTF-8 and two units of UTF-16, as many times as each limit admits:
+    # the default, read with no option and with it stated, and the greatest.
+    for options, n in [
+        ({}, default),
+        ({"max_length": default}, default),
+        ({"max_length": most}, most),
+    ]:
+        f.acc("code-points", SMILE * n, [SMILE * n], [SMILE * (n + 1)], options=options)
+    f.length("code-points", SMILE * (default + 1), "MAX_LENGTH", {"max_length": default})
     return f
 
 
