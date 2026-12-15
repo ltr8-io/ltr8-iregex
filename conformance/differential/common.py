@@ -97,20 +97,20 @@ LONGEST = 8192
 """The greatest ``max_length`` a caller may name."""
 
 
-def utf8_length(cps: list[int]) -> int:
-    """The length of a text in bytes of UTF-8, a lone surrogate counting three: what a limit on a
+def length(cps: list[int]) -> int:
+    """The length of a text in code points, a lone surrogate counting one: what a limit on a
     pattern's length counts (``cases/README.md``, The length of a pattern)."""
-    return sum(1 if c < 0x80 else 2 if c < 0x800 else 3 if c < 0x10000 else 4 for c in cps)
+    return len(cps)
 
 
 def raised(cps: list[int]) -> dict | None:
     """The options under which every port reads a pattern whatever its length: none for one the
     default admits, else the greatest ``max_length``. A pattern past that is refused by
     every port, so a corpus that means to ask anything else of it is at fault."""
-    length = utf8_length(cps)
-    if length > LONGEST:
-        raise ValueError(f"a pattern of {length} bytes is past {LONGEST}, and no port reads it")
-    return {"max_length": LONGEST} if length > DEFAULT_MAX_LENGTH else None
+    n = length(cps)
+    if n > LONGEST:
+        raise ValueError(f"a pattern of {n} code points is past {LONGEST}, and no port reads it")
+    return {"max_length": LONGEST} if n > DEFAULT_MAX_LENGTH else None
 
 
 def is_high(c: int) -> bool:

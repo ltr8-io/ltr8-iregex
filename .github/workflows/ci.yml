@@ -104,6 +104,12 @@ jobs:
           check-latest: true
           cache: false
 
+      # A Java port that depends on ltr8-unicode-units before its release names it in UNITS_PIN, and
+      # the harness compiles it with that library's source, which the port's own script fetches.
+      - name: Fetch the Java port's ltr8-unicode-units
+        working-directory: ltr8-iregex-java
+        run: if [ -f UNITS_PIN ]; then scripts/fetch-units.sh; fi
+
       # The harness builds the TypeScript port from its src/ with the port's own esbuild.
       - name: Install the TypeScript port's dependencies
         working-directory: ltr8-iregex-typescript

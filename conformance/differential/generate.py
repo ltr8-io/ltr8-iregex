@@ -882,8 +882,8 @@ def fam_optional_limits():
 
 def fam_lengths():
     """Patterns at a length limit and past it, by default and set, well formed and not, and
-    options no parser is made with. Those beyond ASCII stand at the limit's edges in bytes of
-    UTF-8, where a count of code points or of UTF-16 units admits more."""
+    options no parser is made with. Those beyond ASCII stand at the limit's edges in code points,
+    where a count of bytes of UTF-8 or of UTF-16 units refuses more."""
     low, high = DEFAULT_MAX_LENGTH, LONGEST
     for options, edge in [({}, low), ({"max_length": 1}, 1), ({"max_length": 64}, 64),
                           ({"max_length": high}, high)]:  # fmt: skip
@@ -893,16 +893,15 @@ def fam_lengths():
             if n > 9:
                 emit("lengths", s2c("a" * (n - 9) + "a{200000}"), options=options)
                 emit("lengths", s2c("(" * n), options=options)
-    for n, size in [(low // 4, 4), (low + 1, 4), (low // 3, 3), (low + 1, 3)]:
-        c = {3: 0x2028, 4: 0x1F600}[size]
+    for n, c in [(low, 0x1F600), (low + 1, 0x1F600), (low, 0x2028), (low + 1, 0x2028)]:
         emit("lengths", [c] * n, [[c] * n], options={})
     emit("lengths", [0xD800] * (low + 1), options={})
     for options, edge in [({}, low), ({"max_length": 64}, 64), ({"max_length": high}, high)]:
-        for c, size in [(0xE9, 2), (0x20AC, 3), (0x1F600, 4), (0xDC00, 3)]:
-            for k in (edge // size, edge // size - 1):
+        for c in (0xE9, 0x20AC, 0x1F600, 0xDC00):
+            for k in (edge, edge - 1):
                 for n in (edge - 1, edge, edge + 1):
-                    pattern = [c] * k + [0x61] * (n - k * size)
-                    if n >= k * size:
+                    pattern = [c] * k + [0x61] * (n - k)
+                    if n >= k:
                         emit("lengths", pattern, [pattern[:600]], options=options)
                         least = {"min_length": edge, "max_length": high}
                         emit("lengths", pattern, [pattern[:600]], options=least)

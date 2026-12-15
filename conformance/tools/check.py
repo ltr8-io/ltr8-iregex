@@ -12,7 +12,7 @@ name and each id is of the form ``FAMILY.NAME`` of that family; that ids are uni
 suite; that a text value is an array exactly when it holds a lone
 surrogate, and never a high surrogate directly before a low one; that each message is what the
 README's rule makes of its description, pattern and position; that a case is refused for a length
-exactly where the README's rule refuses it, its length counted in bytes of UTF-8, with the rule's
+exactly where the README's rule refuses it, its length counted in code points, with the rule's
 description and message; that a case judged by a port's
 default source depends on no code point outside the stable set (``stable-categories.json``); that
 the hand-made families are as ``write_cases.py`` writes them; and that the README's table of
@@ -32,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "differential"))
 
-from common import DEFAULT_MAX_LENGTH, LONGEST, utf8_length
+from common import DEFAULT_MAX_LENGTH, LONGEST, length
 
 import stable
 import write_cases
@@ -94,10 +94,10 @@ def length_refusal(pattern: list[int], options: dict) -> dict | None:
     least, most = options.get("min_length", 0), options.get("max_length", DEFAULT_MAX_LENGTH)
     if least < 0 or not 1 <= most <= LONGEST or least > most:
         return UNBUILT
-    length = utf8_length(pattern)
-    if least <= length <= most:
+    n = length(pattern)
+    if least <= n <= most:
         return None
-    constraint, limit = ("MIN_LENGTH", least) if length < least else ("MAX_LENGTH", most)
+    constraint, limit = ("MIN_LENGTH", least) if n < least else ("MAX_LENGTH", most)
     return {
         "constraint": constraint,
         "description": write_cases.length_description(constraint, limit),

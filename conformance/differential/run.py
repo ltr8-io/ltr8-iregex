@@ -87,13 +87,21 @@ def typescript_library(out: Path, use_dist: bool) -> Path:
 def java_classes(out: Path, javac: str) -> Path:
     """The Java port's src/main/java and run_java.java, compiled fresh into the output directory
     for Java 21, so that every JDK from 21 on runs the same classes. The port is compiled on the
-    class path, without its module-info.java, which the runner does not need."""
+    class path, without its module-info.java, which the runner does not need. A port that names
+    ltr8-unicode-units in ``UNITS_PIN`` is compiled with that library's source, which the port's
+    ``scripts/fetch-units.sh`` puts in its ``.units/``."""
     classes = out / "java"
     shutil.rmtree(classes, ignore_errors=True)
     package = JAVA / "src" / "main" / "java" / "io" / "ltr8" / "iregex"
     sources = sorted(str(p) for p in package.glob("*.java"))
     if not sources:
         raise SystemExit(f"no Java sources in {package}: set IREGEX_JAVA to the Java port")
+    if (JAVA / "UNITS_PIN").is_file():
+        units = JAVA / ".units" / "src" / "main" / "java" / "io" / "ltr8" / "unicode" / "units"
+        found = sorted(str(p) for p in units.glob("*.java"))
+        if not found:
+            raise SystemExit(f"no Java sources in {units}: run scripts/fetch-units.sh in {JAVA}")
+        sources += found
     common = [javac, "--release", "21", "-encoding", "UTF-8", "-nowarn"]
     lib, runner = classes / "lib", classes / "runner"
     subprocess.run([*common, "-d", str(lib), *sources], check=True)

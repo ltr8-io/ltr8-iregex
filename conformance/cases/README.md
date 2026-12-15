@@ -121,19 +121,22 @@ A string of some languages, such as Go's, is any bytes, and may be no UTF-8. A t
 points, so no case holds such a string. A port that can be given one answers as follows, and holds
 each answer by a test of its own.
 
-A string is read from its start. A byte at which no well-formed UTF-8 sequence begins is one that is
-no UTF-8, and reading goes on at the next byte. So each byte of an overlong form, of a sequence cut
-short, of an encoded surrogate and of a value past U+10FFFF is one on its own: `ED A0 80` is three.
-U+FFFD written as its own three bytes is an ordinary code point.
+A string is read from its start. Where no well-formed UTF-8 sequence begins, the bytes that are no
+UTF-8 are the maximal subpart there (Unicode, section 3.9): the longest start of a well-formed
+sequence that the bytes hold, or the one byte where none starts. It counts one, as the one U+FFFD a
+decoder writes for it, and reading goes on after it. So a sequence cut short is one, as `E2 82`
+before an `a` is, and each byte of an overlong form, of an encoded surrogate and of a value past
+U+10FFFF is one on its own: `C0 80` is two, and `ED A0 80` three. U+FFFD written as its own three
+bytes is an ordinary code point.
 
-- **An input** that holds such a byte matches nothing, as one that holds a lone surrogate does.
-- **A pattern** that holds one is refused with the syntax error, at the first such byte, whatever
-  else in it is no I-Regexp. Its description is `pattern is not valid UTF-8`, and its position
-  counts the code points before that byte. The pattern's length is judged first, as every pattern's
-  is, and is the number of its bytes.
-- **A message** shows each such byte as `\xNN`, in two upper-case hexadecimal digits, and counts it
-  as one code point where it cuts a long pattern. The bytes `61 C3 A9 FF 28` are refused with
-  `pattern is not valid UTF-8 (at position 2 in "aé\xFF(")`.
+- **An input** that holds such bytes matches nothing, as one that holds a lone surrogate does.
+- **A pattern** that holds them is refused with the syntax error, at the first maximal subpart,
+  whatever else in it is no I-Regexp. Its description is `pattern is not valid UTF-8`, and its
+  position counts the code points before that subpart. The pattern's length is judged first, as
+  every pattern's is, in code points, each maximal subpart one.
+- **A message** shows each such byte as `\xNN`, in two upper-case hexadecimal digits, and counts
+  each maximal subpart as one code point where it cuts a long pattern. The bytes `61 C3 A9 FF 28`
+  are refused with `pattern is not valid UTF-8 (at position 2 in "aé\xFF(")`.
 
 A lone surrogate has no UTF-8, so the reader of a port whose strings are UTF-8 skips each case that
 holds an array.
@@ -141,13 +144,13 @@ holds an array.
 ## The length of a pattern
 
 RFC 9485 gives a pattern no greatest length. The limit is this library's, and these are its rules.
-**A length is the pattern's in UTF-8, in bytes, in every language**, so that every port refuses the
+**A length is the pattern's in code points, in every language**, so that every port refuses the
 same patterns.
 
 | Option | Admits | Default |
 |---|---|---|
-| `min_length` | a pattern of at least this many bytes, 0 or more | 0, which is every length |
-| `max_length` | a pattern of at most this many bytes, 1 to 8,192 | 1,024 |
+| `min_length` | a pattern of at least this many code points, 0 or more | 0, which is every length |
+| `max_length` | a pattern of at most this many code points, 1 to 8,192 | 1,024 |
 
 The options make no parser where `min_length` is below 0, where `max_length` is below 1 or above
 8,192, or where `min_length` is above `max_length`, set or by default: a `min_length` of 1,025 takes
@@ -158,8 +161,8 @@ has no read without a limit.
 A port whose entry in [`docs/differences.md`](../../docs/differences.md) says that a `max_length` of
 0 is one not set makes a parser of the default from it. Two cases state that option and refuse it,
 `lengths.no-parser.1` and `lengths.no-parser.14`. On each, such a port is held to this in place of
-the refusal: the parser is made, and it refuses a pattern of 1,025 bytes for `max_length` and not
-one of 1,024. The two are run and not skipped.
+the refusal: the parser is made, and it refuses a pattern of 1,025 code points for `max_length` and
+not one of 1,024. The two are run and not skipped.
 
 A port whose options are of an unsigned type cannot be given a negative one. Five cases state one,
 and say that the options make no parser: `lengths.no-parser.2`, `.5`, `.6`, `.7` and `.15`. There
@@ -177,23 +180,24 @@ A pattern is then judged in this order, and is refused for the first that refuse
    same whatever the lengths, and no option raises it: `a{200000}` is nine characters, and refused.
    "The size of a pattern", below, says how they are counted.
 
-A code point counts one byte to U+007F, two to U+07FF, three to U+FFFF and four after that. A lone
-surrogate, which has no UTF-8, counts three, and no character is replaced to be counted. 256 times
-U+1F600 is 1,024 bytes and within the default; with an `a` after it, it is past. A position is still
-in code points, in every port.
+Every code point counts one, however many bytes of UTF-8 or units of UTF-16 it takes, and a lone
+surrogate counts one. A string that is no UTF-8 counts one for each maximal subpart of its bytes
+that is none (A string that is no UTF-8). 1,024 times U+1F600 is within the default, as 1,024 times
+`a` is; with an `a` after it, it is past. A position is in code points too.
 
-A port whose strings are not UTF-8 counts only where it has to. `n` UTF-16 code units are from `n`
-to `3n` bytes, and `n` code points from `n` to `4n`. So one comparison admits a pattern whose
-greatest length is within `max_length` and whose least is not below `min_length`, and one refuses a
-pattern whose least is past `max_length`. Only a pattern between is counted, and no further than
-`max_length`.
+A port whose strings are not code points counts only where it has to. `n` UTF-16 code units are from
+`n / 2` to `n` code points, and `n` bytes of UTF-8 from `n / 4` to `n`. So the length in units alone
+admits a pattern whose greatest count is within `max_length` and whose least is not below
+`min_length`, and refuses one whose least is past `max_length`. Only a pattern between is counted,
+and no further than the answer needs: a limit of `n` code points reads at most `2n` UTF-16 units or
+`4n` bytes.
 
 A pattern refused for its length is not malformed: the library declines it. Its error is the port's
 constraint error, which is neither a subclass nor a superclass of the syntax error, and carries:
 
 - `constraint`: `MIN_LENGTH` or `MAX_LENGTH`, the option that refused it;
-- `description`: `pattern is shorter than the minimum length of N in UTF-8 bytes`, or `pattern is
-  longer than the maximum length of N in UTF-8 bytes`, where `N` is the option's value, or its
+- `description`: `pattern is shorter than the minimum length of N in code points`, or `pattern is
+  longer than the maximum length of N in code points`, where `N` is the option's value, or its
   default, in decimal digits with no separator;
 - `message`: the description, then ` (in "`, the pattern as shown, and `")`. The pattern is shown as
   in a syntax error's message, but from its start: whole when it is at most 64 code points long, and
@@ -355,9 +359,9 @@ most one question. The characters and ranges of a class are searched and not wal
 grows at most as the logarithm of their number.
 
 So `([^\p{Cn}]?){99999}` takes as long for each character of its input when its class names `\p{Cn}`
-165 times. That pattern is 1,003 bytes, and is read by default. A port that tries a class's members
-one by one lets such a pattern cost a hundred times the work or more. No case holds this, since no
-case states a time. A port holds it by a test of its own, which compares the two.
+165 times. That pattern is 1,003 code points, and is read by default. A port that tries a class's
+members one by one lets such a pattern cost a hundred times the work or more. No case holds this,
+since no case states a time. A port holds it by a test of its own, which compares the two.
 
 ## Judging a case
 
@@ -486,9 +490,9 @@ README states (the shared source, a category's members, a pattern's size, a refu
 never taken from a port. Of their 1,994 cases, 487 carry the tables of the ports' tests and READMEs;
 the other 1,507 are written for the suite.
 
-A case whose pattern is longer than 1,024 bytes, and which asks something other than the limit,
-states a `max_length` of 8,192, the upper bound. A pattern longer than that, which a port's tests
-may have held before there was a limit, is here as one its length refuses.
+A case whose pattern is longer than 1,024 code points, and which asks something other than the
+limit, states a `max_length` of 8,192, the upper bound. A pattern longer than that, which a port's
+tests may have held before there was a limit, is here as one its length refuses.
 
 - **grammar.** The ports' list of patterns in the interoperable subset, each given inputs; the
   ports' match tests, row by row; empty branches and groups; the edges of RFC 9485's character
@@ -526,8 +530,9 @@ may have held before there was a limit, is here as one its length refuses.
   equal to the `max_length`; the empty pattern; a pattern wrong in another way too, at a limit and
   one past it, in the grammar, in its nesting and in its expansion; an option beside the shared
   source; what a message shows of a pattern; options that make no parser. Beyond ASCII, characters
-  of two, three and four bytes at each edge of the default, of 8,192 and of limits set lower, one
-  byte past it, and across it; the first and the last code point of each width; lone surrogates.
+  of two, three and four bytes of UTF-8, each one code point, at each edge of the default, of 8,192
+  and of limits set lower, one past it, and across it; the first and the last code point of each
+  width; lone surrogates, one each.
 - **categories-shared.** Each of the 36 names, as `\p` and `\P`, alone, in a class, negated in a
   class and beside a literal, against two code points of each two-letter category, one of them above
   U+4234D; two escapes in one class, negated or not; a category beside an astral range.
@@ -623,8 +628,8 @@ python3 conformance/tools/mutants.py       # the suite against the harness's mut
   `--also-python` and `--also-jdk` add interpreters and JDKs, and `--jobs 1` runs one process a
   port. A case that holds a lone surrogate is left out for the Rust and the Go, whose strings hold
   none, and counted; its other texts are judged. The Go is held to the default on the two cases that
-  state a `max_length` of 0, with a pattern of 1,024 bytes and one of 1,025. It exits 1 if any port
-  fails any case, naming each. It proves the suite true of every port from outside, before and
+  state a `max_length` of 0, with a pattern of 1,024 code points and one of 1,025. It exits 1 if any
+  port fails any case, naming each. It proves the suite true of every port from outside, before and
   beside each port's own reader.
 - `write_cases.py` and `freeze.py` write the families; each, given `--check`, writes nothing and
   exits 1 if a file differs from what it would write. `freeze.py` refuses to write a case on which

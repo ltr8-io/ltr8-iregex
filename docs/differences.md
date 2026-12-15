@@ -97,14 +97,16 @@ its own way. Between the Go and each of the Python and the TypeScript.
 ### `max-length-of-0-not-set`
 
 The Go port reads a `MaxLength` of 0 as one not set, and so makes a parser of the default, 1,024
-bytes. The other ports refuse to make one. A Go program states its options in a struct, whose fields
-are 0 until they are set, and Go's own packages read a 0 there as the default. The port cannot tell
-a 0 that was written from one that was not. A negative length is refused, as in every port.
+code points. The other ports refuse to make one. A Go program states its options in a struct, whose
+fields are 0 until they are set, and Go's own packages read a 0 there as the default. The port
+cannot tell a 0 that was written from one that was not. A negative length is refused, as in every
+port.
 
 Two cases of the suite state a `max_length` of 0 and refuse it. The Go is held on them to the
 default instead, and runs both, by the rule in `conformance/cases/README.md`, The length of a
 pattern. The comparer holds the Go to making a parser of such options, and the other port to making
-none. `run_ports.py` holds the Go to the rule, over a pattern of 1,024 bytes and one of 1,025.
+none. `run_ports.py` holds the Go to the rule, over a pattern of 1,024 code points and one of
+1,025.
 Between the Go and each other port.
 
 ## Ones the comparison keeps out
@@ -208,11 +210,12 @@ who needs two hosts to agree passes both the same source.
   pattern, so its pickle carries what reads a pattern longer than the default again. Its `repr` is
   the call that reads the pattern under the defaults, and shows no option, as it shows no source.
   The other ports have neither.
-- **How a length is counted.** It is in bytes of UTF-8 in every port, and one answer. The Java's and
-  the TypeScript's strings are UTF-16 and the Python's are code points, so each has its own bounds
-  that spare it a count (`conformance/cases/README.md`, The length of a pattern), and no caller of
-  those three finds a length with `length()`, `.length` or `len` but for a pattern of ASCII. A Rust
-  `&str` and a Go `string` are bytes, so there a length is the string's own `len`.
+- **How a length is counted.** It is in code points in every port, and one answer. The Java's and
+  the TypeScript's strings are UTF-16, and a Rust `&str` and a Go `string` are bytes, so each of
+  those four has bounds that spare it a count (`conformance/cases/README.md`, The length of a
+  pattern), and no caller of them finds a length with `length()`, `.length` or `len` but for a
+  pattern of ASCII. The Python's strings are code points, so there a length is the string's own
+  `len`.
 - **The constraint error's class.** `IRegexConstraintException` extends `IllegalArgumentException`
   in the Java, `IRegexConstraintError` extends `RangeError` in the TypeScript, and is a `ValueError`
   in the Python: each the language's own for a value outside what is allowed. In the Rust it is
@@ -244,14 +247,14 @@ who needs two hosts to agree passes both the same source.
   source is not asked. A Python `str` may hold a high surrogate followed by a low one as two code
   points, which a UTF-16 string cannot tell from the supplementary character they encode; the Python
   takes them as two lone surrogates, so such an input matches nothing and such a pattern is refused,
-  as each lone surrogate is in every port. They count six bytes of a pattern's length, three each,
-  where the character counts four.
+  as each lone surrogate is in every port. They count two code points of a pattern's length, one
+  each, where the character counts one.
 - **A string that is no UTF-8.** A Go string is any bytes. In the Go port an input that is no UTF-8
-  matches nothing, and a pattern that is none is a syntax error at the first byte that is none, its
-  description `pattern is not valid UTF-8`, each such byte shown in the message as `\xNN`
-  (`conformance/cases/README.md`, A string that is no UTF-8). The Rust answers such an input alike,
-  in `matches_bytes`, and no pattern can be one, since its `parse` takes a `&str`. No other port can
-  be given such a byte.
+  matches nothing, and a pattern that is none is a syntax error at the first maximal subpart of bytes
+  that are none, each such subpart one code point, its description `pattern is not valid UTF-8`,
+  each such byte shown in the message as `\xNN` (`conformance/cases/README.md`, A string that is no
+  UTF-8). The Rust answers such an input alike, in `matches_bytes`, and no pattern can be one, since
+  its `parse` takes a `&str`. No other port can be given such a byte.
 - **A caller's error.** The Java refuses a `null` argument with a `NullPointerException` naming the
   argument. The Python refuses a pattern or an input that is not a `str`, a source that cannot be
   called, and a length that is not an `int`, with a `TypeError`. The TypeScript checks no argument's
