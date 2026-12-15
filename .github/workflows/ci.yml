@@ -38,6 +38,10 @@ jobs:
     env:
       # The Go that builds is the one installed, and never one that Go fetches for itself.
       GOTOOLCHAIN: local
+      # A Go port's ltr8 dependencies, by a pseudo-version before their release, are fetched from
+      # their repositories, and never from the proxy, which keeps the first copy of a module for
+      # good. The harness sets the same for its own build.
+      GOPRIVATE: github.com/ltr8-io/*,ltr8.io/*
     steps:
       # The hub and each port side by side, so that the tools find the ports at their default
       # sibling paths.
@@ -98,7 +102,7 @@ jobs:
           rustup toolchain install ${{ matrix.rust }} --profile minimal
           rustup default ${{ matrix.rust }}
 
-      # There is no go.sum to key a cache by, since the port has no dependency.
+      # No cache: the port's ltr8 dependencies are fetched from their repositories on each run.
       - uses: actions/setup-go@v7
         with:
           go-version: ${{ matrix.go }}

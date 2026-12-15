@@ -116,6 +116,10 @@ UNITS_RUST = "ltr8-unicode-units-rust"
 """The repository of ltr8-unicode-units' Rust crate, which the Rust port may name by git."""
 
 
+GOPRIVATE = "github.com/ltr8-io/*,ltr8.io/*"
+"""The modules Go fetches from their repositories and never from its proxy or checksum database."""
+
+
 def rust_units() -> tuple[Path, str] | None:
     """The source of ltr8-unicode-units the Rust port names in its Cargo.toml, at the ``rev`` it
     names there, the port's one pin, with that crate's edition; None if it names none."""
@@ -172,8 +176,9 @@ def rust_binary(out: Path, rustc: str) -> Path:
 
 def go_binary(out: Path, go: str) -> Path:
     """run_go.go built against the Go port's working tree, in a module made in the output directory.
-    The proxy is off, since neither has a dependency and nothing here may ask for the port's
-    module, whose first copy the proxy keeps for good."""
+    The ltr8 modules are private to Go, so that nothing here asks the proxy for one: it keeps the
+    first copy of a module for good. The port's dependencies among them, ltr8-unicode-units by a
+    pseudo-version, are fetched from their repositories."""
     if not (GO / "go.mod").is_file():
         raise SystemExit(f"no {GO / 'go.mod'}: set IREGEX_GO to the Go port")
     build = out / "go"
@@ -189,7 +194,7 @@ def go_binary(out: Path, go: str) -> Path:
     )
     shutil.copy(HERE / "run_go.go", build / "main.go")
     binary = build / "run_go"
-    env = {**os.environ, "GOPROXY": "off", "GOFLAGS": "-mod=mod", "GOWORK": "off"}
+    env = {**os.environ, "GOPRIVATE": GOPRIVATE, "GOFLAGS": "-mod=mod", "GOWORK": "off"}
     subprocess.run([go, "build", "-o", str(binary), "."], cwd=build, env=env, check=True)
     return binary
 
