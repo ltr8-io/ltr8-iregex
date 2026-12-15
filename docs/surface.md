@@ -13,7 +13,7 @@ changed here in the same change. Where the ports differ in more than a name,
 | TypeScript | `@ltr8/iregex`, ESM and CommonJS | `parseIRegex`, `iregexParser`, `IRegexSyntaxError`, `IRegexConstraintError`, and the types `IRegex`, `IRegexParser`, `IRegexParserOptions` and `GeneralCategorySource` |
 | Python | `ltr8.iregex` | `__all__`: `GeneralCategorySource`, `IRegex`, `IRegexConstraintError`, `IRegexSyntaxError`, `parse_iregex` |
 | Rust | the crate `ltr8_iregex` | `IRegex`, `IRegexParser` and `IRegexParserBuilder`, `IRegexError` with `SyntaxError` and `ConstraintError`, `Reason`, `Constraint`, `BuildError`, `GeneralCategory`, `UNICODE_VERSION` |
-| Go | `github.com/ltr8-io/ltr8-iregex-go`, named `iregex` | `Parse`, `Regexp`, `NewParser`, `Parser`, `ParserOptions`, `SyntaxError`, `ConstraintError`, `Constraint` with `ConstraintMinLength` and `ConstraintMaxLength`, `GeneralCategorySource`, `Categories`, `CategoryError`, `DefaultMaxLength`, `MaxLengthLimit` |
+| Go | `ltr8.io/iregex`, named `iregex` | `Parse`, `Regexp`, `NewParser`, `Parser`, `ParserOptions`, `SyntaxError`, `ConstraintError`, `Constraint` with `ConstraintMinLength` and `ConstraintMaxLength`, `GeneralCategorySource`, `Categories`, `CategoryError`, `DefaultMaxLength`, `MaxLengthLimit` |
 
 The syntax tree and the compiled automaton are published by none. The vocabulary of categories is
 published by the Rust, whose language has no type for one, and by the Go, whose `Categories()` lists

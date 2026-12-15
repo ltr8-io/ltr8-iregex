@@ -136,7 +136,7 @@ def go_binary(out: Path, go: str) -> Path:
     build = out / "go"
     shutil.rmtree(build, ignore_errors=True)
     build.mkdir(parents=True)
-    module = "github.com/ltr8-io/ltr8-iregex-go"
+    module = "ltr8.io/iregex"
     version = next(
         line for line in (GO / "go.mod").read_text().splitlines() if line.startswith("go ")
     )

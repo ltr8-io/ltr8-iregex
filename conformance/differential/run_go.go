@@ -20,7 +20,7 @@ import (
 	"strconv"
 	"unicode"
 
-	iregex "github.com/ltr8-io/ltr8-iregex-go"
+	iregex "ltr8.io/iregex"
 )
 
 // In the order the shared source indexes them, and not the port's own list, which it would test.

@@ -34,7 +34,7 @@ Each port's README says how to install and use it.
 | TypeScript | [ltr8-iregex-typescript](https://github.com/ltr8-io/ltr8-iregex-typescript) | `@ltr8/iregex` | Node 24 and later, and current browsers |
 | Python | [ltr8-iregex-python](https://github.com/ltr8-io/ltr8-iregex-python) | `ltr8-iregex` | Python 3.11 and later |
 | Rust | [ltr8-iregex-rust](https://github.com/ltr8-io/ltr8-iregex-rust) | `ltr8-iregex`, not yet released | Rust 1.85 and later, with `alloc` and no standard library |
-| Go | [ltr8-iregex-go](https://github.com/ltr8-io/ltr8-iregex-go) | `github.com/ltr8-io/ltr8-iregex-go`, not yet released | Go 1.26 and later |
+| Go | [ltr8-iregex-go](https://github.com/ltr8-io/ltr8-iregex-go) | `ltr8.io/iregex`, not yet released | Go 1.26 and later |
 
 What these pages say of every port is said of the ports in the table, which a port joins when it
 passes the suite.

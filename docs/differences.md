@@ -274,7 +274,7 @@ who needs two hosts to agree passes both the same source.
   ESM and CommonJS builds with declarations, for Node and current browsers; the Python is the
   namespace package `ltr8.iregex`, typed, its modules but `__init__.py` private; the Rust is the
   crate `ltr8-iregex`, imported as `ltr8_iregex`, which needs `alloc` and no standard library, and
-  carries Unicode's licence for its table; the Go is the module `github.com/ltr8-io/ltr8-iregex-go`,
+  carries Unicode's licence for its table; the Go is the module `ltr8.io/iregex`,
   whose package is `iregex`, with nothing but the standard library.
 
 ## In the ports' own tests
