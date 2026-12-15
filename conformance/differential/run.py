@@ -183,7 +183,7 @@ def rust_units(build: Path, rustc: str) -> tuple[Path, str, str] | None:
     the tree at the ``rev`` named there, the port's one pin. Named by a version, it is the crate of
     crates.io the port's Cargo.lock names, at its version and checksum; and where the lock names
     none, the one cargo resolves the version to, as it would for the port, in a package made for
-    that in ``build``."""
+    that in ``build``. Either must be a version the requirement admits."""
     cargo_toml = RUST / "Cargo.toml"
     dependency = tomllib.loads(cargo_toml.read_text()).get("dependencies", {})
     dependency = dependency.get("ltr8-unicode-units")
@@ -203,6 +203,11 @@ def rust_units(build: Path, rustc: str) -> tuple[Path, str, str] | None:
     locked = units_locked(RUST / "Cargo.lock")
     if locked is None:
         locked = units_resolved(build, rustc, dependency["version"])
+    if not cargo_admits(dependency["version"], locked[0]):
+        raise SystemExit(
+            f"ltr8-unicode-units {locked[0]} is locked, which {cargo_toml}'s requirement"
+            f" {dependency['version']!r} does not admit"
+        )
     tree, origin = crates_io_crate("ltr8-unicode-units", *locked)
     manifest = tomllib.loads((tree / "Cargo.toml").read_text())
     library = tree / manifest.get("lib", {}).get("path", "src/lib.rs")
@@ -229,6 +234,50 @@ def units_locked(lock: Path) -> tuple[str, str] | None:
     if not SHA256.fullmatch(checksum):
         raise SystemExit(f"{lock} keeps {checksum!r} for ltr8-unicode-units, no SHA-256")
     return version, checksum
+
+
+CARGO_CLAUSE = re.compile(r"\s*(\^|~|=|>=|>|<=|<)?\s*([0-9]+)(?:\.([0-9]+))?(?:\.([0-9]+))?\s*")
+"""A clause of a cargo version requirement, against a release: no wildcard, and no pre-release."""
+
+
+def cargo_admits(requirement: str, version: str) -> bool:
+    """Whether the plain semver ``version`` meets every clause of ``requirement``, as cargo reads
+    one: a bare version is a caret requirement, and a version given in part stands for every
+    version it is a prefix of."""
+
+    def bound(parts: list[int]) -> tuple[int, ...]:
+        return (*parts, 0, 0)[:3]
+
+    v = tuple(map(int, version.split(".")))
+    for clause in requirement.split(","):
+        found = CARGO_CLAUSE.fullmatch(clause)
+        if found is None:
+            raise SystemExit(f"the harness reads no version requirement {requirement!r}")
+        op = found[1] or "^"
+        given = [int(n) for n in found.groups()[1:] if n is not None]
+        least = bound(given)
+        # The least version past every one that ``given`` is a prefix of.
+        past = bound([*given[:-1], given[-1] + 1])
+        if op in "^~":
+            # Caret: past the leftmost part that is not 0, or the last given where every one is 0.
+            # Tilde: past the minor where it is given, else past the major.
+            i = (
+                next((i for i, n in enumerate(given) if n), len(given) - 1)
+                if op == "^"
+                else min(len(given), 2) - 1
+            )
+            met = least <= v < bound([*given[:i], given[i] + 1])
+        else:
+            met = {
+                "=": least <= v < past,
+                ">=": v >= least,
+                ">": v >= past,
+                "<=": v < past,
+                "<": v < least,
+            }[op]
+        if not met:
+            return False
+    return True
 
 
 def units_resolved(build: Path, rustc: str, version: str) -> tuple[str, str]:
