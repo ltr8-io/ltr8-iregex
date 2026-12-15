@@ -140,7 +140,9 @@ kept beside it; the Python's newest release that its specifier admits from PyPI,
 the SHA-256 PyPI keeps and unpacked onto the path; the Rust's crate from crates.io at the version
 and checksum its `Cargo.lock` names, or, where the lock names none, those of the lock cargo writes
 for its version, the crate held to that checksum, which crates.io's index must keep for that version
-too. Each is kept in `out/sources/`. A dependency named any other way stops the run.
+too. A version locked must be a plain semver one and a checksum a SHA-256, before either names a
+path, so that no lock names a tree outside `out/sources/`. Each is kept in `out/sources/`. A
+dependency named any other way stops the run.
 
 ```bash
 python3 conformance/differential/run.py            # small: about 7,000 patterns, seconds

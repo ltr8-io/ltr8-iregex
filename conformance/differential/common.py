@@ -132,13 +132,31 @@ def maven_jar(group: str, artifact: str, version: str) -> Dependency:
     return Dependency(jar, f"{artifact} {version} (Maven Central, sha1 {sha1})")
 
 
+CRATE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
+"""A crate's name, as crates.io admits one."""
+
+SEMVER = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
+"""A plain semver version: a release, with no pre-release and no build metadata."""
+
+SHA256 = re.compile(r"[0-9a-f]{64}")
+"""A SHA-256 as a lock file keeps a crate's checksum."""
+
+
 def crates_io_crate(name: str, version: str, checksum: str) -> Dependency:
     """The source of the crate ``name`` at ``version`` from crates.io, held to ``checksum``, the
     SHA-256 a lock file keeps for it: crates.io's index must keep the same for that version, and
     the crate it serves must have it. A crate that depends on another is refused: an ltr8 library
     depends on nothing. It is unpacked under ``SOURCES``, by its checksum, and put there by a
-    rename, as :func:`ltr8_source` keeps a tree."""
+    rename, as :func:`ltr8_source` keeps a tree. The name, the version and the checksum are held
+    to their forms before any names a path, so that a lock's strings cannot name a tree outside
+    ``SOURCES``, which would be taken unverified."""
+    if not (
+        CRATE_NAME.fullmatch(name) and SEMVER.fullmatch(version) and SHA256.fullmatch(checksum)
+    ):
+        raise SystemExit(f"no crate of crates.io is {name!r} {version!r}, checksum {checksum!r}")
     tree = SOURCES / f"{name}-{version}-{checksum}"
+    if not tree.resolve().is_relative_to(SOURCES.resolve()):
+        raise SystemExit(f"{tree} resolves outside {SOURCES}")
     held = Dependency(tree, f"{name} {version} (crates.io, checksum {checksum})")
     if tree.is_dir():
         return held

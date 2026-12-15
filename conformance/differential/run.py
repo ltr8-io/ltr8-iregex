@@ -40,6 +40,8 @@ from common import (
     PYTHON_PATH,
     PYTHON_SRC,
     RUST,
+    SEMVER,
+    SHA256,
     TYPESCRIPT,
     crates_io_crate,
     git_origin,
@@ -213,7 +215,12 @@ def units_locked(lock: Path) -> tuple[str, str] | None:
     if len(named) != 1 or named[0].get("source") != CRATES_IO or "checksum" not in named[0]:
         raise SystemExit(f"{lock} names ltr8-unicode-units other than once from crates.io")
     (package,) = named
-    return package["version"], package["checksum"]
+    version, checksum = package["version"], package["checksum"]
+    if not SEMVER.fullmatch(version):
+        raise SystemExit(f"{lock} locks ltr8-unicode-units at {version!r}, no plain semver version")
+    if not SHA256.fullmatch(checksum):
+        raise SystemExit(f"{lock} keeps {checksum!r} for ltr8-unicode-units, no SHA-256")
+    return version, checksum
 
 
 def units_resolved(build: Path, rustc: str, version: str) -> tuple[str, str]:
