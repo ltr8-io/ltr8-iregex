@@ -32,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "differential"))
 
+from common import resolve_python_dependencies
 from harness import java_runner, python_runner, run_sharded, typescript_runner
 from run import java_classes, jdk_tool, typescript_library
 
@@ -180,6 +181,9 @@ def main() -> None:
         work = (args.out or Path(tmp)).resolve()
         work.mkdir(parents=True, exist_ok=True)
         kept = draw(work)
+        if "python" in args.ports:
+            dependencies = {"python dependencies": resolve_python_dependencies()}
+            print(json.dumps(dependencies, indent=1), file=sys.stderr)
         runners = {
             "python": lambda: python_runner(args.python),
             "typescript": lambda: typescript_runner(args.node, typescript_library(work, False)),

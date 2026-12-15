@@ -41,14 +41,13 @@ from common import (
     HOLDS_NO_SURROGATE,
     JAVA,
     PORTS,
-    PYTHON_PATH,
     PYTHON_SRC,
     READS_ZERO_AS_UNSET,
     RUST,
     TYPESCRIPT,
     holds_surrogate,
-    python_dependencies,
     read_results,
+    resolve_python_dependencies,
 )
 from harness import (
     go_runner,
@@ -223,6 +222,8 @@ def main() -> None:
         parser.error(f"--ports names one or more of {', '.join(PORTS)}")
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
+    # Written once the ports are built: a run that fails before then leaves no earlier run's.
+    (out / "versions.json").unlink(missing_ok=True)
     suite = load_suite(args.cases)
     corpus = out / "suite.jsonl"
     cases = corpus_of(suite, corpus)
@@ -234,10 +235,7 @@ def main() -> None:
         src = (args.python_src or PYTHON_SRC).resolve()
         env = {"IREGEX_PYTHON_SRC": str(src)}
         versions["python port"] = git_state(src.parent)
-        dependencies = python_dependencies(src)
-        # Every shard inherits what is reported here, rather than resolving a specifier again.
-        os.environ[PYTHON_PATH] = os.pathsep.join(str(d.path) for d in dependencies)
-        versions["python dependencies"] = [d.origin for d in dependencies]
+        versions["python dependencies"] = resolve_python_dependencies(src)
         for i, python in enumerate([args.python, *args.also_python]):
             tag = "python" if i == 0 else f"python-{i}"
             versions[tag] = version_of(python)

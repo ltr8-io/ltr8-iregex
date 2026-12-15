@@ -140,7 +140,10 @@ kept beside it; the Python's newest release that its specifier admits from PyPI,
 the SHA-256 PyPI keeps and unpacked onto the path; the Rust's crate from crates.io at the version
 and checksum its `Cargo.lock` names, or, where the lock names none, those of the lock cargo writes
 for its version, the crate held to that checksum, which crates.io's index must keep for that version
-too. Each is kept in `out/sources/`. A dependency named any other way stops the run.
+too. A version locked must be a plain semver one and a checksum a SHA-256, before either names a
+path, so that no lock names a tree outside `out/sources/`, and the version must be one the
+`Cargo.toml`'s requirement admits, as cargo reads it. Each is kept in `out/sources/`. A
+dependency named any other way stops the run.
 
 ```bash
 python3 conformance/differential/run.py            # small: about 7,000 patterns, seconds
@@ -172,8 +175,10 @@ port's ltr8 dependencies), the corpora, and in `results/` each port's answers, `
 and each comparison's whole report, `CORPUS.A-B.compare.txt`, with the first cases of each kind of
 disagreement shown whole and every case of each kind in `CORPUS.A-B.compare.diff.json`. A rerun of
 one port is `corpus.TAG.jsonl` and `corpus.TAG.compare.txt`, as `corpus.java-1.compare.txt`. The run
-prints `versions.json` before it runs a port. A dependency is named with its version, its registry
-and the hash it was held to, or with its git commit, as `run_ports.py` names it too:
+prints `versions.json` before it runs a port, and writes it once every port is built, having removed
+an earlier run's first, so that a run whose build fails leaves none. A dependency is named with its
+version, its registry and the hash it was held to, or with its git commit, as `run_ports.py` names
+it too:
 
 ```json
 "java dependencies": ["ltr8-unicode-units 1.0.0 (Maven Central, sha1 ...)"],
@@ -182,7 +187,9 @@ and the hash it was held to, or with its git commit, as `run_ports.py` names it 
 ```
 
 A Rust port that names it by git reads `ltr8-unicode-units-rust (git, rev ...)`. The Python port's
-runners all take the dependencies the run resolved and reports, and resolve no specifier again.
+runners all take the dependencies the run resolved and reports, and resolve no specifier again. So
+do the copies of the port that `mutation_check.py` and `../tools/mutants.py` run, each resolved once
+by the port in `IREGEX_PYTHON_SRC` and printed before the first mutant.
 
 Other entry points:
 
@@ -491,5 +498,5 @@ The Python port answered the whole corpus identically on Python 3.11.18, 3.13.15
 and 26 (Unicode 15.0, 16.0 and 17.0) and on the early-access OpenJDK 28-ea+27, and again on 25.0.2
 on a thread of 256 KB of stack. The host family drew its code points from the 1,083,951 on which
 the four Pythons and the four JDKs agree, and Node, with Unicode 16.0, confirmed every one of the
-2,780 sampled. The mutation check, run on this output, caught 23 of its 24 defects; the survivor
-is the equivalent one.
+2,780 sampled. The mutation check of that run planted 24 defects, two more than it plants now (The
+mutation check), and caught 23; the survivor was the equivalent one.

@@ -37,15 +37,16 @@ from common import (
     HERE,
     JAVA,
     PORTS,
-    PYTHON_PATH,
     PYTHON_SRC,
     RUST,
+    SEMVER,
+    SHA256,
     TYPESCRIPT,
     crates_io_crate,
     git_origin,
     ltr8_source,
     maven_jar,
-    python_dependencies,
+    resolve_python_dependencies,
 )
 from harness import (
     compare,
@@ -130,8 +131,15 @@ def java_classes(out: Path, javac: str) -> tuple[Path, list[str]]:
         found = sorted(str(p) for p in units.glob("*.java"))
         pin = (JAVA / "UNITS_PIN").read_text().strip()
         fetched = JAVA / ".units" / "PIN"
-        if not found or not fetched.is_file() or fetched.read_text().strip() != pin:
-            raise SystemExit(f"no Java sources at {pin} in {units}: run scripts/fetch-units.sh")
+        held = fetched.read_text().strip() if fetched.is_file() else None
+        if held is None:
+            raise SystemExit(f"no {fetched}: run scripts/fetch-units.sh")
+        if held != pin:
+            raise SystemExit(
+                f"{fetched} names {held}, not UNITS_PIN's {pin}: run scripts/fetch-units.sh"
+            )
+        if not found:
+            raise SystemExit(f"no Java sources in {units}: run scripts/fetch-units.sh")
         sources += found
         origins.append(git_origin(UNITS_JAVA, pin))
     elif named := JAVA_UNITS.search(gradle := (JAVA / "build.gradle.kts").read_text()):
@@ -175,7 +183,7 @@ def rust_units(build: Path, rustc: str) -> tuple[Path, str, str] | None:
     the tree at the ``rev`` named there, the port's one pin. Named by a version, it is the crate of
     crates.io the port's Cargo.lock names, at its version and checksum; and where the lock names
     none, the one cargo resolves the version to, as it would for the port, in a package made for
-    that in ``build``."""
+    that in ``build``. Either must be a version the requirement admits."""
     cargo_toml = RUST / "Cargo.toml"
     dependency = tomllib.loads(cargo_toml.read_text()).get("dependencies", {})
     dependency = dependency.get("ltr8-unicode-units")
@@ -195,6 +203,11 @@ def rust_units(build: Path, rustc: str) -> tuple[Path, str, str] | None:
     locked = units_locked(RUST / "Cargo.lock")
     if locked is None:
         locked = units_resolved(build, rustc, dependency["version"])
+    if not cargo_admits(dependency["version"], locked[0]):
+        raise SystemExit(
+            f"ltr8-unicode-units {locked[0]} is locked, which {cargo_toml}'s requirement"
+            f" {dependency['version']!r} does not admit"
+        )
     tree, origin = crates_io_crate("ltr8-unicode-units", *locked)
     manifest = tomllib.loads((tree / "Cargo.toml").read_text())
     library = tree / manifest.get("lib", {}).get("path", "src/lib.rs")
@@ -210,10 +223,61 @@ def units_locked(lock: Path) -> tuple[str, str] | None:
     named = [p for p in packages if p["name"] == "ltr8-unicode-units"]
     if not named:
         return None
-    if len(named) != 1 or named[0].get("source") != CRATES_IO or "checksum" not in named[0]:
+    if len(named) != 1 or named[0].get("source") != CRATES_IO:
         raise SystemExit(f"{lock} names ltr8-unicode-units other than once from crates.io")
     (package,) = named
-    return package["version"], package["checksum"]
+    version, checksum = package["version"], package.get("checksum")
+    if checksum is None:
+        raise SystemExit(f"{lock} keeps no checksum for ltr8-unicode-units {version}")
+    if not SEMVER.fullmatch(version):
+        raise SystemExit(f"{lock} locks ltr8-unicode-units at {version!r}, no plain semver version")
+    if not SHA256.fullmatch(checksum):
+        raise SystemExit(f"{lock} keeps {checksum!r} for ltr8-unicode-units, no SHA-256")
+    return version, checksum
+
+
+CARGO_CLAUSE = re.compile(r"\s*(\^|~|=|>=|>|<=|<)?\s*([0-9]+)(?:\.([0-9]+))?(?:\.([0-9]+))?\s*")
+"""A clause of a cargo version requirement, against a release: no wildcard, and no pre-release."""
+
+
+def cargo_admits(requirement: str, version: str) -> bool:
+    """Whether the plain semver ``version`` meets every clause of ``requirement``, as cargo reads
+    one: a bare version is a caret requirement, and a version given in part stands for every
+    version it is a prefix of."""
+
+    def bound(parts: list[int]) -> tuple[int, ...]:
+        return (*parts, 0, 0)[:3]
+
+    v = tuple(map(int, version.split(".")))
+    for clause in requirement.split(","):
+        found = CARGO_CLAUSE.fullmatch(clause)
+        if found is None:
+            raise SystemExit(f"the harness reads no version requirement {requirement!r}")
+        op = found[1] or "^"
+        given = [int(n) for n in found.groups()[1:] if n is not None]
+        least = bound(given)
+        # The least version past every one that ``given`` is a prefix of.
+        past = bound([*given[:-1], given[-1] + 1])
+        if op in "^~":
+            # Caret: past the leftmost part that is not 0, or the last given where every one is 0.
+            # Tilde: past the minor where it is given, else past the major.
+            i = (
+                next((i for i, n in enumerate(given) if n), len(given) - 1)
+                if op == "^"
+                else min(len(given), 2) - 1
+            )
+            met = least <= v < bound([*given[:i], given[i] + 1])
+        else:
+            met = {
+                "=": least <= v < past,
+                ">=": v >= least,
+                ">": v >= past,
+                "<=": v < past,
+                "<": v < least,
+            }[op]
+        if not met:
+            return False
+    return True
 
 
 def units_resolved(build: Path, rustc: str, version: str) -> tuple[str, str]:
@@ -342,6 +406,8 @@ def main() -> None:
     stride = args.fixed_stride if args.fixed_stride is not None else 1 if args.full else 10
     out = args.out.resolve()
     (out / "results").mkdir(parents=True, exist_ok=True)
+    # Written once the ports are built: a run that fails before then leaves no earlier run's.
+    (out / "versions.json").unlink(missing_ok=True)
     jdk = args.jdk or (Path(os.environ["JAVA_HOME"]) if os.environ.get("JAVA_HOME") else None)
     java = jdk_tool(jdk, "java")
     also_java = [jdk_tool(home, "java") for home in args.also_jdk]
@@ -365,11 +431,7 @@ def main() -> None:
 
     runners = {}
     if "python" in ports:
-        dependencies = python_dependencies()
-        # Every runner of the Python port, the shards of each rerun included, inherits what is
-        # reported here, rather than resolving a specifier again.
-        os.environ[PYTHON_PATH] = os.pathsep.join(str(d.path) for d in dependencies)
-        versions["python dependencies"] = [d.origin for d in dependencies]
+        versions["python dependencies"] = resolve_python_dependencies()
         runners["python"] = python_runner(args.python)
     if "typescript" in ports:
         runners["typescript"] = typescript_runner(

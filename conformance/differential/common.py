@@ -13,8 +13,8 @@ commit, it is fetched by :func:`ltr8_source`; released, from its registry, by :f
 :func:`pypi_library` or :func:`crates_io_crate`. Each is a :class:`Dependency`, which says for the
 run's report what the port was built with.
 
-``IREGEX_PYTHON_PATH`` is set by ``run.py`` and ``../tools/run_ports.py`` for their runners: the
-Python port's dependencies as the run resolved them once (:func:`python_path`).
+``IREGEX_PYTHON_PATH`` is set by every tool that runs the Python port, for its runners: the port's
+dependencies as the run resolved them once (:func:`resolve_python_dependencies`).
 """
 
 from __future__ import annotations
@@ -132,13 +132,31 @@ def maven_jar(group: str, artifact: str, version: str) -> Dependency:
     return Dependency(jar, f"{artifact} {version} (Maven Central, sha1 {sha1})")
 
 
+CRATE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
+"""A crate's name, as crates.io admits one."""
+
+SEMVER = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
+"""A plain semver version: a release, with no pre-release and no build metadata."""
+
+SHA256 = re.compile(r"[0-9a-f]{64}")
+"""A SHA-256 as a lock file keeps a crate's checksum."""
+
+
 def crates_io_crate(name: str, version: str, checksum: str) -> Dependency:
     """The source of the crate ``name`` at ``version`` from crates.io, held to ``checksum``, the
     SHA-256 a lock file keeps for it: crates.io's index must keep the same for that version, and
     the crate it serves must have it. A crate that depends on another is refused: an ltr8 library
     depends on nothing. It is unpacked under ``SOURCES``, by its checksum, and put there by a
-    rename, as :func:`ltr8_source` keeps a tree."""
+    rename, as :func:`ltr8_source` keeps a tree. The name, the version and the checksum are held
+    to their forms before any names a path, so that a lock's strings cannot name a tree outside
+    ``SOURCES``, which would be taken unverified."""
+    if not (
+        CRATE_NAME.fullmatch(name) and SEMVER.fullmatch(version) and SHA256.fullmatch(checksum)
+    ):
+        raise SystemExit(f"no crate of crates.io is {name!r} {version!r}, checksum {checksum!r}")
     tree = SOURCES / f"{name}-{version}-{checksum}"
+    if not tree.resolve().is_relative_to(SOURCES.resolve()):
+        raise SystemExit(f"{tree} resolves outside {SOURCES}")
     held = Dependency(tree, f"{name} {version} (crates.io, checksum {checksum})")
     if tree.is_dir():
         return held
@@ -268,19 +286,19 @@ def pypi_library(name: str, specifier: str) -> Dependency:
 
 
 PYTHON_PATH = "IREGEX_PYTHON_PATH"
-"""What ``run.py`` and ``../tools/run_ports.py`` set for their runners: the paths of
-:func:`python_dependencies`, as the run resolved and reported them, joined by ``os.pathsep``."""
+"""What a run sets for its runners: the paths of :func:`python_dependencies`, as the run resolved
+and reported them, joined by ``os.pathsep``."""
 
 
 def python_dependencies(src: Path = PYTHON_SRC) -> list[Dependency]:
     """What the ``pyproject.toml`` of the Python port in ``src`` names, to go on the path beside
     the port's own: each ltr8 library named by git, its ``src`` at the commit named there, the
-    port's one pin, and each released on PyPI, its newest release the specifier admits. A port
-    whose ``src`` has no ``pyproject.toml`` beside it is read by that of the port's sibling path,
-    as the mutation check's copies are."""
+    port's one pin, and each released on PyPI, its newest release the specifier admits. A copy of
+    the port's package, whose ``src`` has no ``pyproject.toml`` beside it, as the mutation tools
+    make, is read by that of the port in :data:`PYTHON_SRC`."""
     project = src.parent / "pyproject.toml"
     if not project.is_file():
-        project = HUB.parent / "ltr8-iregex-python" / "pyproject.toml"
+        project = PYTHON_SRC.parent / "pyproject.toml"
     if not project.is_file():
         return []
     dependencies = tomllib.loads(project.read_text())["project"].get("dependencies", [])
@@ -298,6 +316,15 @@ def python_dependencies(src: Path = PYTHON_SRC) -> list[Dependency]:
                 f" released on PyPI: {dependency!r}"
             )
     return held
+
+
+def resolve_python_dependencies(src: Path = PYTHON_SRC) -> list[str]:
+    """Resolves :func:`python_dependencies` once for a run, sets :data:`PYTHON_PATH` to them, so
+    that every runner the run starts, every shard included, takes what the run reports rather than
+    resolving a specifier again, and returns their origins, for the run's report."""
+    dependencies = python_dependencies(src)
+    os.environ[PYTHON_PATH] = os.pathsep.join(str(d.path) for d in dependencies)
+    return [d.origin for d in dependencies]
 
 
 def python_path() -> list[str]:
