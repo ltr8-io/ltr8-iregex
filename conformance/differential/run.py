@@ -86,8 +86,11 @@ def typescript_library(out: Path, use_dist: bool) -> Path:
     return library
 
 
-JAVA_UNITS = re.compile(r'implementation\("io\.ltr8:ltr8-unicode-units:([^"]+)"\)')
-"""The Java port's dependency on ltr8-unicode-units in its build.gradle.kts, and its version."""
+JAVA_UNITS = re.compile(
+    r'^[ \t]*implementation\("io\.ltr8:ltr8-unicode-units:([0-9A-Za-z.+-]+)"\)', re.MULTILINE
+)
+"""The Java port's dependency on ltr8-unicode-units in its build.gradle.kts, and its version, on a
+line of its own and not commented out."""
 
 
 def java_classes(out: Path, javac: str) -> Path:
@@ -112,9 +115,14 @@ def java_classes(out: Path, javac: str) -> Path:
         if not found:
             raise SystemExit(f"no Java sources in {units}: run scripts/fetch-units.sh in {JAVA}")
         sources += found
-    elif named := JAVA_UNITS.search((JAVA / "build.gradle.kts").read_text()):
+    elif named := JAVA_UNITS.search(gradle := (JAVA / "build.gradle.kts").read_text()):
         jar = maven_jar("io.ltr8", "ltr8-unicode-units", named.group(1))
         shutil.copy2(jar, jars / jar.name)
+    elif any(
+        "ltr8-unicode-units" in line and not line.lstrip().startswith("//")
+        for line in gradle.splitlines()
+    ):
+        raise SystemExit(f"{JAVA / 'build.gradle.kts'} names ltr8-unicode-units by no version read")
     path = os.pathsep.join(str(j) for j in sorted(jars.glob("*.jar")))
     common = [javac, "--release", "21", "-encoding", "UTF-8", "-nowarn"]
     subprocess.run([*common, "-cp", path, "-d", str(lib), *sources], check=True)
@@ -134,19 +142,66 @@ GOPRIVATE = "github.com/ltr8-io/*,ltr8.io/*"
 """The modules Go fetches from their repositories and never from its proxy or checksum database."""
 
 
-def rust_units() -> tuple[Path, str] | None:
-    """The source of ltr8-unicode-units the Rust port names in its Cargo.toml, at the ``rev`` it
-    names there, the port's one pin, with that crate's edition; None if it names none."""
-    manifest = tomllib.loads((RUST / "Cargo.toml").read_text())
-    dependency = manifest.get("dependencies", {}).get("ltr8-unicode-units")
+CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
+"""The source cargo names a crate from crates.io by."""
+
+
+def rust_units(build: Path, rustc: str) -> tuple[Path, str] | None:
+    """The source of ltr8-unicode-units the Rust port names in its Cargo.toml, with that crate's
+    edition; None if it names none. Named by git, it is the tree at the ``rev`` named there, the
+    port's one pin. Named by a version, cargo resolves it from crates.io as it would for the port,
+    in a package made for that in ``build``."""
+    cargo_toml = RUST / "Cargo.toml"
+    dependency = tomllib.loads(cargo_toml.read_text()).get("dependencies", {})
+    dependency = dependency.get("ltr8-unicode-units")
     if dependency is None:
         return None
-    rev = dependency.get("rev") if isinstance(dependency, dict) else None
-    if not rev:
-        raise SystemExit(f"{RUST / 'Cargo.toml'} names ltr8-unicode-units without a git rev")
-    tree = ltr8_source(UNITS_RUST, rev, RUST)
-    edition = tomllib.loads((tree / "Cargo.toml").read_text())["package"]["edition"]
-    return tree / "src" / "lib.rs", edition
+    if isinstance(dependency, str):
+        dependency = {"version": dependency}
+    if "git" in dependency:
+        rev = dependency.get("rev")
+        if not rev:
+            raise SystemExit(f"{cargo_toml} names ltr8-unicode-units without a git rev")
+        tree = ltr8_source(UNITS_RUST, rev, RUST)
+        edition = tomllib.loads((tree / "Cargo.toml").read_text())["package"]["edition"]
+        return tree / "src" / "lib.rs", edition
+    if "version" not in dependency or {"path", "registry", "registry-index"} & set(dependency):
+        raise SystemExit(f"{cargo_toml} names ltr8-unicode-units by no git rev and no version")
+    return crates_io_units(build, rustc, dependency["version"])
+
+
+def crates_io_units(build: Path, rustc: str, version: str) -> tuple[Path, str]:
+    """The source of the ltr8-unicode-units that cargo, beside ``rustc`` or on the PATH, resolves
+    ``version`` to on crates.io, fetched into its own registry cache and held to the checksum
+    crates.io's index keeps, with the crate's edition. A crate that depends on another is
+    refused: an ltr8 library depends on nothing."""
+    found = shutil.which(rustc)
+    beside = Path(found).parent / "cargo" if found else None
+    cargo = str(beside) if beside is not None and beside.is_file() else shutil.which("cargo")
+    if cargo is None:
+        raise SystemExit(f"no cargo beside {rustc} or on the PATH, to resolve ltr8-unicode-units")
+    package = build / "units"
+    (package / "src").mkdir(parents=True)
+    (package / "src" / "lib.rs").write_text("")
+    (package / "Cargo.toml").write_text(
+        '[package]\nname = "units"\nversion = "0.0.0"\nedition = "2021"\n\n'
+        f"[dependencies]\nltr8-unicode-units = {json.dumps(version)}\n"
+    )
+    done = subprocess.run(
+        [cargo, "metadata", "--format-version=1", f"--manifest-path={package / 'Cargo.toml'}"],
+        stdout=subprocess.PIPE,
+        text=True,
+        env={**os.environ, "RUSTC": found or rustc},
+        check=True,
+    )
+    named = [p for p in json.loads(done.stdout)["packages"] if p["name"] == "ltr8-unicode-units"]
+    if len(named) != 1 or named[0]["source"] != CRATES_IO:
+        raise SystemExit(f"cargo resolved ltr8-unicode-units {version} to no crate of crates.io")
+    (crate,) = named
+    if any(d["kind"] is None for d in crate["dependencies"]):
+        raise SystemExit(f"ltr8-unicode-units {crate['version']} depends on another crate")
+    (library,) = [t["src_path"] for t in crate["targets"] if "lib" in t["kind"]]
+    return Path(library), crate["edition"]
 
 
 def rust_binary(out: Path, rustc: str) -> Path:
@@ -154,7 +209,7 @@ def rust_binary(out: Path, rustc: str) -> Path:
     optimized, as a release is, and its arithmetic is checked as a debug build's is, so that an
     overflow is a crash the run reports and no number that has wrapped. A port that depends on
     ltr8-unicode-units is compiled against that crate, built first from the source
-    :func:`rust_units` fetches, as cargo would link it."""
+    :func:`rust_units` finds, as cargo would link it."""
     build = out / "rust"
     shutil.rmtree(build, ignore_errors=True)
     build.mkdir(parents=True)
@@ -165,7 +220,7 @@ def rust_binary(out: Path, rustc: str) -> Path:
     common = [rustc, "--edition", "2024", *checks]
     port, binary = build / "libltr8_iregex.rlib", build / "run_rust"
     externs: list[str] = []
-    units = rust_units()
+    units = rust_units(build, rustc)
     if units is not None:
         source, edition = units
         rlib = build / "libltr8_unicode_units.rlib"

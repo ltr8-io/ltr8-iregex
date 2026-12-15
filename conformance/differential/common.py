@@ -8,13 +8,15 @@ A port's location comes from an environment variable, else the hub's sibling dir
 - ``IREGEX_RUST``: the Rust port (default ``<hub>/../ltr8-iregex-rust``).
 - ``IREGEX_GO``: the Go port (default ``<hub>/../ltr8-iregex-go``).
 
-A port's dependency on another ltr8 library, by git at a commit before that library's release, is
-read from the port's own manifest and fetched by :func:`ltr8_source`.
+A port's dependency on another ltr8 library is read from the port's own manifest: by git at a
+commit, it is fetched by :func:`ltr8_source`; released, from its registry, by :func:`maven_jar` or
+:func:`pypi_library`, or by cargo.
 """
 
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import re
@@ -23,6 +25,7 @@ import tarfile
 import tempfile
 import tomllib
 import urllib.request
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -44,6 +47,7 @@ SOURCES = HERE / "out" / "sources"
 the jar of one released, by its version."""
 
 MAVEN_CENTRAL = "https://repo1.maven.org/maven2"
+PYPI = "https://pypi.org/pypi"
 
 
 def ltr8_source(repository: str, rev: str, port: Path) -> Path:
@@ -114,11 +118,95 @@ GIT_DEPENDENCY = re.compile(
 """A dependency of the Python port on an ltr8 library by git, held to a commit."""
 
 
+RELEASED_DEPENDENCY = re.compile(r"\s*(ltr8-[a-z0-9-]+)\s*([<>=!~][<>=!~0-9., ]*)")
+"""A dependency of the Python port on an ltr8 library released on PyPI, by a version specifier."""
+
+CLAUSE = re.compile(r"\s*(==|!=|~=|<=|>=|<|>)\s*([0-9]+(?:\.[0-9]+)*)\s*")
+"""A clause of such a specifier, against a final release: no wildcard, and no pre-release."""
+
+
+def satisfies(version: tuple[int, ...], clauses: list[tuple[str, tuple[int, ...]]]) -> bool:
+    """Whether the final release ``version`` meets every clause, as PEP 440 compares releases: the
+    shorter padded with zeros."""
+    for op, bound in clauses:
+        width = max(len(version), len(bound))
+        v, b = version + (0,) * (width - len(version)), bound + (0,) * (width - len(bound))
+        met = {
+            "==": v == b,
+            "!=": v != b,
+            "<=": v <= b,
+            ">=": v >= b,
+            "<": v < b,
+            ">": v > b,
+            "~=": v >= b and v[: len(bound) - 1] == b[: len(bound) - 1],
+        }[op]
+        if not met:
+            return False
+    return True
+
+
+def pypi_library(name: str, specifier: str) -> Path:
+    """The newest final release of ``name`` on PyPI that ``specifier`` admits, and is not yanked:
+    its one pure-Python wheel, held to the SHA-256 PyPI keeps for it, unpacked under ``SOURCES``
+    by a rename, as :func:`ltr8_source` keeps a tree, to go on the path. A wheel that requires
+    another distribution is refused: an ltr8 library depends on nothing."""
+    clauses = []
+    for clause in specifier.split(","):
+        found = CLAUSE.fullmatch(clause)
+        if found is None or (found[1] == "~=" and "." not in found[2]):
+            raise SystemExit(f"the runners read no version specifier {specifier!r} of {name}")
+        clauses.append((found[1], tuple(map(int, found[2].split(".")))))
+    with urllib.request.urlopen(f"{PYPI}/{name}/json", timeout=60) as response:
+        releases = json.load(response)["releases"]
+    admitted = [
+        (tuple(map(int, version.split("."))), version)
+        for version, files in releases.items()
+        if re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", version)
+        and files
+        and not any(f.get("yanked") for f in files)
+        and satisfies(tuple(map(int, version.split("."))), clauses)
+    ]
+    if not admitted:
+        raise SystemExit(f"PyPI has no release of {name} that {specifier!r} admits")
+    version = max(admitted)[1]
+    tree = SOURCES / f"{name}-{version}-py3-none-any"
+    if tree.is_dir():
+        return tree
+    wheels = [
+        f
+        for f in releases[version]
+        if f["packagetype"] == "bdist_wheel" and f["filename"].endswith("-py3-none-any.whl")
+    ]
+    if len(wheels) != 1:
+        raise SystemExit(f"{name} {version} on PyPI has no one pure-Python wheel")
+    (wheel,) = wheels
+    with urllib.request.urlopen(wheel["url"], timeout=60) as response:
+        data = response.read()
+    if hashlib.sha256(data).hexdigest() != wheel["digests"]["sha256"]:
+        raise SystemExit(f"{wheel['url']} does not match its SHA-256")
+    SOURCES.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=SOURCES) as stage:
+        unpacked = Path(stage) / "tree"
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            archive.extractall(unpacked)
+        for metadata in unpacked.glob("*.dist-info/METADATA"):
+            for line in metadata.read_text().splitlines():
+                if line.startswith("Requires-Dist:") and "extra ==" not in line:
+                    raise SystemExit(f"{name} {version} requires another distribution: {line}")
+        try:
+            unpacked.rename(tree)
+        except OSError:
+            if not tree.is_dir():
+                raise
+    return tree
+
+
 def python_path() -> list[str]:
-    """The ``src`` of each ltr8 library the Python port names by git in its ``pyproject.toml``, at
-    the commit it names there, the port's one pin, to go on the path beside the port's own. A port
-    whose ``src`` has no ``pyproject.toml`` beside it is read by that of the port's sibling path, as
-    the mutation check's copies are."""
+    """What the Python port's ``pyproject.toml`` names, to go on the path beside the port's own:
+    each ltr8 library named by git, its ``src`` at the commit named there, the port's one pin, and
+    each released on PyPI, its newest release the specifier admits. A port whose ``src`` has no
+    ``pyproject.toml`` beside it is read by that of the port's sibling path, as the mutation check's
+    copies are."""
     project = PYTHON_SRC.parent / "pyproject.toml"
     if not project.is_file():
         project = HUB.parent / "ltr8-iregex-python" / "pyproject.toml"
@@ -127,10 +215,15 @@ def python_path() -> list[str]:
     dependencies = tomllib.loads(project.read_text())["project"].get("dependencies", [])
     path = []
     for dependency in dependencies:
-        found = GIT_DEPENDENCY.fullmatch(dependency)
-        if found is None:
-            raise SystemExit(f"{project}: the runners read no dependency but an ltr8 one by git")
-        path.append(str(ltr8_source(*found.groups(), PYTHON_SRC.parent) / "src"))
+        if found := GIT_DEPENDENCY.fullmatch(dependency):
+            path.append(str(ltr8_source(*found.groups(), PYTHON_SRC.parent) / "src"))
+        elif found := RELEASED_DEPENDENCY.fullmatch(dependency):
+            path.append(str(pypi_library(*found.groups())))
+        else:
+            raise SystemExit(
+                f"{project}: the runners read no dependency but an ltr8 one, by git at a commit or"
+                f" released on PyPI: {dependency!r}"
+            )
     return path
 
 

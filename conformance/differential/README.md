@@ -128,11 +128,18 @@ The TypeScript port is built fresh from its `src/` with its own esbuild, so it n
 compiled fresh from its `src/main/java` with `javac --release 21`, on the class path and without its
 `module-info.java`, into the output directory, and `run_java.java` with it; it needs no Gradle and
 nothing from the port's own build. The Rust port is compiled fresh from its `src/` with `rustc`, and
-`run_rust.rs` against it, with no Cargo and no crate from outside. It is optimized, and its
-arithmetic is checked as a debug build's is, so that an overflow is a crash that the run reports.
-`run_go.go` is built against the Go port in a module of its own in the output directory, with the
-module proxy off, since nothing may ask the proxy for a port that has no release. Nothing is written
-into a port's directory.
+`run_rust.rs` against it, with no Cargo build. It is optimized, and its arithmetic is checked as a
+debug build's is, so that an overflow is a crash that the run reports. `run_go.go` is built against
+the Go port in a module of its own in the output directory, with the ltr8 modules private, so that
+nothing asks the proxy for one. Nothing is written into a port's directory.
+
+A port's dependency on another ltr8 library is read from its own manifest, and is the one the run
+uses. Named by git, it is fetched at the commit named, from a checkout beside the port or from
+GitHub. Released, it comes from its registry: the Java's jar from Maven Central, held to the SHA-1
+kept beside it; the Python's newest release that its specifier admits from PyPI, its wheel held to
+the SHA-256 PyPI keeps and unpacked onto the path; the Rust's crate as cargo resolves its version
+from crates.io. Each is kept in `out/sources/` but the crate, which is in cargo's own cache. A
+dependency named any other way stops the run.
 
 ```bash
 python3 conformance/differential/run.py            # small: about 7,000 patterns, seconds
