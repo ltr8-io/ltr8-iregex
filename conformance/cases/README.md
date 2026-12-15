@@ -653,16 +653,20 @@ change for a backslash:
 - It is in double quotes. Of a pattern longer than 40 code points, the quotation holds the 40 from
   `max(0, min(position - 20, length - 40))`, so that the position sits near the middle, with `...`
   after the opening quote when they do not begin the pattern and `...` before the closing quote
-  when they do not end it.
+  when they do not end it. Each `...` stands inside the quotes: `"...abc..."`, never
+  `..."abc"...`.
 - Each quoted code point that is a control character (U+0000 to U+001F, U+007F to U+009F), U+2028,
   U+2029, `"`, a lone surrogate or an invisible character is written `\uXXXX`, in four upper-case
   hexadecimal digits, or `\u{XXXXX}` beyond the Basic Multilingual Plane. The invisible characters
   are ltr8-unicode-units' list, which `write_cases.py`'s `INVISIBLE` copies: every format character
   and default ignorable code point, the bidirectional controls among them.
 - A backslash is written as itself, and as `\u005C` only where the next character of the quotation
-  is a `u`.
+  is a `u`. A backslash whose `u` the window cuts off is the last the quotation holds, and is
+  written as itself.
 - The pieces of a pattern a description quotes between single quotes are written the same way, the
-  backslash of an escape included: `'\d'`, but `'\u005Cu'`.
+  backslash of an escape included: `'\d'`, but `'\u005Cu'`. Whether a `u` follows is judged within
+  each piece, never across the description's own text: a piece that ends in a backslash writes it
+  as itself, as in `'z-\'`, whatever character of the description comes next.
 
 A constraint error's message is made as "The length of a pattern" says, its pattern quoted the same
 way from its start.
