@@ -90,10 +90,10 @@ Each family, with its size in the full corpus and what it aims at:
 - **random** (60,000): strings from an alphabet heavy in metacharacters.
 - **host** (216): the ports' default sources, at code points whose category the hosts agree on.
   Which code points depends on the hosts in the run; nothing else in the corpus does.
-- **lengths** (250): patterns at a length limit, one either side of it and past it, by default and
-  set, some wrong in another way too, and options that make no parser. Beyond ASCII, characters of
-  two, three and four bytes of UTF-8 and lone surrogates at each edge in code points, where bytes
-  and UTF-16 units are more.
+- **lengths** (250): patterns at the maximum length, one either side of it and past it, by default
+  and set, some wrong in another way too, and options that make no parser. Beyond ASCII,
+  characters of two, three and four bytes of UTF-8 and lone surrogates at each edge in code points,
+  where bytes and UTF-16 units are more.
 
 A pattern of another family longer than 1,024 code points is read with a `max_length` of 8,192, so
 that it asks what its family asks.
@@ -226,7 +226,7 @@ ended by a line feed, is one JSON object, whose keys may come in any order:
 - `o`: the options of the pattern's length (`conformance/cases/README.md`, The length of a pattern),
   an object of none, one or both of `min_length` and `max_length`, each an integer, perhaps
   negative. Absent or empty, the pattern is parsed stating no length. The generator writes it empty
-  where the default limit is what the case asks.
+  where the default maximum length is what the case asks.
 
 Every number in a corpus is an integer, and every string is a key or one of the words this section
 names. A reader of the corpus needs objects, arrays, integers and strings, and nothing else of
@@ -426,7 +426,7 @@ corpus and 211 times in the derived ones. Every other defect is caught more than
   - Java: equality and hashing, `pattern()` and `toString()`, the `NullPointerException` for a
     null argument, matching from within a source, and an input that is a `CharSequence` other
     than a `String`. The runner passes a `String`.
-  - Rust: equality and hashing, `Display`, `reason()`, `limit()`, what a `BuildError` says, and
+  - Rust: equality and hashing, `Display`, `reason()`, `bound()`, what a `BuildError` says, and
     `matches_bytes`, whose input may be no UTF-8, which a corpus cannot hold.
   - Go: a pattern and an input that are no UTF-8, the zero `Regexp` and `Parser`, a nil `*Regexp`,
     `Categories()`, the fields of a `CategoryError`.
