@@ -199,11 +199,8 @@ test -n "$(git branch --merged origin/main --list "$B")" && git branch -d "$B"
   Java, the TypeScript and the Python. The Rust and the Go have released nothing. The next has no
   number until the owner agrees that it is ready to be released. The manifests on `main` settle
   nothing: the Java's reads 1.0.1-SNAPSHOT, the TypeScript's 1.1.0-rc.0, the Python's 1.0.1.dev0 and
-  the Rust's 0.0.0, and the Go has none, since its tag is its version. The `SUITE_PIN` of each
-  port names a hub commit of its own: the Java's `b406dc6`, the TypeScript's and the Go's
-  `046dfa9`, the Python's `805fe1c` and the Rust's `c1b6da9`. The cases are the same at each. The
-  pins move together, in one pull request in each port, to the commit that is tagged `v1.1.0`,
-  when the owner says that version is ready.
+  the Rust's 0.0.0, and the Go has none, since its tag is its version. The `SUITE_PIN` of every port
+  names the hub commit `13bdee3`, tagged `v1.1.0` (#49).
 
 ## Contributions
 
