@@ -70,7 +70,8 @@ The conformance suite is kept here, under [`conformance/`](conformance/). Its ca
 [`conformance/cases/`](conformance/cases/), are JSON files of patterns, inputs and verdicts that
 every port must answer as stated: whether each pattern is refused, at which position and with which
 description and message, and which inputs it matches. They define conformance: a port at project
-version `X.Y.Z` passes every case as this repository holds them at the tag `vX.Y.Z`. Their
+version `MAJOR.MINOR` passes every case as this repository holds them at the tag
+`vMAJOR.MINOR.0`. Their
 [README](conformance/cases/README.md) says how a port reads and judges them. There are 16,609 cases:
 written from the ports' tests and RFC 9485, drawn from the differential generator, and converted
 from the samples of [Quamina](https://github.com/timbray/quamina), another implementation of
