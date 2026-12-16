@@ -23,7 +23,7 @@ every release keeps is here.
   `vMAJOR.MINOR.0`**: its `conformance/cases/`, and its harness and list of differences as they
   stand there. The hub's patch stays 0, and a patch of a port moves no tag here.
 - **A prerelease is a port's own** and claims no alignment with the others. Its spelling is its
-  ecosystem's: `1.0.1-rc.0` on npm, `1.0.1rc1` on PyPI, `-SNAPSHOT` in Maven.
+  ecosystem's: `1.1.0-rc.0` on npm, `1.0.1rc1` on PyPI, `-SNAPSHOT` in Maven.
 - **A new port joins at the current `MAJOR.MINOR`**, at a patch of its own, normally `.0` and
   higher where its registry already holds that number, once it passes the suite at the hub commit
   the other ports pin.
