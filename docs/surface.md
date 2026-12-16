@@ -11,9 +11,9 @@ changed here in the same change. Where the ports differ in more than a name,
 |---|---|---|
 | Java | the module and package `io.ltr8.iregex` | `IRegex`, `IRegexParser` and its `Builder`, `IRegexParserException`, `IRegexSyntaxException`, `IRegexConstraintException` and its `Constraint`, `IRegexLimitException` and its `Limit` |
 | TypeScript | `@ltr8/iregex`, ESM and CommonJS | `parseIRegex`, `iregexParser`, `IRegexSyntaxError`, `IRegexConstraintError`, and the types `IRegex`, `IRegexParser`, `IRegexParserOptions` and `GeneralCategorySource` |
-| Python | `ltr8.iregex` | `__all__`: `GeneralCategorySource`, `IRegex`, `IRegexConstraintError`, `IRegexSyntaxError`, `parse_iregex` |
-| Rust | the crate `ltr8_iregex` | `IRegex`, `IRegexParser` and `IRegexParserBuilder`, `IRegexError` with `SyntaxError` and `ConstraintError`, `Reason`, `Constraint`, `BuildError`, `GeneralCategory`, `UNICODE_VERSION` |
-| Go | `ltr8.io/iregex`, named `iregex` | `Parse`, `Regexp`, `NewParser`, `Parser`, `ParserOptions`, `SyntaxError`, `ConstraintError`, `Constraint` with `ConstraintMinLength` and `ConstraintMaxLength`, `GeneralCategorySource`, `Categories`, `CategoryError`, `DefaultMaxLength`, `MaxLengthLimit` |
+| Python | `ltr8.iregex` | `__all__`: `GeneralCategorySource`, `IRegex`, `IRegexConstraintError`, `IRegexLimitError`, `IRegexParserError`, `IRegexSyntaxError`, `parse_iregex` |
+| Rust | the crate `ltr8_iregex` | `IRegex`, `IRegexParser` and `IRegexParserBuilder`, `IRegexParserError` with `SyntaxError`, `ConstraintError` and `LimitError`, `Reason`, `Constraint`, `Limit`, `BuildError`, `GeneralCategory`, `UNICODE_VERSION` |
+| Go | `ltr8.io/iregex`, named `iregex` | `Parse`, `Regexp`, `NewParser`, `Parser`, `ParserOptions`, `ParserError`, `SyntaxError`, `ConstraintError`, `LimitError`, `Constraint` with `ConstraintMinLength` and `ConstraintMaxLength`, `Limit`, `GeneralCategorySource`, `Categories`, `CategoryError`, `DefaultMaxLength`, `MaxLengthLimit` |
 
 The syntax tree and the compiled automaton are published by none. The vocabulary of categories is
 published by the Rust, whose language has no type for one, and by the Go, whose `Categories()` lists
@@ -39,7 +39,7 @@ that parsing returns, and in the Go the second value that it returns.
 
 | What | Java | TypeScript | Python | Rust | Go |
 |---|---|---|---|---|---|
-| The error | `IRegexSyntaxException`, an `IllegalArgumentException` through the sealed base `IRegexParserException` | `IRegexSyntaxError`, an `Error` | `IRegexSyntaxError`, a `ValueError` | `SyntaxError`, held by the enum `IRegexError` as `IRegexError::Syntax` | `*SyntaxError`, an `error`, which `errors.As` finds |
+| The error | `IRegexSyntaxException`, an `IllegalArgumentException` through the sealed base `IRegexParserException` | `IRegexSyntaxError`, an `Error` | `IRegexSyntaxError`, a `ValueError` | `SyntaxError`, held by the enum `IRegexParserError` as `IRegexParserError::Syntax` | `*SyntaxError`, an `error`, which `errors.As` finds |
 | Its position, a code-point index into the pattern | `e.position()` | `error.position` | `error.position` | `error.position()` | `err.Position` |
 | Its description, the reason alone | `e.description()` | `error.description` | `error.description` | `error.description()` | `err.Description` |
 | Its message: the description and the position | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
@@ -66,18 +66,18 @@ defaults.
 | The greatest, 1,024 by default and 8,192 at most | `.maxLength(int)` | `maxLength` | `max_length` | `.max_length(usize)` | `MaxLength`, an `int`, where 0 is not set |
 | The source of categories, as an option | `.generalCategory(source)` | `generalCategory` | `general_category`, the parameter it has | `.general_category(source)` | `GeneralCategory` |
 | Options that make no parser | `IllegalArgumentException`, from `build()` | `RangeError`, from `iregexParser` | `ValueError`, from `parse_iregex` | `BuildError`, an enum, from `build()` | an `error` of no type of its own, from `NewParser` |
-| The error of a refused length | `IRegexConstraintException`, an `IllegalArgumentException` | `IRegexConstraintError`, a `RangeError` | `IRegexConstraintError`, a `ValueError` | `ConstraintError`, held by the enum `IRegexError` as `IRegexError::Constraint` | `*ConstraintError`, an `error` |
+| The error of a refused length | `IRegexConstraintException`, an `IllegalArgumentException` | `IRegexConstraintError`, a `RangeError` | `IRegexConstraintError`, a `ValueError` | `ConstraintError`, held by the enum `IRegexParserError` as `IRegexParserError::Constraint` | `*ConstraintError`, an `error` |
 | The option that refused it | `e.constraint()`, of the enum `IRegexConstraintException.Constraint`: `MIN_LENGTH`, `MAX_LENGTH` | `error.constraint`, `'MIN_LENGTH'` or `'MAX_LENGTH'` | `error.constraint`, `'MIN_LENGTH'` or `'MAX_LENGTH'` | `error.constraint()`, of the enum `Constraint`: `MinLength`, `MaxLength` | `err.Constraint`, of the type `Constraint`: `ConstraintMinLength`, `ConstraintMaxLength`, whose text is `MIN_LENGTH`, `MAX_LENGTH` |
 | Its description, the reason alone | `e.description()` | `error.description` | `error.description` | `error.description()` | `err.Description` |
-| The figure the pattern's length was held to | `e.bound()`, the `minLength` or `maxLength` | | | | |
+| The figure the pattern's length was held to | `e.bound()`, the `minLength` or `maxLength` | | `error.bound`, an `int` | `error.bound()`, an `Option<usize>`, which was `limit()` | `err.Bound` |
 | Its message: the description, which states the limit | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
-| Any refusal of a parse | `IRegexParserException`, sealed and abstract, an `IllegalArgumentException`: the syntax, constraint and limit kinds, and no other; a `switch` over it needs no default | | | | |
-| The error of a limit passed | `IRegexLimitException`, an `IllegalArgumentException` through the base | | | | |
-| Which limit | `e.limit()`, of the enum `IRegexLimitException.Limit`: `EXPANSION`, `NESTING`, `QUANTITY` | | | | |
-| The figure of the limit | `e.bound()`: 200,000, 1,000 or 2,147,483,647 | | | | |
-| Where the pattern passes it, a code-point index | `e.position()` | | | | |
-| Its description, the reason alone | `e.description()` | | | | |
-| Its message, in the shape of a syntax error's: the description and the position | `e.getMessage()` | | | | |
+| Any refusal of a parse | `IRegexParserException`, sealed and abstract, an `IllegalArgumentException`: the syntax, constraint and limit kinds, and no other; a `switch` over it needs no default | | `IRegexParserError`, a `ValueError`: an `IRegexSyntaxError`, an `IRegexConstraintError` or, from 1.1, an `IRegexLimitError`, and no other | `IRegexParserError`, the enum of `Syntax`, `Constraint` and, from 1.1, `Limit`, `#[non_exhaustive]`, so a `match` on it has an arm for the rest | `ParserError`, an interface that `*SyntaxError`, `*ConstraintError` and, from 1.1, `*LimitError` alone implement, the target of `errors.As`; a type switch over it has a `default` |
+| The error of a limit passed | `IRegexLimitException`, an `IllegalArgumentException` through the base | | `IRegexLimitError`, an `IRegexParserError`, from 1.1 | `LimitError`, held as `IRegexParserError::Limit` | `*LimitError`, an `error` |
+| Which limit | `e.limit()`, of the enum `IRegexLimitException.Limit`: `EXPANSION`, `NESTING`, `QUANTITY` | | `error.limit`, `'EXPANSION'`, `'NESTING'` or `'QUANTITY'` | `error.limit()`, of the enum `Limit`: `Expansion`, `Nesting`, `Quantity`, in place of the `Reason`s `TooManyStates`, `NestedTooDeeply` and `QuantityTooLarge` | `err.Limit`, of the type `Limit`: `LimitExpansion`, `LimitNesting`, `LimitQuantity`, whose text is `EXPANSION`, `NESTING`, `QUANTITY` |
+| The figure of the limit | `e.bound()`: 200,000, 1,000 or 2,147,483,647 | | `error.bound`, an `int` | `error.bound()`, an `i64` | `err.Bound`, an `int64` |
+| Where the pattern passes it, a code-point index | `e.position()` | | `error.position` | `error.position()` | `err.Position` |
+| Its description, the reason alone | `e.description()` | | `error.description` | `error.description()` | `err.Description` |
+| Its message, in the shape of a syntax error's: the description and the position | `e.getMessage()` | | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
 
 A parser is made once, is immutable, and reads any number of patterns. It has `parse` and nothing
 else, which takes the pattern as the call beside it does, a `String` in the Java, and answers the
@@ -87,21 +87,24 @@ it answers: two `IRegex` of one pattern and one source are equal whatever length
 under.
 
 In the Java all three kinds extend the sealed base, none another. Elsewhere the error of a refused
-length and the syntax error are two classes, neither a subclass of the other,
-so that a caller tells a pattern the library declines from text that is no I-Regexp. In the Rust
-they are two types, and two variants of `IRegexError`. Options that make no parser raise neither.
-They raise the port's exception for a wrong value, of which the constraint error is a subclass, and
-in the Rust are a third type, `BuildError`: `MaxLengthBelowOne`, `MaxLengthAboveUpperBound` or
-`MinLengthAboveMaxLength`. The Rust's constraint error gives the `limit()` too, a number. In
-the Go the two are types apart, as pointers, and options that make no parser are an ordinary `error`
-that is neither. Its constants `DefaultMaxLength` and `MaxLengthLimit` are 1,024 and 8,192.
+length and the syntax error are two classes, neither a subclass of the other, so that a caller tells
+a pattern the library declines from text that is no I-Regexp. In the Python both are an
+`IRegexParserError`, a `ValueError`. In the Rust they are two types, and two variants of
+`IRegexParserError`; in the Go two types that are each a `ParserError`. Options that make no parser
+raise neither. They raise the port's exception for a wrong value, of which the constraint error is a
+subclass, and in the Rust are a third type, `BuildError`: `MaxLengthBelowOne`,
+`MaxLengthAboveUpperBound` or `MinLengthAboveMaxLength`. In the Go the two are types apart, as
+pointers, and options that make no parser are an ordinary `error` that is neither. Its constants
+`DefaultMaxLength` and `MaxLengthLimit` are 1,024 and 8,192.
 
-The expansion past 200,000 instructions, groups nested more than 1,000 deep and a quantifier's
-count past 2^31 - 1 are limits, by the owner's rule of 2026-12-16 (ltr8-io-standards
-`docs/limits.md`). Each was a syntax error. At 1.1, by the owner's ruling, they move to a kind
-of refusal of their own, a limit, a break he accepts in a minor version. The Java has moved: it
-refuses each with an `IRegexLimitException`. Every port then has three kinds: syntax, constraint
-and limit. The cases keep their description and position.
+The expansion past 200,000 instructions, groups nested more than 1,000 deep and a quantifier's count
+past 2^31 - 1 are limits, by the owner's rule of 2026-12-16 (ltr8-io-standards `docs/limits.md`).
+Each was a syntax error. At 1.1, by the owner's ruling, they move to a kind of refusal of their own,
+a limit, a break he accepts in a minor version. The Java has moved: it refuses each with an
+`IRegexLimitException`. Every port then has three kinds: syntax, constraint and limit. The cases
+keep their description and position, and every port's limit error has both. A caller of 1.0 who
+catches the syntax error no longer catches the three; one who catches the base, or the host's
+exception for a wrong value, does.
 
 ## The source of categories
 
