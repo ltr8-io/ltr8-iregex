@@ -189,14 +189,15 @@ who needs two hosts to agree passes both the same source.
   time, and remember nothing. The Rust searches its table each time, and the Go the
   tables of package `unicode`. The answers are the host's, or
   the table's, either way.
-- **The refusal's class.** `IRegexSyntaxException` extends `RuntimeException` in the Java, so it is
-  unchecked; `IRegexSyntaxError` extends `Error` in the TypeScript; `IRegexSyntaxError` is a
-  `ValueError` in the Python, the exception `int('x')` raises. Rust has no exceptions and no
-  subclasses: its `parse` returns a `Result`, whose error is the enum `IRegexError`, of `Syntax`,
-  which holds a `SyntaxError`, and `Constraint`, which holds a `ConstraintError`. So one `?` carries
-  either refusal, and a `match` tells them apart. The Go's `Parse` returns an `error` beside its
-  `*Regexp`: a `*SyntaxError` or a `*ConstraintError`, which `errors.As` tells apart. Its
-  description, position and message are the same in every port, and no port's holds the pattern.
+- **The refusal's class.** `IRegexSyntaxException` extends `IllegalArgumentException` in the Java,
+  through the sealed `IRegexParserException`, so it is unchecked; `IRegexSyntaxError` extends
+  `Error` in the TypeScript; `IRegexSyntaxError` is a `ValueError` in the Python, the exception
+  `int('x')` raises. Rust has no exceptions and no subclasses: its `parse` returns a `Result`, whose
+  error is the enum `IRegexParserError`, of `Syntax`, which holds a `SyntaxError`, and `Constraint`,
+  which holds a `ConstraintError`. So one `?` carries either refusal, and a `match` tells them
+  apart. The Go's `Parse` returns an `error` beside its `*Regexp`: a `*SyntaxError` or a
+  `*ConstraintError`, which `errors.As` tells apart. Its description, position and message are the
+  same in every port, and no port's holds the pattern.
 - **How the options are given.** The Java makes a parser by a builder and the TypeScript from an
   object, since neither language has named arguments; the Python takes the options as keyword
   arguments of the call it has, and has no parser object. The Rust makes a parser by a builder too,
@@ -219,9 +220,10 @@ who needs two hosts to agree passes both the same source.
 - **The constraint error's class.** `IRegexConstraintException` extends `IllegalArgumentException`
   in the Java, `IRegexConstraintError` extends `RangeError` in the TypeScript, and is a `ValueError`
   in the Python: each the language's own for a value outside what is allowed. In the Rust it is
-  `ConstraintError`, the other variant of `IRegexError` (above), and options that make no parser are
-  a `BuildError`. In the Go it is `*ConstraintError`, and such options are an ordinary `error`. Its
-  constraint, description and message are the same in every port, and no port's holds the pattern.
+  `ConstraintError`, the other variant of `IRegexParserError` (above), and options that make no
+  parser are a `BuildError`. In the Go it is `*ConstraintError`, and such options are an ordinary
+  `error`. Its constraint, description and message are the same in every port, and no port's holds
+  the pattern.
 - **Names, methods and attributes.** Each port names things in its language's idiom: a static
   method and accessor methods in the Java, a function and read-only properties in the TypeScript,
   a function and attributes in the Python, associated functions and methods in the Rust,
