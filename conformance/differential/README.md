@@ -334,13 +334,12 @@ finds the port's limit class by its public name, if the port has one, so that it
 and after the port moves its limits out of the syntax error.
 
 Every port has the bound on a pattern's length, a constraint. The runners of the Python, the
-TypeScript and the Java still ask their port whether it has one, by its public names, so that a
-port can be run as it was at 1.0.0, before it had the bound. Where it has none, the runner reads
-the pattern stating no
-option, and puts `"lim": false` in the result of every line that holds `o`. The comparer leaves out
-a line where one side says so and either answers `"con"` or `"opt"`, and its report counts them; it
-compares every other line. No port needs this now, and `"lim"` is to go from the runners, the
-comparer and `../tools/run_ports.py`.
+TypeScript and the Java still ask their port whether it has one, by its public names, so that a port
+can be run as it was at 1.0.0, before it had the bound. Where it has none, the runner reads the
+pattern stating no option, and puts `"lim": false` in the result of every line that holds `o`. The
+comparer leaves out a line where one side says so and either answers `"con"` or `"opt"`, and its
+report counts them; it compares every other line. No port needs this now, and `"lim"` is to go from
+the runners, the comparer and `../tools/run_ports.py`.
 
 An entry of `m` is the verdict, `true` or `false`, or `null` for an input that holds a lone
 surrogate, where the port's strings hold none. The comparer takes `"unheld"` and `null` from a port
