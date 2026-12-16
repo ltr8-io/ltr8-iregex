@@ -175,12 +175,12 @@ test -n "$(git branch --merged origin/main --list "$B")" && git branch -d "$B"
   no disagreement but those `docs/differences.md` lists. The project version is that
   `MAJOR.MINOR`. The suite at project version `MAJOR.MINOR` is this repository at the tag
   `vMAJOR.MINOR.0`, and the hub's patch stays 0. `docs/releasing.md` gives the rules of a release.
-- A minor or major version changes what a caller sees: a feature, a member of a closed set, or an
-  answer the suite asks for. It is released in every port together, and a port with nothing to
-  change still releases the number. A patch is one port's: a fix to a defect against the suite, to
-  the cost or to the build, or packaging that its language alone needs and that breaks no
-  dependent, such as a Cargo feature that is on by default. It changes nothing of the surface and
-  no answer the suite asks for, and moves no other port's number.
+- A minor or major version changes what a caller sees: a feature, a member of a closed set, a new
+  kind of refusal, or an answer the suite asks for. It is released in every port together, and a
+  port with nothing to change still releases the number. A patch is one port's: a fix to a defect
+  against the suite, to the cost or to the build, or packaging that its language alone needs and
+  that breaks no dependent, such as a Cargo feature that is on by default. It changes nothing of the
+  surface and no answer the suite asks for, and moves no other port's number.
 - A Go port is tagged with a minor or major version only when every port is ready to release it,
   and with a patch when it is ready itself.
 - A new port joins at the current `MAJOR.MINOR`, at a patch of its own, normally `.0` and higher

@@ -263,6 +263,25 @@ def check_readme(cases_dir: Path, counts: dict[str, int], faults: list[str]) -> 
             faults.append(f"README.md: {name} has {counts[name]:,} cases, not {listed[name]:,}")
     if total != sum(counts.values()):
         faults.append(f"README.md: the total is {sum(counts.values()):,} cases, not {total}")
+    check_limits(readme.read_text(encoding="utf-8"), faults)
+
+
+def check_limits(text: str, faults: list[str]) -> None:
+    """The README's section ``The limits`` names refusals the suite has, and its one ceiling."""
+    start = text.find("\n## The limits\n")
+    if start < 0:
+        faults.append("README.md: no section The limits")
+        return
+    section = text[start:].split("\n## ", 2)[1]
+    named = re.findall(r"^\| `([^`]+)` \| `pattern` \|", section, re.M)
+    limits = [write_cases.EXPANDS, write_cases.NESTED, write_cases.TOO_LARGE]
+    if sorted(named) != sorted(limits):
+        faults.append(f"README.md: The limits names {named}, not {limits}")
+    ceiling = re.search(r"^\| `pattern` \| ([\d,]+) \| ([\d,]+) \|", section, re.M)
+    if not ceiling or int(ceiling[2].replace(",", "")) != 8 * int(ceiling[1].replace(",", "")):
+        faults.append("README.md: The limits gives no max_length ceiling of 8 times it")
+    elif int(ceiling[1].replace(",", "")) != DEFAULT_MAX_LENGTH:
+        faults.append("README.md: The limits gives a default other than the suite's")
 
 
 def check_written(cases_dir: Path, faults: list[str]) -> None:
