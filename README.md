@@ -41,16 +41,18 @@ passes the suite.
 
 ## Versions
 
-There is one project version, `X.Y.Z`. The same version means the same behaviour in every language,
-and passing the conformance suite at that version. A release is cut across all ports together, and
-a port with nothing to change still releases that number. A prerelease is a port's own, spelled as
-its ecosystem spells one, and claims no alignment with the other ports. A new port joins at the
-current project version, once it passes the suite. The conformance suite at project version
-`X.Y.Z` is this repository at the tag `vX.Y.Z`.
+The ports agree on `MAJOR.MINOR`, and the patch is each port's own. Every port at `1.0.x` has the
+same surface and gives the answers of the conformance suite at `1.0`. A minor or major version is
+released in every port together, and a port with nothing to change still releases the number. A
+patch is one port's, and moves no other port's number. A prerelease is a port's own, spelled as its
+ecosystem spells one, and claims no alignment with the other ports. A new port joins at the current
+`MAJOR.MINOR`, at a patch of its own, normally `.0` and higher where its registry already holds
+that number, once it passes the suite. The conformance suite at project version `MAJOR.MINOR` is
+this repository at the tag `vMAJOR.MINOR.0`. The tables below record what each port has released.
 
-The project version is 1.0.0, released by the Java, the TypeScript and the Python. The Rust and the
-Go have released nothing. The next version has no number until the owner agrees that it is ready to
-be released.
+The project version is 1.0, released as 1.0.0 by the Java, the TypeScript and the Python.
+The Rust and the Go have released nothing. The next version has no number until the owner agrees
+that it is ready to be released.
 
 | Port | Released | On `main`, for the next version |
 |---|---|---|
@@ -68,7 +70,8 @@ The conformance suite is kept here, under [`conformance/`](conformance/). Its ca
 [`conformance/cases/`](conformance/cases/), are JSON files of patterns, inputs and verdicts that
 every port must answer as stated: whether each pattern is refused, at which position and with which
 description and message, and which inputs it matches. They define conformance: a port at project
-version `X.Y.Z` passes every case as this repository holds them at the tag `vX.Y.Z`. Their
+version `MAJOR.MINOR` passes every case as this repository holds them at the tag
+`vMAJOR.MINOR.0`. Their
 [README](conformance/cases/README.md) says how a port reads and judges them. There are 16,609 cases:
 written from the ports' tests and RFC 9485, drawn from the differential generator, and converted
 from the samples of [Quamina](https://github.com/timbray/quamina), another implementation of

@@ -111,7 +111,9 @@ them.
 
 - `all ports` stands in place of the per-port labels. It means every port in the README's table
   when the fix is released, a port added meanwhile included.
-- There is a milestone for each project version, `X.Y.Z`.
+- A milestone is a minor or major version, titled `MAJOR.MINOR.0`. An issue that a patch of one
+  port fixes is labelled with that port and sits in no milestone; it closes when that port
+  releases the patch. A milestone made before the rule, such as `1.0.1`, keeps its name.
 - The manager closes an issue, never a merge: commits and pull requests name the issue as
   `Refs ltr8-io/ltr8-iregex#N` (here, `Refs #N`), never with a closing keyword (`Closes`,
   `Fixes`), which would close it at the merge.
@@ -142,9 +144,9 @@ them.
    the suite and the harness again on the merged `main` branches.
 5. The release of the project version in every port, each by that port's own Releasing section,
    its tag and its publishing on the owner's word for that version. A port with nothing to change
-   releases it too. `docs/releasing.md` is the rule.
+   releases it too. A patch is released by one port alone. `docs/releasing.md` is the rule.
 6. `README.md`'s tables name the version each port has released, and this repository is tagged
-   `vX.Y.Z`, on the owner's word.
+   `vMAJOR.MINOR.0` for a minor or major version, on the owner's word.
 
 A change of prose alone in a port, its README, its `CLAUDE.md` or a comment, goes through a pull
 request like any other, needs no issue here, and does not move the project version; what a
@@ -167,11 +169,22 @@ test -n "$(git branch --merged origin/main --list "$B")" && git branch -d "$B"
 
 ## Versions
 
-- There is one project version, `X.Y.Z`. The same `X.Y.Z` means the same behaviour in every
-  language, and passing the conformance suite at that version: every case of `conformance/cases/`,
-  and, between every two ports, a differential run with no disagreement but those
-  `docs/differences.md` lists. The suite at project version `X.Y.Z` is this repository at the tag
-  `vX.Y.Z`. `docs/releasing.md` gives the rules of a release.
+- The ports agree on `MAJOR.MINOR`, and the patch is each port's own, by the owner's ruling of
+  2026-12-16. Every port at `1.0.x` has the same surface and gives the answers of the suite at
+  `1.0`: every case of `conformance/cases/` and, between every two ports, a differential run with
+  no disagreement but those `docs/differences.md` lists. The project version is that
+  `MAJOR.MINOR`. The suite at project version `MAJOR.MINOR` is this repository at the tag
+  `vMAJOR.MINOR.0`, and the hub's patch stays 0. `docs/releasing.md` gives the rules of a release.
+- A minor or major version changes what a caller sees: a feature, a member of a closed set, or an
+  answer the suite asks for. It is released in every port together, and a port with nothing to
+  change still releases the number. A patch is one port's: a fix to a defect against the suite, to
+  the cost or to the build, or packaging that its language alone needs and that breaks no
+  dependent, such as a Cargo feature that is on by default. It changes nothing of the surface and
+  no answer the suite asks for, and moves no other port's number.
+- A Go port is tagged with a minor or major version only when every port is ready to release it,
+  and with a patch when it is ready itself.
+- A new port joins at the current `MAJOR.MINOR`, at a patch of its own, normally `.0` and higher
+  where its registry already holds that number, once it passes the suite.
 - Each port holds a file `SUITE_PIN` naming the hub commit whose `conformance/cases/` it passes.
   The port's `scripts/fetch-suite.sh`, the same script in every port, copies `conformance/cases/`
   at that commit into the port's `.suite/cases/` and writes the commit to `.suite/PIN`: from the
@@ -182,9 +195,9 @@ test -n "$(git branch --merged origin/main --list "$B")" && git branch -d "$B"
   at its `main`.
 - Moving a port's pin is a change like any other: an issue here, and a pull request in the port.
   Every port moves to the same commit.
-- Where things stand is `README.md`'s tables: the project version is 1.0.0, released by the Java,
-  the TypeScript and the Python. The Rust and the Go have released nothing. The next has no number
-  until the owner agrees that it is ready to be released. The manifests on `main` still read
+- Where things stand is `README.md`'s tables: the project version is 1.0, released as 1.0.0 by the
+  Java, the TypeScript and the Python. The Rust and the Go have released nothing. The next has no
+  number until the owner agrees that it is ready to be released. The manifests on `main` still read
   1.0.1-SNAPSHOT in the Java, 1.0.1-rc.0 in the TypeScript and 1.0.1.dev0 in the Python, from before
   that rule, and they settle nothing. The `SUITE_PIN` of those three, the Rust's and the Go's name
   the hub commit `69afcc9`.
