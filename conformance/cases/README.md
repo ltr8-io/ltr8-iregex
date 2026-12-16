@@ -307,9 +307,8 @@ position and no reason code, so each limit is named here by its description.
 
 `quantifier bounds are out of order` is syntax and no limit. These three are syntax errors in the
 suite as it stands, and no case changes. By the owner's ruling, they move from syntax to a kind of
-refusal of their own, a limit, at iregex 1.1, a minor version whose break the owner accepts ("I know
-of no users of the library so far"). Until then a port refuses them as syntax, with the description
-and position these cases state.
+refusal of their own, a limit, at iregex 1.1, a minor version with a break he accepts. Until then a
+port refuses them as syntax, with the description and position these cases state.
 
 `max_length` is a constraint, which a caller raises up to its ceiling. A pattern over a
 `max_length` at its ceiling can be moved no further.

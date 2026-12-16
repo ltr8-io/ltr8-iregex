@@ -274,11 +274,9 @@ def check_limits(text: str, faults: list[str]) -> None:
         return
     section = text[start:].split("\n## ", 2)[1]
     named = re.findall(r"^\| `([^`]+)` \| `pattern` \|", section, re.M)
-    if len(named) != 3:
-        faults.append(f"README.md: The limits names {len(named)} refusals, not 3")
-    for description in named:
-        if description not in write_cases.DESCRIPTIONS:
-            faults.append(f"README.md: The limits names {description!r}, which is no description")
+    limits = [write_cases.EXPANDS, write_cases.NESTED, write_cases.TOO_LARGE]
+    if sorted(named) != sorted(limits):
+        faults.append(f"README.md: The limits names {named}, not {limits}")
     ceiling = re.search(r"^\| `pattern` \| ([\d,]+) \| ([\d,]+) \|", section, re.M)
     if not ceiling or int(ceiling[2].replace(",", "")) != 8 * int(ceiling[1].replace(",", "")):
         faults.append("README.md: The limits gives no max_length ceiling of 8 times it")
