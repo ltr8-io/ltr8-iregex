@@ -91,6 +91,11 @@ Its message states the kind of fault and the position, as in
 message, field or cause holds a character of the pattern. A caller that shows the pattern quotes
 it itself, with ltr8-unicode-units' quotation.
 
+The expansion past 200,000 instructions, groups nested more than 1,000 deep and a quantifier's
+count past 2^31 - 1 are syntax errors today. By the owner's ruling they become a kind of refusal of
+their own, a limit, at 1.1, a minor version with a break he accepts. The cases keep their
+description and position.
+
 The suite also holds a differential harness,
 [`conformance/differential/`](conformance/differential/), which generates a corpus of patterns and
 inputs, runs every port on it, and compares each pair's answers. Its

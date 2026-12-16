@@ -87,6 +87,12 @@ in the Rust are a third type, `BuildError`: `MaxLengthBelowOne`, `MaxLengthAbove
 the Go the two are types apart, as pointers, and options that make no parser are an ordinary `error`
 that is neither. Its constants `DefaultMaxLength` and `MaxLengthLimit` are 1,024 and 8,192.
 
+The expansion past 200,000 instructions, groups nested more than 1,000 deep and a quantifier's
+count past 2^31 - 1 are limits, by the owner's rule of 2026-12-16 (ltr8-io-standards
+`docs/limits.md`). Today each is a syntax error. At 1.1, by the owner's ruling, they move to a kind
+of refusal of their own, a limit, a break he accepts in a minor version. Every port then has three
+kinds: syntax, constraint and limit. The cases keep their description and position.
+
 ## The source of categories
 
 A source answers the General_Category of a code point a `\p{..}` or `\P{..}` is tested against,

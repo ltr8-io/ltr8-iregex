@@ -291,6 +291,33 @@ places leave a choice of what comes first, and are settled so:
   `a{2147483648,0` and `a{1,2147483648x}` are refused with `quantifier is too large`. Leading zeros
   do not count. The position is 1, the quantifier's, as in every refusal of one.
 
+## The limits
+
+A limit is a refusal that no option moves, by the owner's rule of 2026-12-16
+(ltr8-io-standards `docs/limits.md`): its receiver must store the value another way, or use
+another reader. A case refused for a limit states its refusal as any other, and a reader maps
+this list onto its port's kind of refusal. This suite's syntax errors have a description and a
+position and no reason code, so each limit is named here by its description.
+
+| Refusal | Reads | What it holds | Bound |
+|---|---|---|---|
+| `pattern expands to too many states to compile` | `pattern` | what a pattern expands to | 200,000 instructions |
+| `groups are nested too deeply` | `pattern` | groups open at once | 1,000 |
+| `quantifier is too large` | `pattern` | a quantifier's count | 2^31 - 1 |
+
+`quantifier bounds are out of order` is syntax and no limit. These three are syntax errors in the
+suite as it stands, and no case changes. By the owner's ruling, they move from syntax to a kind of
+refusal of their own, a limit, at iregex 1.1, a minor version whose break the owner accepts ("I know
+of no users of the library so far"). Until then a port refuses them as syntax, with the description
+and position these cases state.
+
+`max_length` is a constraint, which a caller raises up to its ceiling. A pattern over a
+`max_length` at its ceiling can be moved no further.
+
+| `max_length` of | Default | Ceiling |
+|---|---:|---:|
+| `pattern` | 1,024 | 8,192 |
+
 ## The shared source
 
 The shared source answers a code point's General_Category by arithmetic, the same on every host and
