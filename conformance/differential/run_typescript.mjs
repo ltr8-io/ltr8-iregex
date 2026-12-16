@@ -7,7 +7,8 @@ import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
 const [libPath, corpus, outPath, shardArg, countArg] = process.argv.slice(2);
-// The last three are undefined in a port that has no limit on a pattern's length.
+// The last two are undefined in a port that has no limit on a pattern's length. IRegexLimitError is
+// undefined in a port that has not moved its limits out of IRegexSyntaxError.
 const { parseIRegex, IRegexSyntaxError, iregexParser, IRegexConstraintError, IRegexLimitError } = await import(pathToFileURL(libPath).href);
 const shard = Number(shardArg ?? 0);
 const count = Number(countArg ?? 1);

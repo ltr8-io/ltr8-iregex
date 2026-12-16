@@ -143,10 +143,10 @@ final class RunJava {
         return (IRegex) call(parser, parser.getClass(), "parse", new Class<?>[] {String.class}, pattern);
     }
 
-    /** What a refusal of a length answers through one of its accessors. */
-    private static String said(Throwable refusal, String name) {
+    /** What a limit or a constraint refusal, of the given class, answers through one of its accessors. */
+    private static String said(Class<?> type, Throwable refusal, String name) {
         try {
-            return call(refusal, refusal.getClass(), name, new Class<?>[0]).toString();
+            return call(refusal, type, name, new Class<?>[0]).toString();
         } catch (Throwable e) {
             throw new IllegalStateException(e);
         }
@@ -274,15 +274,15 @@ final class RunJava {
         } catch (Throwable e) {
             if (LIMIT != null && LIMIT.isInstance(e)) {
                 out.put("r", "ref");
-                out.put("d", said(e, "description"));
-                out.put("pos", Integer.valueOf(said(e, "position")));
+                out.put("d", said(LIMIT, e, "description"));
+                out.put("pos", Integer.valueOf(said(LIMIT, e, "position")));
                 out.put("msg", e.getMessage());
                 return finish(out, encodingProblem);
             }
             if (CONSTRAINT != null && CONSTRAINT.isInstance(e)) {
                 out.put("r", "con");
-                out.put("c", said(e, "constraint"));
-                out.put("d", said(e, "description"));
+                out.put("c", said(CONSTRAINT, e, "constraint"));
+                out.put("d", said(CONSTRAINT, e, "description"));
                 out.put("msg", e.getMessage());
                 return finish(out, encodingProblem);
             }
