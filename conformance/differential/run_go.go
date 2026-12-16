@@ -161,11 +161,17 @@ func runCase(c testCase) (result map[string]any) {
 	}
 	var syntax *iregex.SyntaxError
 	var constraint *iregex.ConstraintError
+	var limit *iregex.LimitError
 	switch {
 	case err == nil:
 	case errors.As(err, &syntax):
 		result["r"], result["d"], result["pos"] = "ref", syntax.Description, syntax.Position
 		result["msg"] = syntax.Error()
+		return result
+	case errors.As(err, &limit):
+		// A limit is reported as the syntax error is: the cases state the refusal as a syntax error.
+		result["r"], result["d"], result["pos"] = "ref", limit.Description, limit.Position
+		result["msg"] = limit.Error()
 		return result
 	case errors.As(err, &constraint):
 		result["r"], result["c"], result["d"] = "con", constraint.Constraint, constraint.Description
