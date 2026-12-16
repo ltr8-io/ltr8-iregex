@@ -56,11 +56,11 @@ that it is ready to be released.
 
 | Port | Released | On `main`, for the next version |
 |---|---|---|
-| Java | [`io.ltr8:ltr8-iregex:1.0.0`](https://central.sonatype.com/artifact/io.ltr8/ltr8-iregex), on Maven Central | the limit on a pattern's length; the tests read the conformance suite |
-| TypeScript | [`@ltr8/iregex@1.0.0`](https://www.npmjs.com/package/@ltr8/iregex), on npm | the limit on a pattern's length; the tests read the conformance suite |
-| Python | [`ltr8-iregex==1.0.0`](https://pypi.org/project/ltr8-iregex/), on PyPI | the limit on a pattern's length; the tests read the conformance suite |
-| Rust | nothing | the whole library |
-| Go | nothing | the whole library |
+| Java | [`io.ltr8:ltr8-iregex:1.0.0`](https://central.sonatype.com/artifact/io.ltr8/ltr8-iregex), on Maven Central | the limit on a pattern's length; the limit kind, `IRegexLimitException`, for the expansion, nesting and quantifier limits, which were syntax errors; refusals that hold nothing of the pattern; the sealed base `IRegexParserException`; the tests read the conformance suite |
+| TypeScript | [`@ltr8/iregex@1.0.0`](https://www.npmjs.com/package/@ltr8/iregex), on npm | the limit on a pattern's length; the limit kind, `IRegexLimitError`; refusals that hold nothing of the pattern; the union type `IRegexParserError` and its guard `isIRegexParserError`, in place of a base class; the tests read the conformance suite |
+| Python | [`ltr8-iregex==1.0.0`](https://pypi.org/project/ltr8-iregex/), on PyPI | the limit on a pattern's length; the limit kind, `IRegexLimitError`; refusals that hold nothing of the pattern; the closed base `IRegexParserError`; the tests read the conformance suite |
+| Rust | nothing | the whole library, with the limit kind, `LimitError`, refusals that hold nothing of the pattern and the closed enum `IRegexParserError` |
+| Go | nothing | the whole library, with the limit kind, `*LimitError`, refusals that hold nothing of the pattern and the closed interface `ParserError` |
 
 This table is the record of what is released, and is changed with each release.
 
@@ -76,13 +76,15 @@ version `MAJOR.MINOR` passes every case as this repository holds them at the tag
 written from the ports' tests and RFC 9485, drawn from the differential generator, and converted
 from the samples of [Quamina](https://github.com/timbray/quamina), another implementation of
 I-Regexp.
-Each port's tests read the cases at the commit of this repository its file `SUITE_PIN` names, and
-every port passes every case there that its strings can hold: at commit `69afcc9`, the Java port at
-commit `d9c3f7e`, the TypeScript port at commit `125b1e2`, the Python port at commit `e0fed01`, the
-Rust port at commit `f8be7cf` and the Go port at commit `38c7631`. A string of Rust or of Go holds
-no lone surrogate, so those two skip the cases that have one, as the suite lets such a port do:
-3,317 of the 16,515. [`conformance/tools/run_ports.py`](conformance/tools/run_ports.py) runs every
-case against every port from here.
+Each port's tests read the cases at the commit of this repository its file `SUITE_PIN` names. A
+run of [`conformance/tools/run_ports.py`](conformance/tools/run_ports.py) from here, at this
+repository's commit `bb11d10` and each port's `main`, found every port passing every case it is
+held to: the Java port at commit `d7645f1`, the TypeScript port at commit `f898bcc`, the Python
+port at commit `a0c91bb`, the Rust port at commit `a6d56b5` and the Go port at commit `70ec3fe`. The
+Java, the TypeScript and the Python passed all 16,609 cases. A string of Rust or of Go holds no
+lone surrogate, so those two skip the cases that have one, as the suite lets such a port do: 3,317
+of the 16,609, and passed the other 13,292. The run used Python 3.13.15, Node 24.3.0, Java 25.0.2,
+rustc 1.100.1 and Go 1.27.5.
 
 A refusal holds nothing of the pattern, in every port, so that it is safe to log whatever the
 pattern holds ([ltr8-io/ltr8-io-standards#64](https://github.com/ltr8-io/ltr8-io-standards/pull/64)).
@@ -92,24 +94,26 @@ message, field or cause holds a character of the pattern. A caller that shows th
 it itself, with ltr8-unicode-units' quotation.
 
 The expansion past 200,000 instructions, groups nested more than 1,000 deep and a quantifier's
-count past 2^31 - 1 are syntax errors today. By the owner's ruling they become a kind of refusal of
-their own, a limit, at 1.1, a minor version with a break he accepts. The cases keep their
-description and position.
+count past 2^31 - 1 are syntax errors in 1.0. By the owner's ruling they are a kind of refusal of
+their own, a limit, at 1.1, a minor version with a break he accepts, and every port at `main`
+refuses them so. The cases keep their description and position.
 
 The suite also holds a differential harness,
 [`conformance/differential/`](conformance/differential/), which generates a corpus of patterns and
 inputs, runs every port on it, and compares each pair's answers. Its
 [README](conformance/differential/README.md) says how to run it.
 
-Its full run found no disagreement between any two of the Java port, at commit `cb3df49`, the
-TypeScript port, at commit `da04429`, the Python port, at commit `e00c3aa`, the Rust port, at commit
-`f8663b3`, and the Go port, at commit `38c7631`. Each two of the first three compared 498,696
-patterns with 4,098,730 inputs, and 976,794 patterns with 9,025,077 inputs counting the three
-corpora derived from them. The Rust and the Go were each compared with them, and with one another,
-on what their strings can hold: 939,412 patterns, counting the same corpora, with 7,602,822 inputs
-for the Rust and 7,070,443 for the Go. In an earlier full run, before the limit on a pattern's
-length, the Java port answered alike on Java 21, 25, 26 and an early-access 28, and the Python port
-on Python 3.11, 3.13, 3.14 and 3.15.
+Its full run, `conformance/differential/run.py --full`, at this repository's commit `bb11d10` and
+each port's `main`, found no disagreement between any two of the Java port, at commit `d7645f1`, the
+TypeScript port, at commit `f898bcc`, the Python port, at commit `a0c91bb`, the Rust port, at commit
+`a6d56b5`, and the Go port, at commit `70ec3fe`. No port had uncommitted changes. Each two of the
+first three compared 498,684 patterns with 4,098,727 inputs, and 976,782 patterns with 9,025,074
+inputs counting the three corpora derived from them. The Rust and the Go were each compared with
+them, and with one another, on what their strings can hold: 939,406 patterns, counting the same
+corpora, with 7,602,819 inputs for the Rust and 7,070,440 for the Go. The run used Python 3.13.15,
+Node 24.3.0, Java 25.0.2, rustc 1.100.1 and Go 1.27.5, and also ran the Python at a low recursion
+limit, and the Java and the Rust on a small stack, each answering as it did without. The harness's
+small run found no disagreement either, between the same five ports.
 
 The ports differ on purpose only where [`docs/differences.md`](docs/differences.md) says. None of
 those differences changes a refusal, nor a match judged by a source of categories that answers

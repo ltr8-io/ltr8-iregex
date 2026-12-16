@@ -191,13 +191,32 @@ who needs two hosts to agree passes both the same source.
   the table's, either way.
 - **The refusal's class.** `IRegexSyntaxException` extends `IllegalArgumentException` in the Java,
   through the sealed `IRegexParserException`, so it is unchecked; `IRegexSyntaxError` extends
-  `Error` in the TypeScript; `IRegexSyntaxError` is a `ValueError` in the Python, the exception
-  `int('x')` raises. Rust has no exceptions and no subclasses: its `parse` returns a `Result`, whose
-  error is the enum `IRegexParserError`, of `Syntax`, which holds a `SyntaxError`, and `Constraint`,
-  which holds a `ConstraintError`. So one `?` carries either refusal, and a `match` tells them
-  apart. The Go's `Parse` returns an `error` beside its `*Regexp`: a `*SyntaxError` or a
-  `*ConstraintError`, which `errors.As` tells apart. Its description, position and message are the
-  same in every port, and no port's holds the pattern.
+  `Error` in the TypeScript; `IRegexSyntaxError` is a `ValueError` in the Python, through
+  `IRegexParserError`, the exception `int('x')` raises. Rust has no exceptions and no subclasses:
+  its `parse` returns a `Result`, whose error is the enum `IRegexParserError`, of `Syntax`, which
+  holds a `SyntaxError`, `Constraint`, which holds a `ConstraintError`, and `Limit`, which holds a
+  `LimitError`. So one `?` carries any refusal, and a `match` tells them apart. The Go's `Parse`
+  returns an `error` beside its `*Regexp`: a `*SyntaxError`, a `*ConstraintError` or a
+  `*LimitError`, which `errors.As` tells apart. Its description, position and message are the same
+  in every port, and no port's holds the pattern.
+- **The limit error's class.** The three limits, an expansion past 200,000 instructions, groups
+  nested past 1,000 and a quantifier's count past 2^31 - 1, are a kind of refusal of their own in
+  every port, and its class is each language's own. `IRegexLimitException` extends
+  `IllegalArgumentException` in the Java, through the sealed `IRegexParserException`;
+  `IRegexLimitError` extends `RangeError` in the TypeScript; `IRegexLimitError` is a `ValueError`
+  in the Python, through `IRegexParserError`; `LimitError` is a variant of the enum
+  `IRegexParserError` in the Rust, as `IRegexParserError::Limit`; and `*LimitError` is an `error`
+  of its own in the Go, which `errors.As` finds. Its limit, bound, description, position and
+  message are the same in every port, and no port's holds the pattern.
+- **The base of the refusals.** The Java's `IRegexParserException` and the Python's
+  `IRegexParserError` are base classes of the three kinds, and a caller catches either to catch
+  any. The TypeScript has no base class: the three classes share only `Error`, and
+  `IRegexParserError` is the type `IRegexSyntaxError | IRegexConstraintError | IRegexLimitError`,
+  which `isIRegexParserError(e)` is the guard of, in the place of catching a base. The Rust's base
+  is the enum, and the Go's the interface `ParserError`, which only the three types implement. The
+  Rust alone has a `Reason`, an enum of the kinds of syntax fault, which `SyntaxError::reason()`
+  gives. The other ports tell a syntax fault by its description, the same text in every port, and
+  the Rust has the description too. No `Reason` names a limit: a limit has its own enum, `Limit`.
 - **How the options are given.** The Java makes a parser by a builder and the TypeScript from an
   object, since neither language has named arguments; the Python takes the options as keyword
   arguments of the call it has, and has no parser object. The Rust makes a parser by a builder too,

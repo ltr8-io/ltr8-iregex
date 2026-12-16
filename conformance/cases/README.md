@@ -84,7 +84,9 @@ A case is a JSON object with these keys:
     - exactly the keys `description`, a string, `position`, an integer of zero or more written as a
       JSON integer, with no fraction and no exponent, and `message`, a string. Parsing the pattern
       must refuse it with the port's syntax error, whose description, position and message are
-      these. The checker holds every position so. A reader treats a number that is no integer as a
+      these, or, where the description is one of the three limits' ("The limits", below), with the
+      port's limit error, whose description, position and message are these. The checker holds
+      every position so. A reader treats a number that is no integer as a
       value of the wrong kind; it need not tell a negative position from a failing case.
     - exactly the keys `constraint`, the string `"MIN_LENGTH"` or `"MAX_LENGTH"`, `description`, a
       string, and `message`, a string. Parsing the pattern must refuse it with the port's
@@ -173,9 +175,9 @@ A pattern is then judged in this order, and is refused for the first that refuse
 1. Its length against `min_length`, then against `max_length`, before any of it is parsed. A pattern
    of a refused length is refused for that whatever it holds: `)` under a `min_length` of 2, and
    1,025 of them by default, are refused for their length.
-2. The grammar, with the nesting limit of 1,000, from the left, as a syntax error ("What is read
-   before what", below).
-3. The limit of 200,000 instructions on what the pattern expands to, as a syntax error. It is the
+2. The grammar, with the nesting limit of 1,000, from the left, as a syntax error, and a nesting
+   past the limit as a limit error ("What is read before what", below).
+3. The limit of 200,000 instructions on what the pattern expands to, as a limit error. It is the
    same whatever the lengths, and no option raises it: `a{200000}` is nine characters, and refused.
    "The size of a pattern", below, says how they are counted.
 
@@ -247,7 +249,7 @@ quantifier's place is its first code point: the `{`, `?`, `*` or `+`.
 table. Every later copy is charged whole to the quantifier. The first copy is the first in the order
 above, and so in `x?` and `x*` it comes after the quantifier's 1.
 
-**A pattern past the limit is refused** with the syntax error
+**A pattern past the limit is refused** with the limit error
 `pattern expands to too many states to compile`, at the place the first instruction past the limit
 is charged to. This is judged once the whole pattern has parsed, so `a{200000}(` is refused for its
 group.
@@ -305,10 +307,16 @@ position and no reason code, so each limit is named here by its description.
 | `groups are nested too deeply` | `pattern` | groups open at once | 1,000 |
 | `quantifier is too large` | `pattern` | a quantifier's count | 2^31 - 1 |
 
-`quantifier bounds are out of order` is syntax and no limit. These three are syntax errors in the
-suite as it stands, and no case changes. By the owner's ruling, they move from syntax to a kind of
-refusal of their own, a limit, at iregex 1.1, a minor version with a break he accepts. Until then a
-port refuses them as syntax, with the description and position these cases state.
+`quantifier bounds are out of order` is syntax and no limit. These three are refused as a limit, of
+the limit kind, in every port: it is the contract a reader is written to. A case whose `refused`
+holds one of these descriptions is refused with the port's limit error and with no other, and a
+case whose `refused` holds any other description of this suite's syntax errors is refused with the
+port's syntax error, whose class is no limit. A reader takes the three descriptions from the table
+above and maps each onto its port's limit: `EXPANSION`, `NESTING` and `QUANTITY`. The limit error
+holds the description and the position the case states, its message is the description and the
+position as a syntax error's is, and its bound is the figure of the table: 200,000, 1,000 and
+2,147,483,647. The bound is the library's, and nothing of the pattern. No case changes: each keeps
+its description, position and message, and states no kind, so the table is how a reader knows it.
 
 `max_length` is a constraint, which a caller raises up to its ceiling. A pattern over a
 `max_length` at its ceiling can be moved no further.
@@ -399,6 +407,10 @@ with the source and the options the case names, and holds the outcome to the cas
   error. It is a verdict alone: what the error says is each port's.
 - **Refused, a length.** Parsing raises the port's constraint error, and nothing else. Its
   constraint, its description and its message are each equal to the case's, compared exactly.
+- **Refused, for a limit.** The case's description is one of the three of "The limits", and parsing
+  raises the port's limit error, of the limit that description names, and nothing else. Its
+  description, its position and its message are each equal to the case's, compared as those of a
+  syntax error are, and its bound is the table's figure.
 - **Refused, as no I-Regexp.** Parsing raises the port's syntax error, or a subclass of it, and
   nothing else. Its description, its position and its message are each equal to the case's, compared
   exactly as strings and as an integer. The description is the error's description alone. The

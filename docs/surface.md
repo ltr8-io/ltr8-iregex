@@ -13,7 +13,7 @@ changed here in the same change. Where the ports differ in more than a name,
 | TypeScript | `@ltr8/iregex`, ESM and CommonJS | `parseIRegex`, `iregexParser`, `IRegexSyntaxError`, `IRegexConstraintError`, `IRegexLimitError`, `isIRegexParserError`, and the types `IRegexParserError`, `IRegex`, `IRegexParser`, `IRegexParserOptions` and `GeneralCategorySource` |
 | Python | `ltr8.iregex` | `__all__`: `GeneralCategorySource`, `IRegex`, `IRegexConstraintError`, `IRegexLimitError`, `IRegexParserError`, `IRegexSyntaxError`, `Limit`, `parse_iregex` |
 | Rust | the crate `ltr8_iregex` | `IRegex`, `IRegexParser` and `IRegexParserBuilder`, `IRegexParserError` with `SyntaxError`, `ConstraintError` and `LimitError`, `Reason`, `Constraint`, `Limit`, `BuildError`, `GeneralCategory`, `UNICODE_VERSION` |
-| Go | `ltr8.io/iregex`, named `iregex` | `Parse`, `Regexp`, `NewParser`, `Parser`, `ParserOptions`, `ParserError`, `SyntaxError`, `ConstraintError`, `LimitError`, `Constraint` with `ConstraintMinLength` and `ConstraintMaxLength`, `Limit`, `GeneralCategorySource`, `Categories`, `CategoryError`, `DefaultMaxLength`, `MaxLengthLimit` |
+| Go | `ltr8.io/iregex`, named `iregex` | `Parse`, `Regexp`, `NewParser`, `Parser`, `ParserOptions`, `ParserError`, `SyntaxError`, `ConstraintError`, `LimitError`, `Constraint` with `ConstraintMinLength` and `ConstraintMaxLength`, `Limit` with `LimitExpansion`, `LimitNesting` and `LimitQuantity`, `GeneralCategorySource`, `Categories`, `CategoryError`, `DefaultMaxLength`, `MaxLengthLimit` |
 
 The syntax tree and the compiled automaton are published by none. The vocabulary of categories is
 published by the Rust, whose language has no type for one, and by the Go, whose `Categories()` lists
@@ -69,11 +69,11 @@ defaults.
 | The error of a refused length | `IRegexConstraintException`, an `IllegalArgumentException` | `IRegexConstraintError`, a `RangeError` | `IRegexConstraintError`, a `ValueError` | `ConstraintError`, held by the enum `IRegexParserError` as `IRegexParserError::Constraint` | `*ConstraintError`, an `error` |
 | The option that refused it | `e.constraint()`, of the enum `IRegexConstraintException.Constraint`: `MIN_LENGTH`, `MAX_LENGTH` | `error.constraint`, `'MIN_LENGTH'` or `'MAX_LENGTH'` | `error.constraint`, `'MIN_LENGTH'` or `'MAX_LENGTH'` | `error.constraint()`, of the enum `Constraint`: `MinLength`, `MaxLength` | `err.Constraint`, of the type `Constraint`: `ConstraintMinLength`, `ConstraintMaxLength`, whose text is `MIN_LENGTH`, `MAX_LENGTH` |
 | Its description, the reason alone | `e.description()` | `error.description` | `error.description` | `error.description()` | `err.Description` |
-| The figure the pattern's length was held to | `e.bound()`, the `minLength` or `maxLength` | `error.bound?`, a `number`, the `minLength` or `maxLength` | `error.bound`, an `int` | `error.bound()`, an `Option<usize>`, which was `limit()` | `err.Bound` |
+| The figure the pattern's length was held to | `e.bound()`, the `minLength` or `maxLength` | `error.bound?`, a `number`, the `minLength` or `maxLength` | `error.bound`, an `int` | `error.bound()`, an `Option<usize>` | `err.Bound` |
 | Its message: the description, which states the limit | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
 | Any refusal of a parse | `IRegexParserException`, sealed and abstract, an `IllegalArgumentException`: the syntax, constraint and limit kinds, and no other; a `switch` over it needs no default | `IRegexParserError`, the type `IRegexSyntaxError \| IRegexConstraintError \| IRegexLimitError`, and `isIRegexParserError(e)`, a guard that stands for catching the base: `instanceof` narrows over the union, and a later minor version may add a kind, so a caller keeps a default arm; `IRegexSyntaxError` stays a plain `Error`, and `IRegexConstraintError` a `RangeError` | `IRegexParserError`, a `ValueError`: an `IRegexSyntaxError`, an `IRegexConstraintError` or, from 1.1, an `IRegexLimitError`, and no other | `IRegexParserError`, the enum of `Syntax`, `Constraint` and, from 1.1, `Limit`, `#[non_exhaustive]`, so a `match` on it has an arm for the rest | `ParserError`, an interface that `*SyntaxError`, `*ConstraintError` and, from 1.1, `*LimitError` alone implement, the target of `errors.As`; a type switch over it has a `default` |
-| The error of a limit passed | `IRegexLimitException`, an `IllegalArgumentException` through the base | `IRegexLimitError`, a `RangeError`, with `position` (in code points), `description` and `message` as the syntax error has them, from 1.1; until then the TypeScript throws the three limits as `IRegexSyntaxError` | `IRegexLimitError`, an `IRegexParserError`, from 1.1 | `LimitError`, held as `IRegexParserError::Limit` | `*LimitError`, an `error` |
-| Which limit | `e.limit()`, of the enum `IRegexLimitException.Limit`: `EXPANSION`, `NESTING`, `QUANTITY` | `error.limit`: `'EXPANSION'`, `'NESTING'` or `'QUANTITY'` | `error.limit`, `'EXPANSION'`, `'NESTING'` or `'QUANTITY'` | `error.limit()`, of the enum `Limit`: `Expansion`, `Nesting`, `Quantity`, in place of the `Reason`s `TooManyStates`, `NestedTooDeeply` and `QuantityTooLarge` | `err.Limit`, of the type `Limit`: `LimitExpansion`, `LimitNesting`, `LimitQuantity`, whose text is `EXPANSION`, `NESTING`, `QUANTITY` |
+| The error of a limit passed | `IRegexLimitException`, an `IllegalArgumentException` through the base | `IRegexLimitError`, a `RangeError`, with `position` (in code points), `description` and `message` as the syntax error has them, from 1.1 | `IRegexLimitError`, an `IRegexParserError`, from 1.1 | `LimitError`, held as `IRegexParserError::Limit` | `*LimitError`, an `error` |
+| Which limit | `e.limit()`, of the enum `IRegexLimitException.Limit`: `EXPANSION`, `NESTING`, `QUANTITY` | `error.limit`: `'EXPANSION'`, `'NESTING'` or `'QUANTITY'` | `error.limit`, `'EXPANSION'`, `'NESTING'` or `'QUANTITY'` | `error.limit()`, of the enum `Limit`: `Expansion`, `Nesting`, `Quantity`; no `Reason` names a limit | `err.Limit`, of the type `Limit`: `LimitExpansion`, `LimitNesting`, `LimitQuantity`, whose text is `EXPANSION`, `NESTING`, `QUANTITY` |
 | The figure of the limit | `e.bound()`: 200,000, 1,000 or 2,147,483,647 | `error.bound`, a `number`: 200000, 1000 or 2**31 - 1 | `error.bound`, an `int` | `error.bound()`, an `i64` | `err.Bound`, an `int64` |
 | Where the pattern passes it, a code-point index | `e.position()` | `error.position` | `error.position` | `error.position()` | `err.Position` |
 | Its description, the reason alone | `e.description()` | `error.description` | `error.description` | `error.description()` | `err.Description` |
@@ -99,12 +99,13 @@ pointers, and options that make no parser are an ordinary `error` that is neithe
 
 The expansion past 200,000 instructions, groups nested more than 1,000 deep and a quantifier's count
 past 2^31 - 1 are limits, by the owner's rule of 2026-12-16 (ltr8-io-standards `docs/limits.md`).
-Each was a syntax error. At 1.1, by the owner's ruling, they move to a kind of refusal of their own,
-a limit, a break he accepts in a minor version. The Java has moved: it refuses each with an
-`IRegexLimitException`. Every port then has three kinds: syntax, constraint and limit. The cases
-keep their description and position, and every port's limit error has both. A caller of 1.0 who
-catches the syntax error no longer catches the three; one who catches the base, or the host's
-exception for a wrong value, does.
+Each was a syntax error in 1.0. At 1.1, by the owner's ruling, they are a kind of refusal of their
+own, a limit, a break he accepts in a minor version. All five ports have moved: each refuses the
+three with its limit error, and has three kinds, syntax, constraint and limit. The cases keep their
+description and position, and every port's limit error has both. A caller of 1.0 who catches the
+syntax error no longer catches the three; one who catches the base, or the host's exception for a
+wrong value, does. The TypeScript's syntax error is a plain `Error`, so there a caller tells the
+three apart with `isIRegexParserError` or `instanceof`.
 
 ## The source of categories
 
