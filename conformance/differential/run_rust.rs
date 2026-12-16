@@ -22,7 +22,7 @@ use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::panic::{self, AssertUnwindSafe};
 
 use ltr8_iregex::GeneralCategory::{self, *};
-use ltr8_iregex::{Constraint, IRegex, IRegexParserError, IRegexParser, UNICODE_VERSION};
+use ltr8_iregex::{Constraint, IRegex, IRegexParser, IRegexParserError, UNICODE_VERSION};
 
 type Source = Box<dyn Fn(char) -> GeneralCategory + Send + Sync>;
 
@@ -181,8 +181,8 @@ fn run_case(line: &str) -> Result<String, String> {
             out += "}";
             return Ok(out);
         }
-        // A limit is reported as the syntax error it replaces is: the case states its description and
-        // position, and the reader of the results tells the kind from the description.
+        // A limit is reported as the syntax error it replaces is: the case states its description
+        // and position, and the reader of the results tells the kind from the description.
         Ok(Err(IRegexParserError::Limit(e))) => {
             out += "\"ref\", \"d\": ";
             quote(&mut out, e.description());
