@@ -22,11 +22,11 @@ use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::panic::{self, AssertUnwindSafe};
 
 use ltr8_iregex::GeneralCategory::{self, *};
-use ltr8_iregex::{Constraint, IRegex, IRegexError, IRegexParser, UNICODE_VERSION};
+use ltr8_iregex::{Constraint, IRegex, IRegexParserError, IRegexParser, UNICODE_VERSION};
 
 type Source = Box<dyn Fn(char) -> GeneralCategory + Send + Sync>;
 
-type Reading = Box<dyn FnOnce(&str) -> Result<IRegex, IRegexError>>;
+type Reading = Box<dyn FnOnce(&str) -> Result<IRegex, IRegexParserError>>;
 
 const CATS29: [GeneralCategory; 29] = [
     Lu, Ll, Lt, Lm, Lo, Mn, Mc, Me, Nd, Nl, No, Pc, Pd, Ps, Pe, Pi, Pf, Po, Zs, Zl, Zp, Sm, Sc, Sk,
@@ -173,7 +173,7 @@ fn run_case(line: &str) -> Result<String, String> {
     };
     let regex = match in_port(|| read(&pattern)) {
         Ok(Ok(regex)) => regex,
-        Ok(Err(IRegexError::Syntax(e))) => {
+        Ok(Err(IRegexParserError::Syntax(e))) => {
             out += "\"ref\", \"d\": ";
             quote(&mut out, e.description());
             let _ = write!(out, ", \"pos\": {}, \"msg\": ", e.position());
@@ -181,7 +181,17 @@ fn run_case(line: &str) -> Result<String, String> {
             out += "}";
             return Ok(out);
         }
-        Ok(Err(IRegexError::Constraint(e))) => {
+        // A limit is reported as the syntax error it replaces is: the case states its description and
+        // position, and the reader of the results tells the kind from the description.
+        Ok(Err(IRegexParserError::Limit(e))) => {
+            out += "\"ref\", \"d\": ";
+            quote(&mut out, e.description());
+            let _ = write!(out, ", \"pos\": {}, \"msg\": ", e.position());
+            quote(&mut out, &e.to_string());
+            out += "}";
+            return Ok(out);
+        }
+        Ok(Err(IRegexParserError::Constraint(e))) => {
             let constraint = match e.constraint() {
                 Constraint::MinLength => "MIN_LENGTH",
                 Constraint::MaxLength => "MAX_LENGTH",
@@ -405,7 +415,7 @@ fn write_categories(path: &str) -> Result<(), Box<dyn Error>> {
     let tests: Vec<(&str, IRegex)> = CATS29
         .iter()
         .map(|c| Ok((c.as_str(), IRegex::parse(&format!("\\p{{{c}}}"))?)))
-        .collect::<Result<_, IRegexError>>()?;
+        .collect::<Result<_, IRegexParserError>>()?;
     let mut out = BufWriter::new(File::create(path)?);
     let mut last = 0;
     for cp in 0..0x11_0000 {
