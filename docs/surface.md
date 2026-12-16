@@ -9,7 +9,7 @@ changed here in the same change. Where the ports differ in more than a name,
 
 | Port | Import | Public names |
 |---|---|---|
-| Java | the module and package `io.ltr8.iregex` | `IRegex`, `IRegexParser` and its `Builder`, `IRegexSyntaxException`, `IRegexConstraintException` and its `Constraint` |
+| Java | the module and package `io.ltr8.iregex` | `IRegex`, `IRegexParser` and its `Builder`, `IRegexParserException`, `IRegexSyntaxException`, `IRegexConstraintException` and its `Constraint`, `IRegexLimitException` and its `Limit` |
 | TypeScript | `@ltr8/iregex`, ESM and CommonJS | `parseIRegex`, `iregexParser`, `IRegexSyntaxError`, `IRegexConstraintError`, and the types `IRegex`, `IRegexParser`, `IRegexParserOptions` and `GeneralCategorySource` |
 | Python | `ltr8.iregex` | `__all__`: `GeneralCategorySource`, `IRegex`, `IRegexConstraintError`, `IRegexSyntaxError`, `parse_iregex` |
 | Rust | the crate `ltr8_iregex` | `IRegex`, `IRegexParser` and `IRegexParserBuilder`, `IRegexError` with `SyntaxError` and `ConstraintError`, `Reason`, `Constraint`, `BuildError`, `GeneralCategory`, `UNICODE_VERSION` |
@@ -39,7 +39,7 @@ that parsing returns, and in the Go the second value that it returns.
 
 | What | Java | TypeScript | Python | Rust | Go |
 |---|---|---|---|---|---|
-| The error | `IRegexSyntaxException`, a `RuntimeException` | `IRegexSyntaxError`, an `Error` | `IRegexSyntaxError`, a `ValueError` | `SyntaxError`, held by the enum `IRegexError` as `IRegexError::Syntax` | `*SyntaxError`, an `error`, which `errors.As` finds |
+| The error | `IRegexSyntaxException`, an `IllegalArgumentException` through the sealed base `IRegexParserException` | `IRegexSyntaxError`, an `Error` | `IRegexSyntaxError`, a `ValueError` | `SyntaxError`, held by the enum `IRegexError` as `IRegexError::Syntax` | `*SyntaxError`, an `error`, which `errors.As` finds |
 | Its position, a code-point index into the pattern | `e.position()` | `error.position` | `error.position` | `error.position()` | `err.Position` |
 | Its description, the reason alone | `e.description()` | `error.description` | `error.description` | `error.description()` | `err.Description` |
 | Its message: the description and the position | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
@@ -69,7 +69,15 @@ defaults.
 | The error of a refused length | `IRegexConstraintException`, an `IllegalArgumentException` | `IRegexConstraintError`, a `RangeError` | `IRegexConstraintError`, a `ValueError` | `ConstraintError`, held by the enum `IRegexError` as `IRegexError::Constraint` | `*ConstraintError`, an `error` |
 | The option that refused it | `e.constraint()`, of the enum `IRegexConstraintException.Constraint`: `MIN_LENGTH`, `MAX_LENGTH` | `error.constraint`, `'MIN_LENGTH'` or `'MAX_LENGTH'` | `error.constraint`, `'MIN_LENGTH'` or `'MAX_LENGTH'` | `error.constraint()`, of the enum `Constraint`: `MinLength`, `MaxLength` | `err.Constraint`, of the type `Constraint`: `ConstraintMinLength`, `ConstraintMaxLength`, whose text is `MIN_LENGTH`, `MAX_LENGTH` |
 | Its description, the reason alone | `e.description()` | `error.description` | `error.description` | `error.description()` | `err.Description` |
+| The figure the pattern's length was held to | `e.bound()`, the `minLength` or `maxLength` | | | | |
 | Its message: the description, which states the limit | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
+| Any refusal of a parse | `IRegexParserException`, sealed and abstract, an `IllegalArgumentException`: the syntax, constraint and limit kinds, and no other; a `switch` over it needs no default | | | | |
+| The error of a limit passed | `IRegexLimitException`, an `IllegalArgumentException` through the base | | | | |
+| Which limit | `e.limit()`, of the enum `IRegexLimitException.Limit`: `EXPANSION`, `NESTING`, `QUANTITY` | | | | |
+| The figure of the limit | `e.bound()`: 200,000, 1,000 or 2,147,483,647 | | | | |
+| Where the pattern passes it, a code-point index | `e.position()` | | | | |
+| Its description, the reason alone | `e.description()` | | | | |
+| Its message, in the shape of a syntax error's: the description and the position | `e.getMessage()` | | | | |
 
 A parser is made once, is immutable, and reads any number of patterns. It has `parse` and nothing
 else, which takes the pattern as the call beside it does, a `String` in the Java, and answers the
@@ -78,7 +86,8 @@ shares its source. The Go's zero `Parser` has the defaults. What it was made wit
 it answers: two `IRegex` of one pattern and one source are equal whatever lengths they were read
 under.
 
-The error of a refused length and the syntax error are two classes, neither a subclass of the other,
+In the Java all three kinds extend the sealed base, none another. Elsewhere the error of a refused
+length and the syntax error are two classes, neither a subclass of the other,
 so that a caller tells a pattern the library declines from text that is no I-Regexp. In the Rust
 they are two types, and two variants of `IRegexError`. Options that make no parser raise neither.
 They raise the port's exception for a wrong value, of which the constraint error is a subclass, and
@@ -89,9 +98,10 @@ that is neither. Its constants `DefaultMaxLength` and `MaxLengthLimit` are 1,024
 
 The expansion past 200,000 instructions, groups nested more than 1,000 deep and a quantifier's
 count past 2^31 - 1 are limits, by the owner's rule of 2026-12-16 (ltr8-io-standards
-`docs/limits.md`). Today each is a syntax error. At 1.1, by the owner's ruling, they move to a kind
-of refusal of their own, a limit, a break he accepts in a minor version. Every port then has three
-kinds: syntax, constraint and limit. The cases keep their description and position.
+`docs/limits.md`). Each was a syntax error. At 1.1, by the owner's ruling, they move to a kind
+of refusal of their own, a limit, a break he accepts in a minor version. The Java has moved: it
+refuses each with an `IRegexLimitException`. Every port then has three kinds: syntax, constraint
+and limit. The cases keep their description and position.
 
 ## The source of categories
 
