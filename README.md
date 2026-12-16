@@ -50,9 +50,9 @@ ecosystem spells one, and claims no alignment with the other ports. A new port j
 that number, once it passes the suite. The conformance suite at project version `MAJOR.MINOR` is
 this repository at the tag `vMAJOR.MINOR.0`. The tables below record what each port has released.
 
-The project version is 1.0, released as 1.0.0 by the Java, the TypeScript and the Python. The Rust and the
-Go have released nothing. The next version has no number until the owner agrees that it is ready to
-be released.
+The project version is 1.0, released as 1.0.0 by the Java, the TypeScript and the Python.
+The Rust and the Go have released nothing. The next version has no number until the owner agrees
+that it is ready to be released.
 
 | Port | Released | On `main`, for the next version |
 |---|---|---|
