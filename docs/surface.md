@@ -11,7 +11,7 @@ changed here in the same change. Where the ports differ in more than a name,
 |---|---|---|
 | Java | the module and package `io.ltr8.iregex` | `IRegex`, `IRegexParser` and its `Builder`, `IRegexParserException`, `IRegexSyntaxException`, `IRegexConstraintException` and its `Constraint`, `IRegexLimitException` and its `Limit` |
 | TypeScript | `@ltr8/iregex`, ESM and CommonJS | `parseIRegex`, `iregexParser`, `IRegexSyntaxError`, `IRegexConstraintError`, and the types `IRegex`, `IRegexParser`, `IRegexParserOptions` and `GeneralCategorySource` |
-| Python | `ltr8.iregex` | `__all__`: `GeneralCategorySource`, `IRegex`, `IRegexConstraintError`, `IRegexLimitError`, `IRegexParserError`, `IRegexSyntaxError`, `parse_iregex` |
+| Python | `ltr8.iregex` | `__all__`: `GeneralCategorySource`, `IRegex`, `IRegexConstraintError`, `IRegexLimitError`, `IRegexParserError`, `IRegexSyntaxError`, `Limit`, `parse_iregex` |
 | Rust | the crate `ltr8_iregex` | `IRegex`, `IRegexParser` and `IRegexParserBuilder`, `IRegexParserError` with `SyntaxError`, `ConstraintError` and `LimitError`, `Reason`, `Constraint`, `Limit`, `BuildError`, `GeneralCategory`, `UNICODE_VERSION` |
 | Go | `ltr8.io/iregex`, named `iregex` | `Parse`, `Regexp`, `NewParser`, `Parser`, `ParserOptions`, `ParserError`, `SyntaxError`, `ConstraintError`, `LimitError`, `Constraint` with `ConstraintMinLength` and `ConstraintMaxLength`, `Limit`, `GeneralCategorySource`, `Categories`, `CategoryError`, `DefaultMaxLength`, `MaxLengthLimit` |
 
