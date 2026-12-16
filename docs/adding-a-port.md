@@ -111,5 +111,5 @@ a force push and its own deletion.
 2. Its row in each of `README.md`'s tables and in `CLAUDE.md`'s table of ports, its option in the
    issue form (`.github/ISSUE_TEMPLATE/report.yml`), its column in [`surface.md`](surface.md), its
    checkout in the hub's CI, and its label `port: <language>`.
-3. The release that aligns it: the current project version, once it passes the suite at the hub
-   commit the other ports pin ([`releasing.md`](releasing.md)).
+3. The release that aligns it: the current `MAJOR.MINOR`, at a patch of its own, once it passes the
+   suite at the hub commit the other ports pin ([`releasing.md`](releasing.md)).
