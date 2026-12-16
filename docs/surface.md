@@ -10,8 +10,8 @@ changed here in the same change. Where the ports differ in more than a name,
 | Port | Import | Public names |
 |---|---|---|
 | Java | the module and package `io.ltr8.iregex` | `IRegex`, `IRegexParser` and its `Builder`, `IRegexParserException`, `IRegexSyntaxException`, `IRegexConstraintException` and its `Constraint`, `IRegexLimitException` and its `Limit` |
-| TypeScript | `@ltr8/iregex`, ESM and CommonJS | `parseIRegex`, `iregexParser`, `IRegexSyntaxError`, `IRegexConstraintError`, and the types `IRegex`, `IRegexParser`, `IRegexParserOptions` and `GeneralCategorySource` |
-| Python | `ltr8.iregex` | `__all__`: `GeneralCategorySource`, `IRegex`, `IRegexConstraintError`, `IRegexLimitError`, `IRegexParserError`, `IRegexSyntaxError`, `parse_iregex` |
+| TypeScript | `@ltr8/iregex`, ESM and CommonJS | `parseIRegex`, `iregexParser`, `IRegexSyntaxError`, `IRegexConstraintError`, `IRegexLimitError`, `isIRegexParserError`, and the types `IRegexParserError`, `IRegex`, `IRegexParser`, `IRegexParserOptions` and `GeneralCategorySource` |
+| Python | `ltr8.iregex` | `__all__`: `GeneralCategorySource`, `IRegex`, `IRegexConstraintError`, `IRegexLimitError`, `IRegexParserError`, `IRegexSyntaxError`, `Limit`, `parse_iregex` |
 | Rust | the crate `ltr8_iregex` | `IRegex`, `IRegexParser` and `IRegexParserBuilder`, `IRegexParserError` with `SyntaxError`, `ConstraintError` and `LimitError`, `Reason`, `Constraint`, `Limit`, `BuildError`, `GeneralCategory`, `UNICODE_VERSION` |
 | Go | `ltr8.io/iregex`, named `iregex` | `Parse`, `Regexp`, `NewParser`, `Parser`, `ParserOptions`, `ParserError`, `SyntaxError`, `ConstraintError`, `LimitError`, `Constraint` with `ConstraintMinLength` and `ConstraintMaxLength`, `Limit`, `GeneralCategorySource`, `Categories`, `CategoryError`, `DefaultMaxLength`, `MaxLengthLimit` |
 
@@ -75,9 +75,9 @@ defaults.
 | The error of a limit passed | `IRegexLimitException`, an `IllegalArgumentException` through the base | `IRegexLimitError`, a `RangeError`, with `position` (in code points), `description` and `message` as the syntax error has them, from 1.1; until then the TypeScript throws the three limits as `IRegexSyntaxError` | `IRegexLimitError`, an `IRegexParserError`, from 1.1 | `LimitError`, held as `IRegexParserError::Limit` | `*LimitError`, an `error` |
 | Which limit | `e.limit()`, of the enum `IRegexLimitException.Limit`: `EXPANSION`, `NESTING`, `QUANTITY` | `error.limit`: `'EXPANSION'`, `'NESTING'` or `'QUANTITY'` | `error.limit`, `'EXPANSION'`, `'NESTING'` or `'QUANTITY'` | `error.limit()`, of the enum `Limit`: `Expansion`, `Nesting`, `Quantity`, in place of the `Reason`s `TooManyStates`, `NestedTooDeeply` and `QuantityTooLarge` | `err.Limit`, of the type `Limit`: `LimitExpansion`, `LimitNesting`, `LimitQuantity`, whose text is `EXPANSION`, `NESTING`, `QUANTITY` |
 | The figure of the limit | `e.bound()`: 200,000, 1,000 or 2,147,483,647 | `error.bound`, a `number`: 200000, 1000 or 2**31 - 1 | `error.bound`, an `int` | `error.bound()`, an `i64` | `err.Bound`, an `int64` |
-| Where the pattern passes it, a code-point index | `e.position()` | | `error.position` | `error.position()` | `err.Position` |
-| Its description, the reason alone | `e.description()` | | `error.description` | `error.description()` | `err.Description` |
-| Its message, in the shape of a syntax error's: the description and the position | `e.getMessage()` | | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
+| Where the pattern passes it, a code-point index | `e.position()` | `error.position` | `error.position` | `error.position()` | `err.Position` |
+| Its description, the reason alone | `e.description()` | `error.description` | `error.description` | `error.description()` | `err.Description` |
+| Its message, in the shape of a syntax error's: the description and the position | `e.getMessage()` | `error.message` | `str(error)` | `error.to_string()`, and `error.message()` | `err.Error()` |
 
 A parser is made once, is immutable, and reads any number of patterns. It has `parse` and nothing
 else, which takes the pattern as the call beside it does, a `String` in the Java, and answers the
