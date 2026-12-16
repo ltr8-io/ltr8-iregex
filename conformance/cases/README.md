@@ -86,8 +86,8 @@ A case is a JSON object with these keys:
       must refuse it with the port's syntax error, whose description, position and message are
       these, or, where the description is one of the three limits' ("The limits", below), with the
       port's limit error, whose description, position and message are these. The checker holds
-      every position so. A reader treats a number that is no integer as a
-      value of the wrong kind; it need not tell a negative position from a failing case.
+      every position so. A reader treats a number that is no integer as a value of the wrong kind;
+      it need not tell a negative position from a failing case.
     - exactly the keys `constraint`, the string `"MIN_LENGTH"` or `"MAX_LENGTH"`, `description`, a
       string, and `message`, a string. Parsing the pattern must refuse it with the port's
       constraint error, whose constraint, description and message are these. It has no position.

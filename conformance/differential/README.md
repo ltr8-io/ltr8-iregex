@@ -329,9 +329,9 @@ a line of no case are each a disagreement.
 - `"crash"`: parsing threw something else. `x` is its type name, `": "` and its message, cut to
   500 code points. A crash is reported whatever the other side did, so `x` is never compared.
 
-A limit refusal, which no option moves, is reported as `"ref"`, as a syntax refusal is. A runner
-finds the port's limit class by its public name, if the port has one, so that it runs both before
-and after the port moves its limits out of the syntax error.
+A limit refusal, which no option moves, is reported as `"ref"`, as a syntax refusal is. Every port
+refuses the three limits with its limit error, and a runner reports it as it reports a syntax
+error: the description, the position and the message, with no kind.
 
 Every port has the bound on a pattern's length, a constraint. The runners of the Python, the
 TypeScript and the Java still ask their port whether it has one, by its public names, so that a port
@@ -437,50 +437,59 @@ corpus and 211 times in the derived ones. Every other defect is caught more than
 ## The result
 
 The full run, `python3 conformance/differential/run.py --full`, found no disagreement between any
-two ports. It ran the Python port at commit `e00c3aa21b67db906f585b00198934e7fa29bda9` on Python
-3.13.15, the TypeScript port at commit `da044299c6df2ee36054e55af65dcc386415c292`, built from
-`src/`, on Node 24.23.0, the Java port at commit `cb3df4900cc35494ae75ec32cccde130f57f93d9`,
-compiled from `src/main/java` for Java 21, on Oracle JDK 25.0.2, the Rust port at commit
-`f8663b3cd05083f612964b87c47ca92e5efee8c6`, compiled from `src/` by rustc 1.100.1, and the Go port
-at commit `38c76318c35fb72f6809ef27416569ac4f908510`, built by Go 1.27.5. No port had uncommitted
-changes. Each two of the Python, the TypeScript and the Java compared:
+two ports. It ran the hub at commit `bb11d10`, the Python port at commit
+`a0c91bb2629211a626857b1373fba6593e021400` on Python 3.13.15, the TypeScript port at commit
+`f898bcc113b2c63bb41215a220cdaf3d9db8bdf7`, built from `src/`, on Node 24.3.0, the Java port at
+commit `d7645f109ad71b9b122faf54779e214e42eb07aa`, compiled from `src/main/java` for Java 21, on
+Oracle JDK 25.0.2, the Rust port at commit `a6d56b5ace7773af423632d68952b5d8fa097506`, compiled from
+`src/` by rustc 1.100.1, and the Go port at commit `70ec3fe2f56637a5b4000b314253ad0a87f950c3`, built
+by Go 1.27.5. Each port was at its `main`, and none had uncommitted changes. Each two of the Python,
+the TypeScript and the Java compared:
 
 | Corpus | Patterns | Accepted | Refused | Inputs | Source questions |
 |---|---:|---:|---:|---:|---:|
-| corpus | 498,696 | 245,268 | 253,421 | 4,098,730 | |
+| corpus | 498,684 | 245,265 | 253,412 | 4,098,727 | |
 | calllog | 317,445 | 153,036 | 164,409 | 3,022,681 | 20,507,513 |
 | padded | 107,102 | 69,418 | 37,684 | 1,270,122 | 6,564,840 |
 | padcount | 53,551 | 34,664 | 18,887 | 633,544 | 1,902,280 |
 
-In the corpus, 113 of the refusals are of a length, and the options of 7 patterns more make no
-parser. The Rust and the Go hold no lone surrogate. Each was compared with the three on what its
-strings can hold, and with the other:
+In the corpus, 107 of the refusals are of a length, and the options of 7 patterns more make no
+parser. A limit is a refusal too, and is counted among the refused. The Rust and the Go hold no lone
+surrogate. Each was compared with the three on what its strings can hold, and with the other:
 
 | Corpus | Patterns | Accepted | Refused | Inputs | Source questions | Left out |
 |---|---:|---:|---:|---:|---:|---:|
-| corpus | 472,168 | 245,268 | 226,893 | 3,476,176 | | 26,528 patterns, 622,554 inputs |
+| corpus | 472,162 | 245,265 | 226,890 | 3,476,173 | | 26,522 patterns, 622,554 inputs |
 | calllog | 310,532 | 153,036 | 157,496 | 2,527,191 | 17,470,258 | 6,913 patterns, 495,490 inputs |
 | padded | 104,476 | 69,418 | 35,058 | 1,067,076 | 5,644,479 | 2,626 patterns, 203,046 inputs |
 | padcount | 52,236 | 34,664 | 17,572 | 532,379 | 1,610,664 | 1,315 patterns, 101,165 inputs |
 
-For the pairs with the Go, the questions are with repeats cut to one; the 532,379 inputs of padcount
-are left out too, so that its patterns alone are compared; and one pattern of the corpus states a
-`max_length` of 0.
+In the corpus, 95 of the refusals are of a length, and the options of 7 patterns more make no
+parser: 6 for the Go, which reads a `max_length` of 0 as not set. For the pairs with the Go, the
+questions are with repeats cut to one; the 532,379 inputs of padcount are left out too, so that its
+patterns alone are compared; and one pattern of the corpus states a `max_length` of 0.
 
 Under the allowances, the comparer judged by the code point each message names 210 match errors
 between the Python and the TypeScript (a value that is no string), 848 between the Java and each of
 those two (every bad answer the badsource family reaches), and 844 between the Rust and each other
 port (the same, but the four at an input the Rust cannot hold). Between the Go and the Python, or
 the TypeScript, it judged 245 so, which the Go's source cannot give, and 35 with the long answer
-cut. Between the Go and the Java, 844: those 245, and 599 where the Java names an `int`. The Python
-port answered the corpus identically with the recursion limit about 100 frames above its caller, and
-the Java port and the Rust port on a thread of 256 KB of stack.
+cut. Between the Go and the Java, 844: those 245, and 599 where the Java names an `int`. The
+Python port answered the corpus identically with the recursion limit about 100 frames above its
+caller, and the Java port and the Rust port on a thread of 256 KB of stack, each exactly as it
+answered without.
+
+The host family drew its code points from the 1,089,067 on which the Python's Unicode 15.1.0, the
+Java's, the Rust's table of Unicode 18.0.0 and the Go's Unicode 17.0.0 agree, and Node, with Unicode
+16.0, confirmed every one of the 2,780 sampled.
 
 ### On other hosts
 
-An earlier full run was on more hosts. It was of the corpus before the lengths family joined it, and
-of the ports before they had the limit on a pattern's length, and the Rust and the Go were not in
-it:
+This run used one interpreter of the Python and one JDK. An earlier full run, at earlier commits of
+the Python, the TypeScript and the Java, before the limits moved and before the Rust and the Go were
+in it, ran more hosts, and each answered the whole corpus identically: the Python on 3.11, 3.13,
+3.14 and 3.15, and the Java on Oracle JDK 21, 25 and 26 and an early-access 28. It has not been
+repeated at the commits above. `--also-python` and `--also-jdk` run it again on other hosts:
 
 ```bash
 python3 conformance/differential/run.py --full \
@@ -489,19 +498,3 @@ python3 conformance/differential/run.py --full \
   --also-jdk ~/.sdkman/candidates/java/26-oracle \
   --also-jdk ~/.sdkman/candidates/java/28.0.0.0+ea.27-open
 ```
-
-It ran the Python port at commit `361c8e58fac09d5300d5fee83bff8eedeefdf8df` on Python 3.13.15,
-the TypeScript port at commit `fedbc933e7373bf71eb26909acea1c573ee404b4`, built from `src/`, on
-Node 24.3.0, and the Java port at commit `d261f982a0542e11bae45c35af86a9ed160f947f`, compiled from
-`src/main/java` for Java 21, on Oracle JDK 25.0.2 from the PATH. No port had uncommitted changes.
-Each two of the three agreed on 498,434 patterns and 4,098,636 inputs, and on the three corpora
-derived from them.
-
-The Python port answered the whole corpus identically on Python 3.11.18, 3.13.15, 3.14.10 and
-3.15.2 (Unicode 14.0, 15.1, 16.0 and 17.0), and again on 3.13.15 with the recursion limit about
-100 frames above its caller. The Java port answered it identically on Oracle JDK 21.0.12, 25.0.2
-and 26 (Unicode 15.0, 16.0 and 17.0) and on the early-access OpenJDK 28-ea+27, and again on 25.0.2
-on a thread of 256 KB of stack. The host family drew its code points from the 1,083,951 on which
-the four Pythons and the four JDKs agree, and Node, with Unicode 16.0, confirmed every one of the
-2,780 sampled. The mutation check of that run planted 24 defects, two more than it plants now (The
-mutation check), and caught 23; the survivor was the equivalent one.
