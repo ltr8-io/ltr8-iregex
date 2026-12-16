@@ -7,8 +7,8 @@ import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
 const [libPath, corpus, outPath, shardArg, countArg] = process.argv.slice(2);
-// The last two are undefined in a port that has no limit on a pattern's length.
-const { parseIRegex, IRegexSyntaxError, iregexParser, IRegexConstraintError } = await import(pathToFileURL(libPath).href);
+// The last three are undefined in a port that has no limit on a pattern's length.
+const { parseIRegex, IRegexSyntaxError, iregexParser, IRegexConstraintError, IRegexLimitError } = await import(pathToFileURL(libPath).href);
 const shard = Number(shardArg ?? 0);
 const count = Number(countArg ?? 1);
 
@@ -106,7 +106,7 @@ for await (const line of rl) {
   try {
     rx = parse(pattern, makeSource(c.src), c.o, r);
   } catch (e) {
-    if (e instanceof IRegexSyntaxError) {
+    if (e instanceof IRegexSyntaxError || (IRegexLimitError !== undefined && e instanceof IRegexLimitError)) {
       Object.assign(r, { r: 'ref', d: e.description, pos: e.position, msg: e.message });
     } else if (IRegexConstraintError !== undefined && e instanceof IRegexConstraintError) {
       Object.assign(r, { r: 'con', c: e.constraint, d: e.description, msg: e.message });
