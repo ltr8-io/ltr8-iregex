@@ -111,7 +111,9 @@ them.
 
 - `all ports` stands in place of the per-port labels. It means every port in the README's table
   when the fix is released, a port added meanwhile included.
-- There is a milestone for each project version, `X.Y.Z`.
+- A milestone is a minor or major version, titled `MAJOR.MINOR.0`. An issue that a patch of one
+  port fixes is labelled with that port and sits in no milestone; it closes when that port
+  releases the patch. A milestone made before the rule, such as `1.0.1`, keeps its name.
 - The manager closes an issue, never a merge: commits and pull requests name the issue as
   `Refs ltr8-io/ltr8-iregex#N` (here, `Refs #N`), never with a closing keyword (`Closes`,
   `Fixes`), which would close it at the merge.
@@ -193,7 +195,7 @@ test -n "$(git branch --merged origin/main --list "$B")" && git branch -d "$B"
   at its `main`.
 - Moving a port's pin is a change like any other: an issue here, and a pull request in the port.
   Every port moves to the same commit.
-- Where things stand is `README.md`'s tables: the project version is 1.0.0, released by the Java,
+- Where things stand is `README.md`'s tables: the project version is 1.0, released as 1.0.0 by the Java,
   the TypeScript and the Python. The Rust and the Go have released nothing. The next has no number
   until the owner agrees that it is ready to be released. The manifests on `main` still read
   1.0.1-SNAPSHOT in the Java, 1.0.1-rc.0 in the TypeScript and 1.0.1.dev0 in the Python, from before
