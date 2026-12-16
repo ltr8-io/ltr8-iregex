@@ -69,6 +69,9 @@ final class RunJava {
      */
     private static final Class<?> CONSTRAINT = constraintException();
 
+    /** The refusal of a pattern past a limit, or null in a port that has none, found by reflection. */
+    private static final Class<?> LIMIT = limitException();
+
     /** The options of a corpus line, by the port's names. */
     private static final Map<String, String> OPTIONS = Map.of("min_length", "minLength", "max_length", "maxLength");
 
@@ -95,6 +98,14 @@ final class RunJava {
     private static Class<?> constraintException() {
         try {
             return Class.forName("io.ltr8.iregex.IRegexConstraintException");
+        } catch (ClassNotFoundException e) {
+            return null;
+        }
+    }
+
+    private static Class<?> limitException() {
+        try {
+            return Class.forName("io.ltr8.iregex.IRegexLimitException");
         } catch (ClassNotFoundException e) {
             return null;
         }
@@ -132,10 +143,10 @@ final class RunJava {
         return (IRegex) call(parser, parser.getClass(), "parse", new Class<?>[] {String.class}, pattern);
     }
 
-    /** What a refusal of a length answers through one of its accessors. */
-    private static String said(Throwable refusal, String name) {
+    /** What a limit or a constraint refusal, of the given class, answers through one of its accessors. */
+    private static String said(Class<?> type, Throwable refusal, String name) {
         try {
-            return call(refusal, CONSTRAINT, name, new Class<?>[0]).toString();
+            return call(refusal, type, name, new Class<?>[0]).toString();
         } catch (Throwable e) {
             throw new IllegalStateException(e);
         }
@@ -261,10 +272,17 @@ final class RunJava {
             out.put("msg", e.getMessage());
             return finish(out, encodingProblem);
         } catch (Throwable e) {
+            if (LIMIT != null && LIMIT.isInstance(e)) {
+                out.put("r", "ref");
+                out.put("d", said(LIMIT, e, "description"));
+                out.put("pos", Integer.valueOf(said(LIMIT, e, "position")));
+                out.put("msg", e.getMessage());
+                return finish(out, encodingProblem);
+            }
             if (CONSTRAINT != null && CONSTRAINT.isInstance(e)) {
                 out.put("r", "con");
-                out.put("c", said(e, "constraint"));
-                out.put("d", said(e, "description"));
+                out.put("c", said(CONSTRAINT, e, "constraint"));
+                out.put("d", said(CONSTRAINT, e, "description"));
                 out.put("msg", e.getMessage());
                 return finish(out, encodingProblem);
             }

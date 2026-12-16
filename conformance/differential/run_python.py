@@ -27,6 +27,9 @@ from ltr8.iregex import IRegexSyntaxError, parse_iregex
 IRegexConstraintError = getattr(ltr8.iregex, "IRegexConstraintError", None)
 """The refusal of a pattern's length, or None in a port that has no limit on one."""
 
+IRegexLimitError = getattr(ltr8.iregex, "IRegexLimitError", None)
+"""The refusal of a pattern past a limit, or None in a port that has none."""
+
 LOG: list[int] = []
 """The code points the logging and counting sources were asked about, for the current input."""
 
@@ -95,6 +98,9 @@ def run_case(case: dict) -> dict:
         out.update(r="ref", d=e.description, pos=e.position, msg=str(e))
         return out
     except BaseException as e:
+        if IRegexLimitError is not None and isinstance(e, IRegexLimitError):
+            out.update(r="ref", d=e.description, pos=e.position, msg=str(e))
+            return out
         if IRegexConstraintError is not None and isinstance(e, IRegexConstraintError):
             out.update(r="con", c=e.constraint, d=e.description, msg=str(e))
             return out

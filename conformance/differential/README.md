@@ -315,9 +315,10 @@ lone surrogate in a string is written as its `\uXXXX` escape. The comparer reads
 Python's `json` and joins the two files by `id`. A case with no line, a second line of one case and
 a line of no case are each a disagreement.
 
-- `"ref"`: the pattern is refused with the port's syntax error. `d` is its description, `pos` its
-  position as the port reports it, `msg` its whole message as the port's message accessor gives it
-  (`str(e)`, `e.message`, `getMessage()`, never with the exception's type before it). A refusal
+- `"ref"`: the pattern is refused with the port's syntax error or its limit error. `d` is its
+  description, `pos` its position as the port reports it, `msg` its whole message as the port's
+  message accessor gives it (`str(e)`, `e.message`, `getMessage()`, never with the exception's
+  type before it). A refusal
   holds nothing of the pattern, so the runner reports nothing of it. Every port documents its
   position as a code-point index; a runner reports it as it is, and does not convert it.
 - `"con"`: the pattern is refused with the port's constraint error. `c` is its constraint,
@@ -328,13 +329,17 @@ a line of no case are each a disagreement.
 - `"crash"`: parsing threw something else. `x` is its type name, `": "` and its message, cut to
   500 code points. A crash is reported whatever the other side did, so `x` is never compared.
 
-Every port has the limit on a pattern's length. The runners of the Python, the TypeScript and the
-Java still ask their port whether it has one, by its public names, so that a port can be run as it
-was at 1.0.0, before it had the limit. Where it has none, the runner reads the pattern stating no
-option, and puts `"lim": false` in the result of every line that holds `o`. The comparer leaves out
-a line where one side says so and either answers `"con"` or `"opt"`, and its report counts them; it
-compares every other line. No port needs this now, and `"lim"` is to go from the runners, the
-comparer and `../tools/run_ports.py`.
+A limit refusal, which no option moves, is reported as `"ref"`, as a syntax refusal is. A runner
+finds the port's limit class by its public name, if the port has one, so that it runs both before
+and after the port moves its limits out of the syntax error.
+
+Every port has the bound on a pattern's length, a constraint. The runners of the Python, the
+TypeScript and the Java still ask their port whether it has one, by its public names, so that a port
+can be run as it was at 1.0.0, before it had the bound. Where it has none, the runner reads the
+pattern stating no option, and puts `"lim": false` in the result of every line that holds `o`. The
+comparer leaves out a line where one side says so and either answers `"con"` or `"opt"`, and its
+report counts them; it compares every other line. No port needs this now, and `"lim"` is to go from
+the runners, the comparer and `../tools/run_ports.py`.
 
 An entry of `m` is the verdict, `true` or `false`, or `null` for an input that holds a lone
 surrogate, where the port's strings hold none. The comparer takes `"unheld"` and `null` from a port
