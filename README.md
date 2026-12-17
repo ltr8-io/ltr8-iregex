@@ -50,14 +50,14 @@ ecosystem spells one, and claims no alignment with the other ports. A new port j
 that number, once it passes the suite. The conformance suite at project version `MAJOR.MINOR` is
 this repository at the tag `vMAJOR.MINOR.0`. The tables below record what each port has released.
 
-The project version is 1.1. This repository is tagged `v1.0.0` at `bd63cd3` and `v1.1.0` at
-`13bdee3`. Each port's released version is in the table, and the Python's 1.1.0 is not yet released.
+The project version is 1.1, and every port has released 1.1.0. This repository is tagged `v1.0.0`
+at `bd63cd3` and `v1.1.0` at `13bdee3`.
 
 | Port | Released |
 |---|---|
 | Java | [`io.ltr8:ltr8-iregex:1.1.0`](https://central.sonatype.com/artifact/io.ltr8/ltr8-iregex), on Maven Central |
 | TypeScript | [`@ltr8/iregex@1.1.0`](https://www.npmjs.com/package/@ltr8/iregex), on npm |
-| Python | [`ltr8-iregex==1.0.0`](https://pypi.org/project/ltr8-iregex/), on PyPI |
+| Python | [`ltr8-iregex==1.1.0`](https://pypi.org/project/ltr8-iregex/), on PyPI |
 | Go | [`ltr8.io/iregex` `v1.1.0`](https://pkg.go.dev/ltr8.io/iregex), a tag |
 | Rust | [`ltr8-iregex` 1.1.0](https://crates.io/crates/ltr8-iregex), on crates.io |
 

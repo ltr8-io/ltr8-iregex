@@ -195,10 +195,10 @@ test -n "$(git branch --merged origin/main --list "$B")" && git branch -d "$B"
   at its `main`.
 - Moving a port's pin is a change like any other: an issue here, and a pull request in the port.
   Every port moves to the same commit.
-- Where things stand is `README.md`'s tables: the project version is 1.1, and the table gives the
-  version each port has released. The manifests on `main` settle nothing: the Java's reads
-  1.1.1-SNAPSHOT, the TypeScript's 1.1.1-rc.0, the Python's 1.0.1.dev0 and the Rust's 1.1.0, and the
-  Go has none, since its tag is its version. The `SUITE_PIN` of every port names the hub commit
+- Where things stand is `README.md`'s tables: the project version is 1.1, released as 1.1.0 by every
+  port. The manifests on `main` settle nothing: the Java's reads 1.1.1-SNAPSHOT, the TypeScript's
+  1.1.1-rc.0, the Python's 1.1.0 and the Rust's 1.1.0, and the Go has none, since its tag is its
+  version. The `SUITE_PIN` of every port names the hub commit
   `13bdee3`, tagged `v1.1.0` (#49).
 
 ## Contributions
