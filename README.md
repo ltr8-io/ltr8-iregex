@@ -30,11 +30,11 @@ Each port's README says how to install and use it.
 
 | Port | Repository | Package | Runs on |
 |---|---|---|---|
-| Java | [ltr8-iregex-java](https://github.com/ltr8-io/ltr8-iregex-java) | `io.ltr8:ltr8-iregex` | Java 21 and later |
-| TypeScript | [ltr8-iregex-typescript](https://github.com/ltr8-io/ltr8-iregex-typescript) | `@ltr8/iregex` | Node 24 and later, and current browsers |
-| Python | [ltr8-iregex-python](https://github.com/ltr8-io/ltr8-iregex-python) | `ltr8-iregex` | Python 3.11 and later |
-| Rust | [ltr8-iregex-rust](https://github.com/ltr8-io/ltr8-iregex-rust) | `ltr8-iregex`, not yet released | Rust 1.85 and later, with `alloc` and no standard library |
-| Go | [ltr8-iregex-go](https://github.com/ltr8-io/ltr8-iregex-go) | `ltr8.io/iregex`, not yet released | Go 1.26 and later |
+| Java | [ltr8-iregex-java](https://github.com/ltr8-io/ltr8-iregex-java) | [`io.ltr8:ltr8-iregex`](https://central.sonatype.com/artifact/io.ltr8/ltr8-iregex) | Java 21 and later |
+| TypeScript | [ltr8-iregex-typescript](https://github.com/ltr8-io/ltr8-iregex-typescript) | [`@ltr8/iregex`](https://www.npmjs.com/package/@ltr8/iregex) | Node 24 and later, and current browsers |
+| Python | [ltr8-iregex-python](https://github.com/ltr8-io/ltr8-iregex-python) | [`ltr8-iregex`](https://pypi.org/project/ltr8-iregex/) | Python 3.11 and later |
+| Rust | [ltr8-iregex-rust](https://github.com/ltr8-io/ltr8-iregex-rust) | [`ltr8-iregex`](https://crates.io/crates/ltr8-iregex) | Rust 1.85 and later, with `alloc` and no standard library |
+| Go | [ltr8-iregex-go](https://github.com/ltr8-io/ltr8-iregex-go) | [`ltr8.io/iregex`](https://pkg.go.dev/ltr8.io/iregex) | Go 1.26 and later |
 
 What these pages say of every port is said of the ports in the table, which a port joins when it
 passes the suite.
@@ -50,17 +50,16 @@ ecosystem spells one, and claims no alignment with the other ports. A new port j
 that number, once it passes the suite. The conformance suite at project version `MAJOR.MINOR` is
 this repository at the tag `vMAJOR.MINOR.0`. The tables below record what each port has released.
 
-The project version is 1.0, released as 1.0.0 by the Java, the TypeScript and the Python.
-The Rust and the Go have released nothing. The next version has no number until the owner agrees
-that it is ready to be released.
+The project version is 1.1. This repository is tagged `v1.0.0` at `bd63cd3` and `v1.1.0` at
+`13bdee3`. Each port's released version is in the table, and the Python's 1.1.0 is not yet released.
 
-| Port | Released | On `main`, for the next version |
-|---|---|---|
-| Java | [`io.ltr8:ltr8-iregex:1.0.0`](https://central.sonatype.com/artifact/io.ltr8/ltr8-iregex), on Maven Central | the limit on a pattern's length; the limit kind, `IRegexLimitException`, for the expansion, nesting and quantifier limits, which were syntax errors; refusals that hold nothing of the pattern; the sealed base `IRegexParserException`; the tests read the conformance suite |
-| TypeScript | [`@ltr8/iregex@1.0.0`](https://www.npmjs.com/package/@ltr8/iregex), on npm | the limit on a pattern's length; the limit kind, `IRegexLimitError`; refusals that hold nothing of the pattern; the union type `IRegexParserError` and its guard `isIRegexParserError`, in place of a base class; the tests read the conformance suite |
-| Python | [`ltr8-iregex==1.0.0`](https://pypi.org/project/ltr8-iregex/), on PyPI | the limit on a pattern's length; the limit kind, `IRegexLimitError`; refusals that hold nothing of the pattern; the closed base `IRegexParserError`; the tests read the conformance suite |
-| Rust | nothing | the whole library, with the limit kind, `LimitError`, refusals that hold nothing of the pattern and the closed enum `IRegexParserError` |
-| Go | nothing | the whole library, with the limit kind, `*LimitError`, refusals that hold nothing of the pattern and the closed interface `ParserError` |
+| Port | Released |
+|---|---|
+| Java | [`io.ltr8:ltr8-iregex:1.1.0`](https://central.sonatype.com/artifact/io.ltr8/ltr8-iregex), on Maven Central |
+| TypeScript | [`@ltr8/iregex@1.1.0`](https://www.npmjs.com/package/@ltr8/iregex), on npm |
+| Python | [`ltr8-iregex==1.0.0`](https://pypi.org/project/ltr8-iregex/), on PyPI |
+| Go | [`ltr8.io/iregex` `v1.1.0`](https://pkg.go.dev/ltr8.io/iregex), a tag |
+| Rust | [`ltr8-iregex` 1.1.0](https://crates.io/crates/ltr8-iregex), on crates.io |
 
 This table is the record of what is released, and is changed with each release.
 
