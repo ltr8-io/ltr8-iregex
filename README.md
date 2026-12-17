@@ -10,7 +10,8 @@ ltr8-iregex implements I-Regexp in several languages, and every implementation b
 others do. Each parses a pattern against the RFC's grammar and refuses everything outside it, and
 refuses the same patterns at the same position with the same description and message. Each tests
 whether a whole string matches, in time linear in the input with no backtracking, and matches the
-same strings. Each is a library of its own, with no dependencies.
+same strings. Each depends on one library alone, ltr8-unicode-units, of the same family, and on
+nothing outside it.
 
 This repository is the project's hub, and holds what the ports share and none of them owns. The
 project's documentation is published at https://ltr8.io.
