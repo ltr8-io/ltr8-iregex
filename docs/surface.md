@@ -17,7 +17,7 @@ changed here in the same change. Where the ports differ in more than a name,
 
 The syntax tree and the compiled automaton are published by none. The vocabulary of categories is
 published by the Rust, whose language has no type for one, and by the Go, whose `Categories()` lists
-the 29 aliases. The Rust and the Go have released nothing.
+the 29 aliases.
 
 ## Parsing and matching
 

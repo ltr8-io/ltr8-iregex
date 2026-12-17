@@ -26,8 +26,8 @@ one, with its own `CLAUDE.md`, build, history and release steps. Its issues are 
 | Java | `../ltr8-iregex-java` | `ltr8-io/ltr8-iregex-java` | `io.ltr8:ltr8-iregex`, Maven Central |
 | TypeScript | `../ltr8-iregex-typescript` | `ltr8-io/ltr8-iregex-typescript` | `@ltr8/iregex`, npm |
 | Python | `../ltr8-iregex-python` | `ltr8-io/ltr8-iregex-python` | `ltr8-iregex`, PyPI |
-| Rust | `../ltr8-iregex-rust` | `ltr8-io/ltr8-iregex-rust` | `ltr8-iregex`, for crates.io; nothing is released |
-| Go | `../ltr8-iregex-go` | `ltr8-io/ltr8-iregex-go` | the module `ltr8.io/iregex`; nothing is released |
+| Rust | `../ltr8-iregex-rust` | `ltr8-io/ltr8-iregex-rust` | `ltr8-iregex`, crates.io |
+| Go | `../ltr8-iregex-go` | `ltr8-io/ltr8-iregex-go` | the module `ltr8.io/iregex`, a Go module |
 
 A new port's directory is `../ltr8-iregex-<language>` and its repository
 `ltr8-io/ltr8-iregex-<language>`.
@@ -195,12 +195,11 @@ test -n "$(git branch --merged origin/main --list "$B")" && git branch -d "$B"
   at its `main`.
 - Moving a port's pin is a change like any other: an issue here, and a pull request in the port.
   Every port moves to the same commit.
-- Where things stand is `README.md`'s tables: the project version is 1.0, released as 1.0.0 by the
-  Java, the TypeScript and the Python. The Rust and the Go have released nothing. The next has no
-  number until the owner agrees that it is ready to be released. The manifests on `main` settle
-  nothing: the Java's reads 1.0.1-SNAPSHOT, the TypeScript's 1.1.0-rc.0, the Python's 1.0.1.dev0 and
-  the Rust's 0.0.0, and the Go has none, since its tag is its version. The `SUITE_PIN` of every port
-  names the hub commit `13bdee3`, tagged `v1.1.0` (#49).
+- Where things stand is `README.md`'s tables: the project version is 1.1, and the table gives the
+  version each port has released. The manifests on `main` settle nothing: the Java's reads
+  1.1.1-SNAPSHOT, the TypeScript's 1.1.1-rc.0, the Python's 1.0.1.dev0 and the Rust's 1.1.0, and the
+  Go has none, since its tag is its version. The `SUITE_PIN` of every port names the hub commit
+  `13bdee3`, tagged `v1.1.0` (#49).
 
 ## Contributions
 
